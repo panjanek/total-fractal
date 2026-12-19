@@ -101,6 +101,8 @@ Commands:
              --span 1.2 (slice) / 0.3 (lyapunov) (half-height)  --start x,y (default: each map's critical point)
              --maxiter 600 / 900  --colormap magma / ice  --inside-palette ice / inferno (or none)  --marker
              --color-scale 0.12 (slice: escape ramp) / 0.5 (lyapunov: exponent at which colours saturate)
+             --critical one|both (cubic slices: also the second critical point's orbit; the copies of the set
+             that only one point keeps take --copy-palettes, default ember,viridis)
            basins (each start point coloured by the attractor it ends on; auto-framed on the points that stay
              bounded; prints the census of attractors):
              --maxiter 1000  --colormap neon (the strange set)  --cycle-palettes ember,ice,viridis,inferno (one per cycle)
@@ -157,7 +159,7 @@ Commands:
            orbit paths: --ppp/--seeds/--transient/--plotted/--gamma/--knee/--rng/--cycles/--color-by override the file,
              --exposure-scale 1 (> 1 darker, < 1 brighter); --ss/--maxiter are not used
            ghost paths: --ppp/--seeds/--gamma/--knee/--rng/--min-escape/--color-by/--exposure-scale/--maxiter
-           slice / lyapunov paths: --inside-palette NAME|none  --marker on|off
+           slice / lyapunov paths: --inside-palette NAME|none  --marker on|off  --copy-palettes A,B (critical both)
            basins paths: --cycle-palettes LIST --escape-palette NAME|none --phase-shade --settle
 
   take     Render a recipe: bake it when it is missing or stale, then render with a quality profile.
@@ -175,7 +177,8 @@ Commands:
              (put "$schema": "<path>/tfractal.take.schema.json" in a recipe for editor completion and checks)
            Recipes can animate numbers ({"keys": [[t, value], ...]}: speed, zoom, colour scale, exposure,
            maxIter, plane turn), cross-fade palettes, hold and ease at keyframes, move only some coefficients
-           ("dims"), trace a shape in two coefficients (motion "curve") and fade in/out - see README.
+           ("dims"), trace a shape in two coefficients (motion "curve"), morph z^2 + c into z^3 + c keeping a
+           fixed point's multiplier (motion "morph": "blend", "radius", "angle") and fade in/out - see README.
            Modes: escape, orbits, ghost (dying attractors: "ghost": {"along", "escape" or "push"}), slice and
            lyapunov (the last two show a "plane" of maps through each frame), basins (where start points end
            up: cycles, the strange set, escape; cycles are tracked so each keeps its colour along the take).

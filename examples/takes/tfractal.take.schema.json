@@ -78,9 +78,10 @@
             "static",
             "walk",
             "loop",
-            "tour"
+            "tour",
+            "morph"
           ],
-          "description": "escape: \u0027keyframes\u0027 (spline through keys), \u0027curve\u0027 (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid) or \u0027static\u0027. orbits: \u0027walk\u0027 (random walk around one attractor), \u0027loop\u0027 (seamless circle), \u0027tour\u0027 (one walk per key joined by cross-dissolves), \u0027curve\u0027 or \u0027static\u0027."
+          "description": "escape: \u0027keyframes\u0027 (spline through keys), \u0027curve\u0027 (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid), \u0027static\u0027 or \u0027morph\u0027 (z^2 \u002B c turning into z^3 \u002B c with a fixed point of one multiplier, so the Julia set keeps its shape; also slice and lyapunov). orbits: \u0027walk\u0027 (random walk around one attractor), \u0027loop\u0027 (seamless circle), \u0027tour\u0027 (one walk per key joined by cross-dissolves), \u0027curve\u0027 or \u0027static\u0027."
         },
         "candidates": {
           "type": "string",
@@ -613,6 +614,126 @@
           },
           "additionalProperties": false,
           "description": "curve: the shape traced over the take."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "description": "[t (seconds), value] pairs, t increasing."
+                },
+                "ease": {
+                  "type": "string",
+                  "enum": [
+                    "smooth",
+                    "linear",
+                    "spline",
+                    "step"
+                  ],
+                  "description": "smooth: eased in and out at every key (default); linear; spline: monotone cubic through the keys (no stop at keys, no overshoot); step: jumps at keys."
+                }
+              }
+            }
+          ],
+          "description": "morph: the degree blend b of f(z) = (1 - b) z^2 \u002B b z^3 \u002B c, 0 = z^2 \u002B c, 1 = z^3 \u002B c; between, cubic maps with two critical points. A number or a curve, e.g. {\u0022keys\u0022: [[0, 1], [10, 0]]} for the way back. Default: 0 to 1 over the take, eased."
+        },
+        "radius": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "description": "[t (seconds), value] pairs, t increasing."
+                },
+                "ease": {
+                  "type": "string",
+                  "enum": [
+                    "smooth",
+                    "linear",
+                    "spline",
+                    "step"
+                  ],
+                  "description": "smooth: eased in and out at every key (default); linear; spline: monotone cubic through the keys (no stop at keys, no overshoot); step: jumps at keys."
+                }
+              }
+            }
+          ],
+          "description": "morph: modulus of the multiplier f\u0027(z*) of the fixed point z* that c is chosen to keep, 0..1: below 1 the fixed point attracts and the Julia set stays connected around its basin; near 1 the set is most intricate. A number or a curve. Default 0.97."
+        },
+        "angle": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "description": "[t (seconds), value] pairs, t increasing."
+                },
+                "ease": {
+                  "type": "string",
+                  "enum": [
+                    "smooth",
+                    "linear",
+                    "spline",
+                    "step"
+                  ],
+                  "description": "smooth: eased in and out at every key (default); linear; spline: monotone cubic through the keys (no stop at keys, no overshoot); step: jumps at keys."
+                }
+              }
+            }
+          ],
+          "description": "morph: angle of that multiplier in degrees: 0 is the cusp of the Mandelbrot set\u0027s cardioid, 180 its neck; p/q of a turn is where the p/q bulb attaches, and the Julia set grows q arms. A number or a curve (a turning angle travels along the cardioid while the degree changes). Default 90."
         }
       },
       "additionalProperties": false,
@@ -1106,6 +1227,27 @@
           "type": "number",
           "description": "basins: how far an attracting cycle of period p splits its basin into p shades, by the cycle point an orbit lands on (0 = not at all, 1 = strongest). The first split (e.g. mod 2) takes half of it, each finer one half of the rest; splits fade in as the cycle\u0027s points part. Default 0.7."
         },
+        "copyPalettes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "magma",
+              "inferno",
+              "ice",
+              "ember",
+              "neon",
+              "ink",
+              "viridis",
+              "gradient",
+              "monochrome",
+              "classic",
+              "spectral"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "slice with plane.critical \u0027both\u0027: palettes of the copies of the set that belong to the first and the second critical point. Default [\u0022ember\u0022, \u0022viridis\u0022]."
+        },
         "marker": {
           "type": "boolean",
           "description": "slice and lyapunov: draw a cross where the frame\u0027s own coefficients sit in the plane (the centre, unless the camera is fixed). Default false."
@@ -1272,7 +1414,15 @@
           "items": {
             "type": "number"
           },
-          "description": "Start point [x, y] of every map\u0027s orbit. Default: each map\u0027s critical point (z = 0 for z^2 \u002B c, as in the Mandelbrot set; the centre of the det J = 0 conic for quadratic maps; for cubic maps a stationary point of det J found by Newton\u0027s method from that centre and from the origin, z = 0 for z^3 \u002B c)."
+          "description": "Start point [x, y] of every map\u0027s orbit. Default: each map\u0027s critical point (z = 0 for z^2 \u002B c, as in the Mandelbrot set; the centre of the det J = 0 conic for quadratic maps; for cubic maps the most critical stationary point of det J found by Newton\u0027s method from that centre, the origin and a ring around it: z = 0 for z^3 \u002B c, \u002B-sqrt(-A/3) for z^3 \u002B Az \u002B B)."
+        },
+        "critical": {
+          "type": "string",
+          "enum": [
+            "one",
+            "both"
+          ],
+          "description": "slice of cubic maps: \u0027both\u0027 follows both critical points. Where both orbits stay bounded, the inside palette; where only one does, that point\u0027s copy of the set in its own palette (look.copyPalettes), shaded by the other orbit\u0027s escape; where both escape, the palette. \u0027one\u0027 (default): the first critical point only. Not with start."
         }
       },
       "additionalProperties": false,

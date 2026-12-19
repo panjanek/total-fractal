@@ -1,0 +1,20 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-split-slice",
+  "description": "The cubic Multibrot set splitting in two: the B-plane (a1/a7) of z^3 + Az + B as A moves from 0 to -1.08 and on to -1.2 + 0.9i, with both critical points +-sqrt(-A/3). Where both orbits stay bounded, ice; where only one does, that point's copy of the set (ember, viridis). The copies part along the line through the two points.",
+  "mode": "slice",
+  "duration": 12,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "keys": [
+      { "id": "z3", "ref": "z3", "hold": 1 },
+      { "id": "A -1.08", "set": { "a2": -1.08, "a9": -1.08 } },
+      { "id": "A -1.2+0.9i", "set": { "a2": -1.2, "a3": -0.9, "a8": 0.9, "a9": -1.2 } }
+    ]
+  },
+  "plane": {
+    "span": 1.5,
+    "critical": "both"
+  }
+}

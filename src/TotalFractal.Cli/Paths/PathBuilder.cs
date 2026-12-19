@@ -355,7 +355,7 @@ public sealed class PathBuilder
 
     private static float Ramp(float e) => e < 0f ? 0f : 1f - MathF.Exp(-0.12f * e);
 
-    private static double[] RunningMedian(double[] x, int radius, bool wrap)
+    internal static double[] RunningMedian(double[] x, int radius, bool wrap)
     {
         int n = x.Length;
         radius = Math.Min(radius, (n - 1) / 2);
@@ -373,7 +373,7 @@ public sealed class PathBuilder
         return y;
     }
 
-    private static double[] Gaussian(double[] x, double sigma, bool wrap)
+    internal static double[] Gaussian(double[] x, double sigma, bool wrap)
     {
         if (sigma < 0.5 || x.Length < 3)
             return x;

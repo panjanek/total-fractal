@@ -49,8 +49,10 @@ new mode is one class plus one line there.
 step and Jacobian on the CPU. `Shaders/map.glsl` is the same step and Jacobian on the GPU, in the same
 term order. The shader loader defines `MAP_N` and `MAP_DEGREE` in front of it, and `FamilyPrograms`
 builds each shader once per family it is used with. A quadratic program does the same arithmetic, in the
-same order, as before families existed. Smooth escape counts divide by log(degree). Slice and Lyapunov views of cubic
-maps start from a critical point found by Newton's method (see [Parameter planes](#parameter-planes-slice-and-lyapunov-videos)).
+same order, as before families existed. Smooth escape counts divide by log(degree). For cubic maps that is the local
+degree at the escape (log |f(z)| / log |z|, between 1.5 and 3), so a cubic map with small cubic terms (a lifted
+quadratic key, the start of a degree morph) shades exactly like the quadratic map, with no seams. Slice and Lyapunov
+views of cubic maps start from critical points found by Newton's method (see [Parameter planes](#parameter-planes-slice-and-lyapunov-videos)).
 
 Build: `dotnet build src/TotalFractal.sln -c Release`. The CLI lands in
 `src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe` (or use
@@ -295,24 +297,51 @@ tfractal render --panel lyapunov --coeffs a1,...,a12 --axes a4,a10 --span 0.6 --
     keys and views work as usual, in coefficient units. A fixed camera keeps the plane still, and the
     marker (`look.marker`) then shows where the frame's map moves.
   - `start` replaces the critical point with one fixed point [x, y].
+  - `critical` (`one`, or `both` for cubic slices; see below).
 - **Critical point.** A map of the plane has a critical curve, det J = 0, a conic. The start point is
   the conic's centre. For z^2 + c that is z = 0 (the Mandelbrot convention), and for z^2 + bz + c it
   is -b/2. The GUI's coefficients panel now starts there too; it used z = 0, which left panels black
   for pairs that keep a1 and a7 at 0 (the origin is then a fixed point of every map).
 
   For cubic maps det J is a quartic, with up to nine stationary points, and every pixel searches for
-  one with Newton's method on grad det J = 0. It runs 12 steps, each at most 0.5 long. It starts from
-  the quadratic part's conic centre and from the origin, and keeps the end point where |det J| is
-  smaller (end points beyond |z| = 10 do not count).
-  - For z^3 + c and odd maps the start point is z = 0, which makes the a1/a7 slice of `z3` the cubic
-    Multibrot set (`examples/takes/cubic-multibrot-turn.take.json`).
+  them with Newton's method on grad det J = 0 (12 steps, each at most 0.5 long). It starts from:
+  - the quadratic part's conic centre and the origin;
+  - eight points on a ring of radius 0.5;
+  - the two roots of f' for the complex cubic f(z) = A0 + A1 z + A2 z^2 + A3 z^3 nearest to the map
+    (least squares over the coefficients). For complex maps these roots are the critical points exactly.
+
+  The first critical point c1 is the end inside |z| = 10 where |det J| is smallest. The origin beats
+  the conic centre if strictly smaller, and the other starts win only if clearly smaller (below half),
+  so neighbouring pixels choose alike.
+  - For z^3 + c and odd maps c1 is z = 0, which makes the a1/a7 slice of `z3` the cubic Multibrot set
+    (`examples/takes/cubic-multibrot-turn.take.json`).
+  - For z^3 + Az + B it is one of +-sqrt(-A/3). The conic centre and the origin both end on the
+    saddle z = 0 between them; the other starts find the two points.
   - Starting from the conic centre alone, some maps near z^3 + c ended on far stationary points, and
     their slices came out empty.
+
+  Cost: the twelve Newton runs per pixel make a 1080p cubic slice about 155 ms, against 120-135 ms
+  with a fixed `start`.
+- **Both critical points** (`plane.critical: "both"`, cubic slices). A cubic map has two critical
+  points, and a slice through one orbit shows only half the story. With `both`, every pixel also runs
+  the orbit of the second critical point c2: the most critical other end, at least 0.05 from c1.
+  - Where both orbits stay bounded, the set's interior: `insidePalette`.
+  - Where only one does, that point's copy of the set: `look.copyPalettes` (ember for c1, viridis
+    for c2), shaded by how long the other orbit takes to escape.
+  - Where both escape, the palette by the later escape.
+
+  Points that merge (z^3 + c, where the two coincide) count as one, so the copies thin out to nothing.
+  A second point that runs off to infinity (quadratic maps, the start of a degree morph) counts as
+  escaping at once, so the whole set is c1's copy. Both limits are continuous, with no pop. In
+  z^3 + Az + B's B-plane the Multibrot splits into two Mandelbrot copies as A moves away from 0
+  (`examples/takes/cubic-split-slice.take.json`). The second orbit adds only about 5%: the Newton search
+  costs more, and bounded orbits stop early once they settle on a cycle.
 - **Motions:** every family works.
   - `keyframes` run at constant parameter speed (the escape score's pacing and repair don't apply to
     a plane), with pins, holds and eases.
   - `walk`, `loop` and `tour` keep the frame's map chaotic; tours cross-dissolve between their planes.
   - `curve` and `static` are exact, with no test.
+  - `morph` (a [degree morph](#degree-morph-z2--c-into-z3--c)) is exact too.
 
   `recipe check` rates each key by what the plane shows around it: inside, or chaotic, stable and
   escaping shares.
@@ -325,6 +354,38 @@ tfractal render --panel lyapunov --coeffs a1,...,a12 --axes a4,a10 --span 0.6 --
   | lyapunov | 105 ms | 580 ms | 1.9 s |
 
   Chaotic regions alias into stripes and speckle at ss 1; the final profiles use ss 3.
+
+## Degree morph: z^2 + c into z^3 + c
+
+A `morph` motion (escape, slice and lyapunov) turns z^2 + c into z^3 + c through the blended family
+f_b(z) = (1 - b) z^2 + b z^3 + c. The maps are cubic.
+
+The obvious path, a straight line between the two maps with c fixed, usually turns into dust half
+way: c leaves the blended family's connectedness locus. The morph instead chooses c every frame so
+that f_b keeps a fixed point z* with one multiplier, f_b'(z*) = lambda = `radius` e^(i `angle`):
+- with |lambda| < 1 the fixed point attracts one critical orbit, so the set stays connected around
+  its basin, with the arms that lambda's angle gives (p/q of a turn grows q arms, as where the p/q bulb
+  attaches to the Mandelbrot set's cardioid);
+- at b = 0, c lies on the main cardioid scaled to `radius`, and turning `angle` moves it around.
+
+f_b' = lambda has two roots, z* = lambda / (p +- sqrt(p^2 + 3 b lambda)) with p = 1 - b. The morph
+follows one from frame to frame (the root nearer the last frame's) and sets c = z* - p z*^2 - b z*^3.
+
+Fields: `blend` (b, 0..1; default 0 to 1 over the take, eased; a curve such as `[[0, 1], [10, 0]]`
+goes back), `radius` (0.97) and `angle` (90 degrees). All three are numbers or curves. A turning
+`angle` travels along the cardioid while the degree changes.
+
+What it shows:
+- Escape (`examples/takes/cubic-morph.take.json`). The body grows; the other critical point is free,
+  so its own piece of the set flies in from the left and joins the body. The whole then contracts into
+  the three-fold Julia set of z^3 + c. The auto camera reaches out for the incoming piece, so a fixed
+  camera reads better.
+- Slice with both critical points (`examples/takes/cubic-morph-slice.take.json`). The Mandelbrot set
+  turns into the Multibrot set. The second critical point comes in from infinity, its copy arrives
+  along the real axis, and the region where both orbits stay bounded grows out of the meeting. Most of
+  this happens for b between 0.05 and 0.45, so the example's blend curve lingers there.
+
+`recipe check` rates 12 frames along the morph.
 
 ## Basins of attraction: where each start point ends up
 
@@ -465,6 +526,7 @@ Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov` | `basin
 | escape | `keyframes` | `keys` (>= 2), `closed` (false), `spline` {`type`: `catmull-rom` / `linear`, `alpha` 0.5}, `pace` 0.75, `dead` 0.2, `repairPasses` 6, `scoreMaxIter` 2000, `ease` (default for keys: none), `easeTime` 1 s, `dims`, `base` |
 | escape | `curve` | `shape`, `base` (z2), `dims` (a1, a7), `pace`, `scoreMaxIter` |
 | escape | `static` | `start`, `scoreMaxIter` |
+| escape | `morph` | `blend` (0 to 1 over the take, eased), `radius` 0.97, `angle` 90 (all numbers or curves), `scoreMaxIter` (cubic maps; see [Degree morph](#degree-morph-z2--c-into-z3--c)) |
 | orbits | `walk` | `start`, `speed` 0.15/s (number or curve), `jitter` 0.08, `minFill` / `minLyapunov` (auto from the start), `dims` |
 | orbits | `loop` | `start`, `planes` 12, `scale` 0.9, `minFill`, `minLyapunov`, `dims` (>= 2) |
 | orbits | `tour` | `keys` (>= 2), `speed` (number or curve), `jitter`, `xfade` 1 s, `minFill`, `minLyapunov`, `dims` |
@@ -475,6 +537,7 @@ Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov` | `basin
 | slice, lyapunov | `walk`, `loop`, `tour` | as orbits |
 | slice, lyapunov | `curve` | `shape`, `base` (z2), `dims` (a1, a7) (exact at every frame) |
 | slice, lyapunov | `static` | `start` |
+| slice, lyapunov | `morph` | `blend`, `radius`, `angle` (exact at every frame) |
 | basins | `keyframes` | `keys`, `closed`, `spline`, `ease`, `easeTime`, `dims`, `base` (constant parameter speed) |
 | basins | `walk`, `loop`, `tour` | as orbits |
 | basins | `curve` | `shape`, `base` (z2), `dims` (a1, a7) (exact at every frame) |
@@ -512,6 +575,7 @@ a key is held through the key's hold.
 
 Animated fields:
 - `motion.speed` (walk, tour; 0 = stand still);
+- `motion.blend`, `motion.radius` and `motion.angle` (morph);
 - `camera.zoom`;
 - `look.colorScale`, `look.gamma`, `look.knee` and `look.exposureScale`;
 - `render.maxIter` (not in ghost mode);
@@ -547,7 +611,8 @@ too dark.
   `direction`, `stretch`: see [Colour by an attribute](#orbit-view-strange-attractor-videos); not
   animated).
 - ghost: `gamma` (1), `knee` (0.6), `exposureScale` (1), `colorBy` (`density` or `direction`);
-- slice: `colorScale` (0.12), `insidePalette` (ice), `marker` (false);
+- slice: `colorScale` (0.12), `insidePalette` (ice), `marker` (false), `copyPalettes` (ember, viridis; with
+  `plane.critical` `both`: the first and the second critical point's copies of the set);
 - lyapunov: `colorScale` (0.5, the exponent at which colours saturate), `insidePalette` (inferno),
   `marker` (false);
 - basins: `palette` (neon, the strange set), `colorScale` (0.035), `cyclePalettes` (ember, ice, viridis,
@@ -562,7 +627,8 @@ the look at t = 0.
 attractor dying) or `push` (a fixed push in coefficient units, number or curve; needs `along`).
 
 **Plane** (slice, lyapunov; part of the bake): `axes` (a1, a7), `toward`, `turn` (degrees, number or
-curve), `span` (1.2 / 0.3), `start` (each map's critical point).
+curve), `span` (1.2 / 0.3), `start` (each map's critical point), `critical` (`one`; `both` follows both
+critical points of cubic maps, slice only).
 
 **Render:**
 - escape: `maxIter` (5000; number or curve);
@@ -580,7 +646,7 @@ curve), `span` (1.2 / 0.3), `start` (each map's critical point).
 "ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives.
 
-`examples/takes/` has eighteen recipes with their coefficients inline:
+`examples/takes/` has twenty-seven recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
 - `julia-holds`: c-plane keys given by `set` on z2, waypoints kept in a1/a7, holds with eased stops, fades;
 - `julia-cardioid`: a curve motion around the main cardioid, with a palette cross-fade, an animated colour scale and fades;
@@ -598,7 +664,16 @@ built-in's name changes only the fields it gives.
 - `basins-walk`: the basins around an attractor with a fixed point and a 2-cycle beside it, following a walk;
 - `basins-doubling`: z^2 + c with c sliding along the real axis: fixed point, 2-cycle, 4-cycle, one colour throughout;
 - `basins-zoom`: one map with a 13-cycle inside its strange set, zooming in;
-- `basins-tour`: a tour of three attractors' basins.
+- `basins-tour`: a tour of three attractors' basins;
+- `cubic-julia`: Julia sets of z^3 + c, keys by `set` on z3, resting on three of them;
+- `cubic-lift`: a tour from a quadratic attractor (lifted by `family`) to a cubic variant of it;
+- `cubic-walk`: a cubic strange attractor walking through the 20-coefficient space;
+- `cubic-multibrot-turn`: the cubic Multibrot set turning towards two cubic terms;
+- `cubic-ghost-dying`: a cubic attractor dying;
+- `cubic-odd-basins`: basins of an odd cubic map, point-symmetric throughout;
+- `cubic-morph`: a degree morph, the Julia set of z^2 + c turning into one of z^3 + c;
+- `cubic-morph-slice`: the Mandelbrot set turning into the Multibrot set, with both critical points;
+- `cubic-split-slice`: the Multibrot set splitting into two copies in the B-plane of z^3 + Az + B.
 
 An orbit curve, for example a small circle in a1/a7 around an attractor:
 

@@ -8,7 +8,7 @@
 // arithmetic the shaders did before there were families, in the same order. (The GPU compiler may still
 // fuse it a little differently: orbits' stretch colouring moved 2 pixels by one level.)
 //
-// Smooth escape counts divide by log(MAP_DEGREE_F): far out, |z| grows like |z|^degree per step.
+// Smooth escape counts divide by escapeLogDegree(): far out, |z| grows like |z|^degree per step.
 
 vec2 mapStep(float a[MAP_N], float x, float y)
 {
@@ -43,3 +43,18 @@ vec2 mapJacobianTimes(float a[MAP_N], vec2 v, float x, float y)
     vec4 j = mapJacobian(a, x, y);
     return vec2(j.x * v.x + j.y * v.y, j.z * v.x + j.w * v.y);
 }
+
+// The log of the degree that smooth escape counts divide by, at the escape point (x, y). Quadratic maps: log 2.
+// Cubic maps: the local degree log|f(z)| / log|z| from one more step, between 1.5 and 3 - a map whose cubic
+// terms are small (a quadratic map lifted to cubic, a morph's start) still grows like |z|^2 at the bailout,
+// and dividing by log 3 there left seams between the escape bands.
+#if MAP_DEGREE >= 3
+float escapeLogDegree(float a[MAP_N], float x, float y)
+{
+    vec2 f = mapStep(a, x, y);
+    float d = log(dot(f, f)) / log(x * x + y * y);
+    return log(clamp(d, 1.5, MAP_DEGREE_F));
+}
+#else
+#define escapeLogDegree(a, x, y) log(MAP_DEGREE_F)
+#endif

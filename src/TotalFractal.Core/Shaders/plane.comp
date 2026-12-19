@@ -11,6 +11,11 @@
 //
 // Orbits that settle on an attracting cycle stop early: after the cycle is found, 64 more steps measure
 // its exponent. Writes packed BGRA (bytes B, G, R, A), row 0 = bottom.
+//
+// Cubic slices can follow both critical points (critical = 1): where both orbits stay bounded, the inside
+// palette; where only one does, that point's copy of the set, coloured by the other orbit's escape time in
+// its own palette (copyModes); where both escape, the palette by the later escape. Quadratic programs
+// compile without this.
 
 layout(local_size_x = 8, local_size_y = 8) in;
 
@@ -40,12 +45,52 @@ uniform float base[MAP_N];  // coefficients at plane coordinates (0, 0)
 uniform float e1[MAP_N];    // coefficient change per unit of u
 uniform float e2[MAP_N];    // ... and of v
 
+#if MAP_DEGREE >= 3
+uniform int critical;       // 1: both critical points (slice)
+uniform ivec2 copyModes;    // palettes of the copies of the first and the second critical point
+
+// A copy's colour: the upper part of its palette, by the other critical orbit's escape count (it escapes
+// within a few steps over most of the copy, which the plain ramp would leave nearly black).
+vec3 copyColor(float sn, int mode)
+{
+    return paletteRamp(0.3 + 0.65 * (1.0 - exp(-max(sn, 0.0) * colorScale)), mode);
+}
+
+// Smooth escape count of the orbit from p, or -1 if it stays bounded (it settles on a cycle, or maxIter).
+float escapeCount(float a[MAP_N], vec2 p)
+{
+    float x = p.x, y = p.y;
+    vec2 saved = p;
+    int lap = 8, lapCount = 0;
+    for (int n = 0; n < maxIter; ++n)
+    {
+        vec2 nxy = mapStep(a, x, y);
+        x = nxy.x;
+        y = nxy.y;
+        if (!(x * x + y * y < R2))
+        {
+            float sn = float(n) + 1.0 - log(0.5 * log(x * x + y * y) / log(1000.0)) / escapeLogDegree(a, x, y);
+            return isnan(sn) || isinf(sn) ? 0.0 : max(sn, 0.0);
+        }
+        if (periodic(x, y, saved, lap, lapCount))
+            break;
+    }
+    return -1.0;
+}
+#endif
+
 vec3 shade(float u, float v)
 {
     float a[MAP_N];
     for (int k = 0; k < MAP_N; ++k)
         a[k] = base[k] + u * e1[k] + v * e2[k];
+#if MAP_DEGREE >= 3
+    vec2 p = z0, p2 = z0;
+    if (fixedStart == 0)
+        criticalPoints(a, p, p2);
+#else
     vec2 p = fixedStart != 0 ? z0 : criticalPoint(a);
+#endif
     float x = p.x, y = p.y;
 
     bool needLambda = kind == 1 || insideMode >= 0;
@@ -114,12 +159,26 @@ vec3 shade(float u, float v)
         return paletteRamp(0.92 * e * e, insideMode);
     }
 
+#if MAP_DEGREE >= 3
+    float sn2 = -1.0;          // the second critical orbit (bounded, or as the first when the points coincide)
+    bool two = critical != 0 && fixedStart == 0 && distance(p, p2) > 0.0;
+    if (two)
+        sn2 = escapeCount(a, p2);
+#endif
     if (escaped)
     {
         float log_zn = 0.5 * log(x * x + y * y);
-        float sn = float(n) + 1.0 - log(log_zn / log(1000.0)) / log(MAP_DEGREE_F);
+        float sn = float(n) + 1.0 - log(log_zn / log(1000.0)) / escapeLogDegree(a, x, y);
+#if MAP_DEGREE >= 3
+        if (two)
+            return sn2 < 0.0 ? copyColor(sn, copyModes.y) : colormap(max(sn, sn2), colorMode);
+#endif
         return colormap(sn, colorMode);
     }
+#if MAP_DEGREE >= 3
+    if (two && sn2 >= 0.0)
+        return copyColor(sn2, copyModes.x);
+#endif
     if (insideMode < 0)
         return interiorColor(colorMode);
     float e = clamp(1.0 + lambda / 1.2, 0.0, 1.0); // 0 = strongly attracting, 1 = neutral or chaotic

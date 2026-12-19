@@ -64,6 +64,7 @@ public static class RecipeCommand
             "loop" => $", best of {spec.Planes} planes x {S(spec.Scale)}",
             "curve" => $": {spec.Curve!.Describe(spec.CurveDims)}{(spec.Curve.Closed ? ", seamless loop" : "")}" +
                        (exact ? "" : $", {spec.Curve.Samples} points per turn, pace {S(spec.Pace)}"),
+            "morph" => $": {spec.Morph!.Describe()}",
             _ => "",
         } + (spec.Dims != null && spec.Motion != "curve" ? $"; moves only {string.Join(", ", spec.Dims.Select(d => $"a{d + 1}"))}" : ""));
 
@@ -73,6 +74,13 @@ public static class RecipeCommand
             int n = 24;
             var pts = Enumerable.Range(0, n).Select(i => curve.Coeffs(spec.CurveDims, curve.Theta(i / (double)n))).ToList();
             Console.WriteLine("  shape: " + mode.Motions.ShapeSummary(mode.Motions.Rate(pts, spec), spec));
+        }
+        if (spec.Morph is { } morph)
+        {
+            // Rate 12 frames of the morph the way the bake sees them.
+            List<double[]> all = morph.Coeffs(spec.Frames, spec.Fps);
+            var pts = Enumerable.Range(0, 12).Select(i => all[(int)Math.Round(i * (all.Count - 1) / 11.0)]).ToList();
+            Console.WriteLine("  along it: " + mode.Motions.ShapeSummary(mode.Motions.Rate(pts, spec), spec));
         }
 
         // Rate every key the way the bake will (escape score, attractor test).

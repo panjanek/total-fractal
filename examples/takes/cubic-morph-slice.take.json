@@ -1,0 +1,29 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-morph-slice",
+  "description": "The Mandelbrot set turning into the cubic Multibrot set: the c-plane of (1 - b) z^2 + b z^3 + c as b goes from 0 to 1, with both critical points. The second critical point comes in from infinity; its copy of the set (viridis) arrives along the real axis, meets the first point's copy (ember), and where both orbits stay bounded (ice) the Multibrot grows. The blend lingers in the middle; the marker is the morph's own map, on the set's boundary.",
+  "mode": "slice",
+  "duration": 16,
+  "motion": {
+    "type": "morph",
+    "blend": {
+      "keys": [[0, 0], [2, 0.04], [11, 0.42], [16, 1]],
+      "ease": "spline"
+    }
+  },
+  "plane": {
+    "critical": "both"
+  },
+  "camera": {
+    "type": "keys",
+    "keys": [
+      { "t": 0, "view": [-0.55, 0, 1.3] },
+      { "t": 5.5, "view": [-1.3, 0, 2.3] },
+      { "t": 10.5, "view": [-0.5, 0, 1.9] },
+      { "t": 16, "view": [0, 0, 1.4] }
+    ]
+  },
+  "look": {
+    "marker": true
+  }
+}

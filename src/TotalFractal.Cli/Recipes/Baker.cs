@@ -77,6 +77,8 @@ public static class Baker
         using var scorer = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
         if (spec.Curve is { } curve)
             return EscapeCurve(spec, curve, scorer, plan, log);
+        if (spec.Morph is { } morph)
+            return new BakeResult(spec, EscapeMorph(spec, morph, scorer, plan, log), null);
         var keys = Maps(spec);
         log("keyframes: " + string.Join(" ", keys.Select(x => x.id)));
         if (spec.Motion == "static")
@@ -158,6 +160,61 @@ public static class Baker
         for (int f = 0; f < spec.Frames; f++)
             path.Frames[f].Score = (float)Math.Round(inView[f].metrics.Score, 3);
         log($"static: {spec.Frames} frames of {key.id}, score {auto.Score:F2} auto-framed");
+        return path;
+    }
+
+    /// <summary>
+    /// A morph, exact at every frame. Auto views come from the scorer at up to 240 frames, filled in between
+    /// and smoothed like a keyframe path's camera (running median, then Gaussian); the recipe camera goes on
+    /// top, and every frame is scored in its view.
+    /// </summary>
+    private static PathFile EscapeMorph(BakeSpec spec, ResolvedMorph morph, Scorer scorer, CameraPlan plan, Action<string> log)
+    {
+        int frames = spec.Frames;
+        List<float[]> coeffs = morph.Coeffs(frames, spec.Fps).Select(c => c.Select(v => (float)v).ToArray()).ToList();
+        var maps = coeffs.Select(PolyMap.FromArray).ToList();
+        int stride = Math.Max(1, (int)Math.Ceiling((frames - 1) / 240.0));
+        var at = Enumerable.Range(0, (frames - 1) / stride + 1).Select(i => i * stride).ToList();
+        if (at[^1] != frames - 1)
+            at.Add(frames - 1);
+        ScoredView[] auto = scorer.Evaluate(at.Select(f => maps[f]).ToList());
+        double[] cx = new double[frames], cy = new double[frames], lh = new double[frames];
+        for (int k = 0; k < at.Count; k++)
+        {
+            int f0 = at[k], f1 = k + 1 < at.Count ? at[k + 1] : f0;
+            for (int f = f0; f <= f1; f++)
+            {
+                double w = f1 == f0 ? 0 : (f - f0) / (double)(f1 - f0);
+                ScoredView a = auto[k], b = auto[Math.Min(k + 1, at.Count - 1)];
+                cx[f] = a.Center.X + w * (b.Center.X - a.Center.X);
+                cy[f] = a.Center.Y + w * (b.Center.Y - a.Center.Y);
+                lh[f] = Math.Log(a.HalfHeight) + w * (Math.Log(b.HalfHeight) - Math.Log(a.HalfHeight));
+            }
+        }
+        double sigma = Math.Max(0, spec.CamSmooth * spec.Fps);
+        int radius = (int)Math.Ceiling(sigma);
+        cx = PathBuilder.Gaussian(PathBuilder.RunningMedian(cx, radius, false), sigma, false);
+        cy = PathBuilder.Gaussian(PathBuilder.RunningMedian(cy, radius, false), sigma, false);
+        lh = PathBuilder.Gaussian(PathBuilder.RunningMedian(lh, radius, false), sigma, false);
+
+        CameraTrack track = plan.Build(new[] { 0.0 });
+        var path = new PathFile
+        {
+            Fps = spec.Fps,
+            Aspect = spec.Aspect,
+            Keyframes = new() { new PathKeyframe { Id = spec.Keys[0].Id, Coeffs = coeffs[0], Frame = 0 } },
+        };
+        var views = new List<(Vector2, float)>(frames);
+        for (int f = 0; f < frames; f++)
+        {
+            CamView v = track.Evaluate(f, new CamView(cx[f], cy[f], Math.Exp(lh[f])));
+            path.Frames.Add(new PathFrame { U = f, Coeffs = coeffs[f], View = new[] { (float)v.Cx, (float)v.Cy, (float)v.Hh } });
+            views.Add((new Vector2((float)v.Cx, (float)v.Cy), (float)v.Hh));
+        }
+        var inView = scorer.EvaluateInViews(maps, views);
+        for (int f = 0; f < frames; f++)
+            path.Frames[f].Score = (float)Math.Round(inView[f].metrics.Score, 3);
+        log($"morph: {morph.Describe()}; {frames} frames, score min {path.Frames.Min(fr => fr.Score):F2}, mean {path.Frames.Average(fr => fr.Score):F2}");
         return path;
     }
 
@@ -256,6 +313,12 @@ public static class Baker
             coeffs = Enumerable.Range(0, frames).Select(f => curve.Coeffs(dims, curve.Theta(f / (closed ? (double)frames : frames - 1)))).ToList();
             first = "curve start";
             log($"curve: {curve.Describe(dims)}{(closed ? ", seamless loop" : "")}, exact at every frame");
+        }
+        else if (spec.Morph is { } morph)
+        {
+            coeffs = morph.Coeffs(frames, spec.Fps);
+            first = spec.Keys[0].Id;
+            log($"morph: {morph.Describe()}, exact at every frame");
         }
         else
         {

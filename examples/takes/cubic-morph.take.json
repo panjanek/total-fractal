@@ -1,0 +1,14 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-morph",
+  "description": "A Julia set of z^2 + c turning into one of z^3 + c. c is chosen every frame so the map keeps a fixed point with the multiplier 0.97 at 90 degrees (the default): the spiral body grows, a second piece - the basin around the other critical point - flies in from the left and joins it, and the whole contracts into the three-fold set of z^3 + c.",
+  "mode": "escape",
+  "duration": 12,
+  "motion": {
+    "type": "morph"
+  },
+  "camera": {
+    "type": "fixed",
+    "view": [-0.4, 0.05, 1.6]
+  }
+}

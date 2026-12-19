@@ -55,7 +55,7 @@ vec3 shade(float x, float y)
     if (n >= maxIter)
         return interiorColor(flags.y);
     float log_zn = 0.5 * log(x * x + y * y);                        // log|z| at escape
-    float sn = float(n) + 1.0 - log(log_zn / log(1000.0)) / log(MAP_DEGREE_F);
+    float sn = float(n) + 1.0 - log(log_zn / log(1000.0)) / escapeLogDegree(a, x, y);
     return colormap(sn, flags.y);
 }
 

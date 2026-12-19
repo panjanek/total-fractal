@@ -53,6 +53,7 @@ public sealed class EscapeMotions : MotionFamily
         ["keyframes"] = new[] { "Candidates", "Base", "Keys", "Closed", "Spline", "Pace", "Dead", "RepairPasses", "ScoreMaxIter", "Ease", "EaseTime", "Dims" },
         ["curve"] = new[] { "Candidates", "Base", "Dims", "Shape", "Pace", "ScoreMaxIter" },
         ["static"] = new[] { "Candidates", "Base", "Start", "ScoreMaxIter" },
+        ["morph"] = new[] { "Blend", "Radius", "Angle", "ScoreMaxIter" },
     };
 
     public override KeySpec? DefaultCurveBase => new() { Ref = "z2" };

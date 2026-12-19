@@ -75,8 +75,8 @@ public sealed class TakeRecipe
 [Description("How the coefficients move. Fields not used by the chosen type are rejected.")]
 public sealed class MotionSpec
 {
-    [Description("escape: 'keyframes' (spline through keys), 'curve' (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid) or 'static'. orbits: 'walk' (random walk around one attractor), 'loop' (seamless circle), 'tour' (one walk per key joined by cross-dissolves), 'curve' or 'static'.")]
-    [SchemaEnum("keyframes", "curve", "static", "walk", "loop", "tour")]
+    [Description("escape: 'keyframes' (spline through keys), 'curve' (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid), 'static' or 'morph' (z^2 + c turning into z^3 + c with a fixed point of one multiplier, so the Julia set keeps its shape; also slice and lyapunov). orbits: 'walk' (random walk around one attractor), 'loop' (seamless circle), 'tour' (one walk per key joined by cross-dissolves), 'curve' or 'static'.")]
+    [SchemaEnum("keyframes", "curve", "static", "walk", "loop", "tour", "morph")]
     public string Type { get; set; } = "";
 
     [Description("Candidate file(s) for bare key IDs (comma-separated; candidates.csv or attractors.csv, relative to the recipe).")]
@@ -144,6 +144,15 @@ public sealed class MotionSpec
 
     [Description("curve: the shape traced over the take.")]
     public ShapeSpec? Shape { get; set; }
+
+    [Description("morph: the degree blend b of f(z) = (1 - b) z^2 + b z^3 + c, 0 = z^2 + c, 1 = z^3 + c; between, cubic maps with two critical points. A number or a curve, e.g. {\"keys\": [[0, 1], [10, 0]]} for the way back. Default: 0 to 1 over the take, eased.")]
+    public ValueCurve? Blend { get; set; }
+
+    [Description("morph: modulus of the multiplier f'(z*) of the fixed point z* that c is chosen to keep, 0..1: below 1 the fixed point attracts and the Julia set stays connected around its basin; near 1 the set is most intricate. A number or a curve. Default 0.97.")]
+    public ValueCurve? Radius { get; set; }
+
+    [Description("morph: angle of that multiplier in degrees: 0 is the cusp of the Mandelbrot set's cardioid, 180 its neck; p/q of a turn is where the p/q bulb attaches, and the Julia set grows q arms. A number or a curve (a turning angle travels along the cardioid while the degree changes). Default 90.")]
+    public ValueCurve? Angle { get; set; }
 
     public static readonly string[] KeyEases = { "none", "in", "out", "inout" };
 }
@@ -298,6 +307,10 @@ public sealed class LookSpec
     [Description("basins: how far an attracting cycle of period p splits its basin into p shades, by the cycle point an orbit lands on (0 = not at all, 1 = strongest). The first split (e.g. mod 2) takes half of it, each finer one half of the rest; splits fade in as the cycle's points part. Default 0.7.")]
     public double? PhaseShade { get; set; }
 
+    [Description("slice with plane.critical 'both': palettes of the copies of the set that belong to the first and the second critical point. Default [\"ember\", \"viridis\"].")]
+    [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
+    public List<string>? CopyPalettes { get; set; }
+
     [Description("slice and lyapunov: draw a cross where the frame's own coefficients sit in the plane (the centre, unless the camera is fixed). Default false.")]
     public bool? Marker { get; set; }
 
@@ -345,8 +358,12 @@ public sealed class PlaneSpec
     [Description("Half-height of the auto camera, in coefficient units. Default 1.2 (slice) or 0.3 (lyapunov). camera.zoom scales it.")]
     public double? Span { get; set; }
 
-    [Description("Start point [x, y] of every map's orbit. Default: each map's critical point (z = 0 for z^2 + c, as in the Mandelbrot set; the centre of the det J = 0 conic for quadratic maps; for cubic maps a stationary point of det J found by Newton's method from that centre and from the origin, z = 0 for z^3 + c).")]
+    [Description("Start point [x, y] of every map's orbit. Default: each map's critical point (z = 0 for z^2 + c, as in the Mandelbrot set; the centre of the det J = 0 conic for quadratic maps; for cubic maps the most critical stationary point of det J found by Newton's method from that centre, the origin and a ring around it: z = 0 for z^3 + c, +-sqrt(-A/3) for z^3 + Az + B).")]
     public double[]? Start { get; set; }
+
+    [Description("slice of cubic maps: 'both' follows both critical points. Where both orbits stay bounded, the inside palette; where only one does, that point's copy of the set in its own palette (look.copyPalettes), shaded by the other orbit's escape; where both escape, the palette. 'one' (default): the first critical point only. Not with start.")]
+    [SchemaEnum("one", "both")]
+    public string? Critical { get; set; }
 }
 
 [Description("How a ghost take pushes each frame's attractor past its crisis (the point where it stops being an attractor). Just past it, orbits still trace the attractor's shape for a long while before they escape.")]

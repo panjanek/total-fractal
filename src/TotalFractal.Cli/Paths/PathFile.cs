@@ -344,6 +344,12 @@ public sealed class PlaneSettings
     /// <summary>Palette of bounded orbits (slice interior, lyapunov stable side); -1 = black.</summary>
     public int InsideMap { get; set; } = 6;
 
+    /// <summary>"both": slices of cubic maps follow both critical points; null = the first only.</summary>
+    public string? Critical { get; set; }
+
+    /// <summary>Palettes of the two critical points' copies of the set (with <see cref="Critical"/> "both"); null = the defaults.</summary>
+    public int[]? CopyMaps { get; set; }
+
     /// <summary>Draw a cross at the frame's own coefficients.</summary>
     public bool Marker { get; set; }
 

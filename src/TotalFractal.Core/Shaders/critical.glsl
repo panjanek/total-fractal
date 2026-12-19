@@ -10,12 +10,23 @@
 //   for z^2 + bz + c it is -b/2, and otherwise it is the point the map contracts most. When the conic has
 //   no centre (det J linear or constant), the origin.
 //   Cubic maps: det J is a quartic with up to nine stationary points. Newton's method on grad det J = 0
-//   runs from the centre of the quadratic part's conic and from the origin, and the end point where
-//   |det J| is smaller - the more critical one - wins (ends outside |z| < 10 do not count; if both do, the
-//   quadratic part's centre). z = 0 for z^3 + c and for odd maps, near it for maps near them; for a
-//   quadratic map with small cubic terms, near its conic's centre. (From the quadratic centre alone,
-//   maps near z^3 + c whose small quadratic part has a far-off centre ended on far stationary points
-//   with large det J, and their slices came out empty.)
+//   runs from the centre of the quadratic part's conic, from the origin, from eight points on a ring of
+//   radius 0.5 around it, and from the two roots of f' of the complex cubic f(z) = A0 + A1 z + A2 z^2 +
+//   A3 z^3 nearest to the map (exact for complex maps such as z^3 + Az + B or a degree morph, where the
+//   ring misses a far second critical point or ends on the saddle between the two). The first critical
+//   point c1 is the end inside |z| < 10 where |det J| is smallest - the most critical:
+//     - of the first two starts the origin wins only if strictly more critical;
+//     - a ring end wins only if clearly more critical (|det J| below half, and by 1e-5).
+//   Ties keep the earlier start, so neighbouring pixels choose alike: complex maps' critical points all
+//   have det J = 0. c1 is z = 0 for z^3 + c and odd maps, near it for maps near them, near the conic's
+//   centre for a quadratic map with small cubic terms, and +-sqrt(-A/3) for z^3 + Az + B (the first two
+//   starts end on the saddle z = 0 there). From the quadratic centre alone, maps near z^3 + c whose small
+//   quadratic part has a far-off centre ended on far stationary points, and their slices came out empty.
+//   The second critical point c2 is the most critical end at least 0.05 from c1 and inside the escape
+//   radius (|z| < 1000). When there is none and the complex cubic's second root is out there or at
+//   infinity (A3 -> 0: quadratic maps, the start of a degree morph), c2 is a point at |z| = 1000, whose
+//   orbit escapes at once - the limit of a critical point running off. Otherwise c2 = c1 (the points
+//   have merged, as in z^3 + c). plane.comp's two-tone slices draw both.
 
 // The centre of the conic det J = 0 of the map's quadratic part (the whole map, for quadratic maps).
 vec2 conicCentre(float a[MAP_N])
@@ -88,14 +99,81 @@ float absDetJacobian(float a[MAP_N], vec2 z)
     return abs(j.x * j.w - j.y * j.z);
 }
 
+// The ring of further Newton starts: radius 0.5 around the origin, every 45 degrees.
+const vec2 CRITICAL_RING[8] = vec2[8](vec2(0.5, 0.0), vec2(0.353553, 0.353553), vec2(0.0, 0.5), vec2(-0.353553, 0.353553),
+                                      vec2(-0.5, 0.0), vec2(-0.353553, -0.353553), vec2(0.0, -0.5), vec2(0.353553, -0.353553));
+
+vec2 cmul(vec2 p, vec2 q) { return vec2(p.x * q.x - p.y * q.y, p.x * q.y + p.y * q.x); }
+vec2 cdiv(vec2 p, vec2 q) { return vec2(p.x * q.x + p.y * q.y, p.y * q.x - p.x * q.y) / dot(q, q); }
+vec2 csqrt(vec2 z)
+{
+    float r = length(z);
+    return vec2(sqrt(max(0.5 * (r + z.x), 0.0)), (z.y < 0.0 ? -1.0 : 1.0) * sqrt(max(0.5 * (r - z.x), 0.0)));
+}
+
+// The roots of f' = A1 + 2 A2 z + 3 A3 z^2 for the complex cubic f nearest to the map (least squares over
+// its coefficients). r1 is the root that runs off to infinity as A3 -> 0; returns true when it is beyond
+// |z| = 1000 (r1 is then not set).
+bool derivativeRoots(float a[MAP_N], out vec2 r1, out vec2 r2)
+{
+    vec2 a1 = vec2(a[1] + a[8], a[7] - a[2]) * 0.5;
+    vec2 a2 = vec2(a[3] - a[5] + 2.0 * a[10], a[9] - 2.0 * a[4] - a[11]) / 6.0;
+    vec2 a3 = vec2(a[12] - 3.0 * a[14] + 3.0 * a[17] - a[19], a[15] + a[16] - 3.0 * a[13] - 3.0 * a[18]) / 20.0;
+    vec2 s = csqrt(cmul(a2, a2) - 3.0 * cmul(a3, a1));
+    if (dot(a2, s) < 0.0)
+        s = -s;
+    vec2 q = -(a2 + s);                     // the larger of -(A2 +- s): no cancellation
+    r2 = dot(q, q) > 1.0e-30 ? cdiv(a1, q) : vec2(0.0);
+    r1 = vec2(0.0);
+    if (dot(q, q) >= 9.0e6 * dot(a3, a3))   // |r1| = |q| / |3 A3| >= 1000
+        return true;
+    r1 = cdiv(q, 3.0 * a3);
+    return false;
+}
+
+// Is an end with |det J| = d clearly more critical than one with b?
+bool moreCritical(float d, float b)
+{
+    return d < 0.5 * b - 1.0e-5;
+}
+
+void criticalPoints(float a[MAP_N], out vec2 c1, out vec2 c2)
+{
+    vec2 z0 = conicCentre(a), r1, r2;
+    bool far = derivativeRoots(a, r1, r2);
+    vec2 ends[12];
+    float dets[12], near[12];   // |det J| at the ends inside |z| < 1000 / inside |z| < 10; -1: no end (also NaN)
+    ends[0] = stationaryPoint(a, z0);
+    ends[1] = stationaryPoint(a, vec2(0.0));
+    for (int k = 0; k < 8; ++k)
+        ends[k + 2] = stationaryPoint(a, CRITICAL_RING[k]);
+    ends[10] = stationaryPoint(a, r2);
+    ends[11] = far ? vec2(1.0e4) : stationaryPoint(a, r1);
+    for (int k = 0; k < 12; ++k)
+    {
+        float r = dot(ends[k], ends[k]);
+        dets[k] = r < 1.0e6 ? absDetJacobian(a, ends[k]) : -1.0;
+        near[k] = r < 100.0 ? dets[k] : -1.0;
+    }
+    int best = near[0] >= 0.0 ? 0 : -1;
+    if (near[1] >= 0.0 && (best < 0 || near[1] < near[0]))
+        best = 1;
+    for (int k = 2; k < 12; ++k)
+        if (near[k] >= 0.0 && (best < 0 || moreCritical(near[k], near[best])))
+            best = k;
+    c1 = best < 0 ? z0 : ends[best];
+    int second = -1;
+    for (int k = 0; k < 12; ++k)
+        if (dets[k] >= 0.0 && distance(ends[k], c1) > 0.05 && (second < 0 || moreCritical(dets[k], dets[second])))
+            second = k;
+    c2 = second >= 0 ? ends[second] : far ? vec2(-1000.0, 0.0) : c1;
+}
+
 vec2 criticalPoint(float a[MAP_N])
 {
-    vec2 z0 = conicCentre(a);
-    vec2 za = stationaryPoint(a, z0), zb = stationaryPoint(a, vec2(0.0));
-    bool oka = dot(za, za) < 100.0, okb = dot(zb, zb) < 100.0; // also false for NaN
-    if (okb && (!oka || absDetJacobian(a, zb) < absDetJacobian(a, za)))
-        return zb;
-    return oka ? za : z0;
+    vec2 c1, c2;
+    criticalPoints(a, c1, c2);
+    return c1;
 }
 #else
 #define criticalPoint conicCentre

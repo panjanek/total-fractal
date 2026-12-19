@@ -153,6 +153,16 @@ public static class RenderCommand
             ColorScale = a.Float("color-scale", (float)mode.DefaultColorScale),
         };
         int inside = a.Str("inside-palette") is { } ip ? PlaneMode.InsideId(ip) : mode.DefaultInside;
+        bool both = PlaneMode.BothCritical(a.Str("critical"), "--critical");
+        int[]? copies = a.Str("copy-palettes") is { } cp ? PlaneMode.CopyIds(cp.Split(','), "--copy-palettes") : null;
+        if (both && mode.Kind != PlaneKind.Slice)
+            throw new CliException("--critical both is for slices.");
+        if (both && start != null)
+            throw new CliException("--critical both and --start exclude each other.");
+        if (both && map.Count <= MapFamily.Quadratic.Count)
+            throw new CliException("--critical both needs a cubic map (a quadratic map has one critical point).");
+        if (copies != null && !both)
+            throw new CliException("--copy-palettes colours the copies of --critical both.");
         bool marker = a.Flag("marker");
         int seed = a.Int("seed", 1);
         string outPath = a.Str("out", "render.png");
@@ -196,6 +206,7 @@ public static class RenderCommand
             {
                 Label = label, U = g.U, V = g.V, TowardU = g.TowardU, TowardV = g.TowardV,
                 Start = start is null ? null : new double[] { start[0], start[1] }, InsideMap = inside, Marker = marker,
+                Critical = both ? "both" : null, CopyMaps = copies,
             },
         };
         using IModeRenderer r = mode.CreateRenderer(path, new FrameJob { Width = w, Height = h, Ss = ss });

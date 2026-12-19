@@ -47,6 +47,15 @@ public sealed class PlaneRenderer : IDisposable
     /// <summary>Start point of every orbit; null = each map's own critical point.</summary>
     public (double X, double Y)? Start { get; set; }
 
+    /// <summary>
+    /// Slices of cubic maps: follow both critical points. Where only one critical orbit stays bounded, that
+    /// point's copy of the set is drawn in its palette (<see cref="CopyMaps"/>), coloured by the other's escape.
+    /// </summary>
+    public bool BothCritical { get; set; }
+
+    /// <summary>Palettes of the copies of the first and the second critical point (<see cref="BothCritical"/>).</summary>
+    public (int First, int Second) CopyMaps { get; set; } = (7, 2); // ember, viridis
+
     /// <summary>Arm length in pixels of the cross marking a plane point (0 = no marker).</summary>
     public float MarkerSize { get; set; }
 
@@ -89,6 +98,8 @@ public sealed class PlaneRenderer : IDisposable
         GL.Uniform2(program.GetUniformLocation("z0"), (float)(Start?.X ?? 0), (float)(Start?.Y ?? 0));
         program.SetInt("colorMode", ColorMap);
         program.SetInt("insideMode", InsideMap);
+        program.SetInt("critical", BothCritical ? 1 : 0); // not in quadratic programs (location -1: ignored)
+        program.SetIVec2("copyModes", CopyMaps.First, CopyMaps.Second);
         program.SetFloat("colorScale", ColorScale);
         GL.Uniform3(program.GetUniformLocation("marker"), (float)(marker?.u ?? 0), (float)(marker?.v ?? 0), marker is null ? 0f : MarkerSize);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 6, _pixels);

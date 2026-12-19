@@ -23,7 +23,10 @@ public abstract class PlaneMode : ViewMode
     public abstract PlaneKind Kind { get; }
     public override RenderStyle Style => RenderStyle.Gather;
     public override MotionFamily Motions { get; }
-    public override string[] LookFields { get; } = { "Palette", "ColorScale", "InsidePalette", "Marker" };
+    public override string[] LookFields { get; } = { "Palette", "ColorScale", "InsidePalette", "Marker", "CopyPalettes" };
+
+    /// <summary>Palettes of the two critical points' copies when the recipe names none (ember, viridis).</summary>
+    public static readonly int[] DefaultCopyMaps = { 7, 2 };
     public override string[] RenderFields { get; } = { "MaxIter" };
 
     /// <summary>Palette of bounded orbits when the recipe names none.</summary>
@@ -54,6 +57,35 @@ public abstract class PlaneMode : ViewMode
             throw new CliException("plane.start is a point [x, y].");
         if (r.Look.InsidePalette is { } ip)
             InsideId(ip);
+        bool both = BothCritical(p.Critical, "plane.critical");
+        if (both && Kind != PlaneKind.Slice)
+            throw new CliException("plane.critical 'both' is for slices (a Lyapunov map follows one orbit).");
+        if (both && p.Start != null)
+            throw new CliException("plane.critical 'both' and plane.start exclude each other (a fixed start has no critical points).");
+        if (r.Look.CopyPalettes is { } cp)
+        {
+            if (!both)
+                throw new CliException("look.copyPalettes colours the copies of a slice with plane.critical 'both'.");
+            CopyIds(cp, "look.copyPalettes");
+        }
+    }
+
+    /// <summary>"one" (or null) -> false, "both" -> true.</summary>
+    public static bool BothCritical(string? critical, string what)
+        => critical?.Trim().ToLowerInvariant() switch
+        {
+            null or "one" => false,
+            "both" => true,
+            _ => throw new CliException($"{what} must be one or both (got '{critical}')."),
+        };
+
+    /// <summary>Two palette names -> ids.</summary>
+    public static int[] CopyIds(IReadOnlyList<string> names, string what)
+    {
+        if (names.Count != 2)
+            throw new CliException($"{what}: name two palettes, the first and the second critical point's.");
+        return names.Select(n => Palettes.TryParse(n, out int id) ? id
+            : throw new CliException($"{what}: unknown palette '{n}' ({string.Join(", ", Palettes.All.Select(x => x.Name))}).")).ToArray();
     }
 
     /// <summary>The recipe's plane with defaults, for the bake, through the space of maps with <paramref name="count"/> coefficients.</summary>
@@ -76,7 +108,10 @@ public abstract class PlaneMode : ViewMode
             g = CoefficientPlane.Axes(count, ax[0], ax[1], to[0], to[1]);
             label += $" -> a{to[0] + 1}/a{to[1] + 1}";
         }
-        return new ResolvedPlane(label, g.U, g.V, g.TowardU, g.TowardV, p.Turn ?? 0.0, p.Span ?? DefaultSpan, p.Start);
+        bool both = BothCritical(p.Critical, "plane.critical");
+        if (both && count <= MapFamily.Quadratic.Count)
+            throw new CliException("plane.critical 'both' needs cubic maps (a quadratic map has one critical point); set \"family\": \"cubic\" to lift the keys.");
+        return new ResolvedPlane(label, g.U, g.V, g.TowardU, g.TowardV, p.Turn ?? 0.0, p.Span ?? DefaultSpan, p.Start, both ? "both" : null);
     }
 
     /// <summary>
@@ -122,6 +157,7 @@ public abstract class PlaneMode : ViewMode
         path.Plane ??= new PlaneSettings();
         path.Plane.InsideMap = r.Look.InsidePalette is { } ip ? InsideId(ip) : DefaultInside;
         path.Plane.Marker = r.Look.Marker ?? false;
+        path.Plane.CopyMaps = r.Look.CopyPalettes is { } cp ? CopyIds(cp, "look.copyPalettes") : null;
     }
 
     public override void Prepare(PathFile path) => path.Plane ??= new PlaneSettings { InsideMap = DefaultInside };
@@ -131,6 +167,8 @@ public abstract class PlaneMode : ViewMode
         PlaneSettings p = path.Plane!;
         if (a.Str("inside-palette") is { } ip)
             p.InsideMap = InsideId(ip);
+        if (a.Str("copy-palettes") is { } cp)
+            p.CopyMaps = CopyIds(cp.Split(','), "--copy-palettes");
         if (a.Str("marker") is { } m)
             p.Marker = m.ToLowerInvariant() switch
             {
@@ -174,13 +212,16 @@ public abstract class PlaneMode : ViewMode
 
     public override string DescribeLook(TakeRecipe r)
         => $", colour scale {EscapeMode.V(r.Look.ColorScale, DefaultColorScale)}, inside {r.Look.InsidePalette ?? InsideName(DefaultInside)}" +
+           (BothCritical(r.Plane?.Critical, "plane.critical")
+               ? $", copies {string.Join("/", r.Look.CopyPalettes ?? DefaultCopyMaps.Select(Palettes.NameOf).ToList())}" : "") +
            (r.Look.Marker == true ? ", marker" : "");
 
     public override string DescribeRender(BakeSpec spec, TakeRecipe r)
     {
         ResolvedPlane p = spec.Plane!;
         string turn = p.TowardU is null ? "" : $", turn {p.Turn} deg";
-        string start = p.Start is { } s ? $"start ({F(s[0])}, {F(s[1])})" : "start at each map's critical point";
+        string start = p.Start is { } s ? $"start ({F(s[0])}, {F(s[1])})"
+            : p.Critical == "both" ? "orbits from both of each map's critical points" : "start at each map's critical point";
         return $"plane {p.Label}{turn}, span {F(p.Span)}, {start}; maxiter {EscapeMode.V(r.Render.MaxIter, DefaultMaxIter)}";
     }
 
@@ -213,7 +254,7 @@ public abstract class PlaneMode : ViewMode
                 return new[] { (float)cv.Cx, (float)cv.Cy, (float)cv.Hh };
             }
         }
-        path.Plane = new PlaneSettings { Label = rp.Label, U = rp.U, V = rp.V, TowardU = rp.TowardU, TowardV = rp.TowardV, Start = rp.Start };
+        path.Plane = new PlaneSettings { Label = rp.Label, U = rp.U, V = rp.V, TowardU = rp.TowardU, TowardV = rp.TowardV, Start = rp.Start, Critical = rp.Critical };
     }
 
     /// <summary>Plane frames through <see cref="PlaneRenderer"/>; a palette cross-fade renders the state twice.</summary>
@@ -243,11 +284,15 @@ public abstract class PlaneMode : ViewMode
                 InsideMap = _p.InsideMap,
                 Start = _p.Start is { } st ? (st[0], st[1]) : null,
                 MarkerSize = (marker ?? _p.Marker) ? Math.Max(6f, 0.022f * height) : 0f,
+                BothCritical = _p.Critical == "both",
             };
+            int[] copies = _p.CopyMaps ?? DefaultCopyMaps;
+            _r.CopyMaps = (copies[0], copies[1]);
         }
 
         public string Describe()
-            => $"{_name} {_p.Label}, ss {_r.Supersample}, maxiter {_maxIterOverride ?? _s.MaxIterations}, colormap {Palettes.NameOf(_s.ColorMap)}, inside {InsideName(_p.InsideMap)}";
+            => $"{_name} {_p.Label}, ss {_r.Supersample}, maxiter {_maxIterOverride ?? _s.MaxIterations}, colormap {Palettes.NameOf(_s.ColorMap)}, inside {InsideName(_p.InsideMap)}" +
+               (_r.BothCritical ? $", both critical points, copies {Palettes.NameOf(_r.CopyMaps.First)}/{Palettes.NameOf(_r.CopyMaps.Second)}" : "");
 
         public void Render(FrameState state, FrameLook? look, byte[] bgra)
         {
@@ -322,6 +367,7 @@ public sealed class PlaneMotions : MotionFamily
         ["tour"] = new[] { "Candidates", "Base", "Keys", "Speed", "Jitter", "MinFill", "MinLyapunov", "Xfade", "Dims" },
         ["curve"] = new[] { "Candidates", "Base", "Dims", "Shape" },
         ["static"] = new[] { "Candidates", "Base", "Start" },
+        ["morph"] = new[] { "Blend", "Radius", "Angle" },
     };
 
     private static bool Attractors(string motion) => motion is "walk" or "loop" or "tour";

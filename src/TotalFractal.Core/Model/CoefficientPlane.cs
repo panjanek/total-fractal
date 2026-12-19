@@ -1,3 +1,4 @@
+using System.Numerics;
 namespace TotalFractal.Model;
 
 /// <summary>
@@ -100,21 +101,78 @@ public sealed class CoefficientPlane
     /// <summary>
     /// Centre of the critical curve det J = 0 of map <paramref name="a"/>, where grad det J = 0: the start point
     /// of every pixel's orbit (critical.glsl does the same per pixel on the GPU). (0, 0) for z^2 + c and z^3 + c.
-    /// For a quadratic map the closed-form centre of the conic. For a cubic map Newton's method from the centre
-    /// of its quadratic part's conic and from the origin; of the two end points in |z| &lt; 10 the one where
-    /// |det J| is smaller (else the quadratic part's centre).
+    /// For a quadratic map the closed-form centre of the conic. For a cubic map the first of
+    /// <see cref="CriticalPoints"/>.
     /// </summary>
-    public static (double x, double y) CriticalPoint(IReadOnlyList<double> a)
+    public static (double x, double y) CriticalPoint(IReadOnlyList<double> a) => CriticalPoints(a).c1;
+
+    private static readonly (double x, double y)[] Ring = Enumerable.Range(0, 8)
+        .Select(k => (0.5 * Math.Cos(k * Math.PI / 4), 0.5 * Math.Sin(k * Math.PI / 4))).ToArray();
+
+    /// <summary>
+    /// The two critical points of map <paramref name="a"/> (critical.glsl's criticalPoints, in double). A quadratic
+    /// map has one: the centre of its conic, twice. For a cubic map, Newton's method on grad det J = 0 from the
+    /// centre of the quadratic part's conic, the origin, a ring of eight points of radius 0.5 and the two roots
+    /// of f' of the nearest complex cubic (<see cref="DerivativeRoots"/>). c1 is the most critical end inside
+    /// |z| = 10 (smallest |det J|): the origin beats the conic centre if strictly more critical, a later end beats
+    /// both only if clearly so (below half, and by 1e-5), so ties keep the earlier start. c2 is the most critical
+    /// end inside |z| = 1000 at least 0.05 from c1; failing that, (-1000, 0) when the complex cubic's second
+    /// root is beyond |z| = 1000 (its orbit escapes at once), else c1.
+    /// </summary>
+    public static ((double x, double y) c1, (double x, double y) c2) CriticalPoints(IReadOnlyList<double> a)
     {
         (double x0, double y0) = ConicCentre(a);
         if (a.Count <= MapFamily.Quadratic.Count)
-            return (x0, y0);
-        var za = StationaryPoint(a, x0, y0);
-        var zb = StationaryPoint(a, 0, 0);
-        bool oka = za.x * za.x + za.y * za.y < 100, okb = zb.x * zb.x + zb.y * zb.y < 100; // also false for NaN
-        if (okb && (!oka || AbsDetJacobian(a, zb) < AbsDetJacobian(a, za)))
-            return zb;
-        return oka ? za : (x0, y0);
+            return ((x0, y0), (x0, y0));
+        bool far = DerivativeRoots(a, out Complex r1, out Complex r2);
+        var starts = new List<(double x, double y)> { (x0, y0), (0, 0) };
+        starts.AddRange(Ring);
+        starts.Add((r2.Real, r2.Imaginary));
+        (double x, double y) last = far ? (1e4, 1e4) : StationaryPoint(a, r1.Real, r1.Imaginary);
+        var ends = starts.Select(s => StationaryPoint(a, s.x, s.y)).Append(last).ToArray();
+        double R(int k) => ends[k].x * ends[k].x + ends[k].y * ends[k].y;
+        var dets = ends.Select((e, k) => R(k) < 1e6 ? AbsDetJacobian(a, e) : -1).ToArray(); // -1: no end (also NaN)
+        var near = dets.Select((d, k) => R(k) < 100 ? d : -1).ToArray();
+        static bool More(double d, double b) => d < 0.5 * b - 1e-5;
+        int best = near[0] >= 0 ? 0 : -1;
+        if (near[1] >= 0 && (best < 0 || near[1] < near[0]))
+            best = 1;
+        for (int k = 2; k < ends.Length; k++)
+            if (near[k] >= 0 && (best < 0 || More(near[k], near[best])))
+                best = k;
+        (double x, double y) c1 = best < 0 ? (x0, y0) : ends[best];
+        int second = -1;
+        for (int k = 0; k < ends.Length; k++)
+        {
+            double dx = ends[k].x - c1.x, dy = ends[k].y - c1.y;
+            if (dets[k] >= 0 && dx * dx + dy * dy > 0.05 * 0.05 && (second < 0 || More(dets[k], dets[second])))
+                second = k;
+        }
+        return (c1, second >= 0 ? ends[second] : far ? (-1000, 0) : c1);
+    }
+
+    /// <summary>
+    /// The roots of f' = A1 + 2 A2 z + 3 A3 z^2 for the complex cubic f = A0 + A1 z + A2 z^2 + A3 z^3 nearest to the
+    /// cubic map <paramref name="a"/> (least squares over its coefficients): its critical points, exactly for
+    /// complex maps. <paramref name="r1"/> is the root that runs off to infinity as A3 -> 0; returns true when it
+    /// is beyond |z| = 1000 (r1 is then zero).
+    /// </summary>
+    public static bool DerivativeRoots(IReadOnlyList<double> a, out Complex r1, out Complex r2)
+    {
+        var a1 = new Complex(a[1] + a[8], a[7] - a[2]) / 2;
+        var a2 = new Complex(a[3] - a[5] + 2 * a[10], a[9] - 2 * a[4] - a[11]) / 6;
+        var a3 = new Complex(a[12] - 3 * a[14] + 3 * a[17] - a[19], a[15] + a[16] - 3 * a[13] - 3 * a[18]) / 20;
+        Complex s = Complex.Sqrt(a2 * a2 - 3 * a3 * a1);
+        if (a2.Real * s.Real + a2.Imaginary * s.Imaginary < 0)
+            s = -s;
+        Complex q = -(a2 + s); // the larger of -(A2 +- s): no cancellation
+        double q2 = q.Real * q.Real + q.Imaginary * q.Imaginary, a32 = a3.Real * a3.Real + a3.Imaginary * a3.Imaginary;
+        r2 = q2 > 1e-30 ? a1 / q : Complex.Zero;
+        r1 = Complex.Zero;
+        if (q2 >= 9e6 * a32)
+            return true;
+        r1 = q / (3 * a3);
+        return false;
     }
 
     private static double AbsDetJacobian(IReadOnlyList<double> a, (double x, double y) z)

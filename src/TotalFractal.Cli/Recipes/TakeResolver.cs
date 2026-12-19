@@ -55,7 +55,8 @@ public sealed record ResolvedCurve(string Type, double Scale, double Cx, double 
 /// the take in degrees, the auto camera's half-height and the orbit start (null = each map's critical point).
 /// </summary>
 public sealed record ResolvedPlane(string Label, double[] U, double[] V, double[]? TowardU, double[]? TowardV,
-                                   ValueCurve Turn, double Span, double[]? Start)
+                                   ValueCurve Turn, double Span, double[]? Start,
+                                   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Critical = null)
 {
     public TotalFractal.Model.CoefficientPlane Geometry() => new(U, V, TowardU, TowardV);
 }
@@ -136,6 +137,10 @@ public sealed class BakeSpec
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ResolvedGhost? Ghost { get; init; }
 
+    // phase C (cubic maps), likewise
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResolvedMorph? Morph { get; init; }
+
     /// <summary>Frame position of the end of the timeline: the last frame, or one past it for seamless loops.</summary>
     [JsonIgnore]
     public double EndFrame => Closed || Motion == "loop" ? Frames : Frames - 1;
@@ -200,6 +205,13 @@ public static class TakeResolver
                 ease is null or "none" ? null : ease);
         }).ToList();
         CheckPins(r, keys);
+
+        // A morph has no keys: its first frame stands in for one (recipe check rates it, the path names it).
+        ResolvedMorph? morph = m.Type != "morph" ? null : new ResolvedMorph(
+            m.Blend ?? new ValueCurve { T = new[] { 0, (frames - 1) / r.Fps }, V = new[] { 0.0, 1.0 } },
+            m.Radius ?? 0.97, m.Angle ?? 90.0);
+        if (morph != null)
+            keys.Add(new ResolvedKey("morph start", morph.Coeffs(1, r.Fps)[0], null, null));
 
         // One map family per take: the keys and the base have the same number of coefficients (with a
         // recipe family, the lookup has lifted them to it). Lifted keys are longer, so a cubic take's bake
@@ -274,6 +286,7 @@ public static class TakeResolver
             AutoKeysForViewless = c.Type == "auto",
             Plane = mode is PlaneMode pm ? pm.ResolvePlane(r, count) : null,
             Ghost = mode is GhostMode gm ? gm.ResolveGhost(r) : null,
+            Morph = morph,
         };
     }
 
@@ -348,8 +361,16 @@ public static class TakeResolver
         bool many = m.Type is "keyframes" or "tour";
         if (many && (m.Keys is null || m.Keys.Count < 2))
             throw new CliException($"a {m.Type} motion needs motion.keys with at least 2 keys.");
-        if (!many && m.Type != "curve" && m.Start is null)
+        if (!many && m.Type is not ("curve" or "morph") && m.Start is null)
             throw new CliException($"a {m.Type} motion needs motion.start.");
+        if (m.Type == "morph")
+        {
+            if (MapFamily.TryByName(r.Family) is { } fam && fam != MapFamily.Cubic)
+                throw new CliException($"a morph turns z^2 + c into z^3 + c: its maps are cubic (family {r.Family}; leave it out or set it to cubic).");
+            m.Blend?.Validate("motion.blend", 0, 1);
+            m.Radius?.Validate("motion.radius", 0, 1);
+            m.Angle?.Validate("motion.angle", -36000, 36000);
+        }
         var allKeys = (m.Keys ?? new List<KeySpec>()).Append(m.Start).Where(k => k != null).Select((k, i) => (k: k!, i)).ToList();
         foreach (var (k, i) in allKeys)
         {

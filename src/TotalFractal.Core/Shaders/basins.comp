@@ -102,7 +102,7 @@ vec3 shade(float x, float y)
         {
             if (escapePalette < 0)
                 return vec3(0.0);
-            float sn = float(n) + 1.0 - log(0.5 * log(max(x * x + y * y, R2)) / log(1000.0)) / log(MAP_DEGREE_F);
+            float sn = float(n) + 1.0 - log(0.5 * log(max(x * x + y * y, R2)) / log(1000.0)) / escapeLogDegree(a, x, y);
             return paletteRamp(0.04 + 0.22 * (1.0 - exp(-0.08 * max(sn, 0.0))), escapePalette);
         }
         if (gridN > 0)

@@ -71,7 +71,7 @@ void main()
         float r2 = x * x + y * y;
         if (!isinf(r2) && !isnan(r2))
         {
-            float s = float(n) + 1.0 - log(0.5 * log(r2) / log(1000.0)) / log(MAP_DEGREE_F);
+            float s = float(n) + 1.0 - log(0.5 * log(r2) / log(1000.0)) / escapeLogDegree(a, x, y);
             if (!isnan(s) && !isinf(s))
                 e = max(s, 0.0);
         }
