@@ -1,0 +1,46 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-swirl",
+  "description": "An odd cubic halo of marbled swirls, in neon. The circle moves only the cubic terms a13 and a20, so the map stays point-symmetric.",
+  "mode": "escape",
+  "duration": 6,
+  "motion": {
+    "type": "curve",
+    "base": {
+      "id": "odd3-24-2116",
+      "coeffs": [
+        0.0,
+        1.07276,
+        1.167361,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.5719843,
+        1.124859,
+        0.0,
+        0.0,
+        0.0,
+        -0.747255,
+        0.7438872,
+        -0.5807449,
+        0.8758051,
+        -0.4512548,
+        -0.7856878,
+        0.4049892,
+        0.262273
+      ]
+    },
+    "dims": [
+      "a13",
+      "a20"
+    ],
+    "shape": {
+      "type": "circle",
+      "radius": 0.03
+    }
+  },
+  "look": {
+    "palette": "neon"
+  }
+}

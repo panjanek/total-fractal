@@ -646,17 +646,22 @@ critical points of cubic maps, slice only).
 "ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives.
 
-`examples/takes/` has twenty-seven recipes with their coefficients inline:
+`examples/takes/` has forty recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
 - `julia-holds`: c-plane keys given by `set` on z2, waypoints kept in a1/a7, holds with eased stops, fades;
 - `julia-cardioid`: a curve motion around the main cardioid, with a palette cross-fade, an animated colour scale and fades;
+- `halo-rings`: a halo map (no bounded set) circling 0.02 around its candidate, in ice with a lower colour scale;
+- `halo-lace`: a lace-like halo map circling in a4/a10, in ember;
+- `julia-lace-ink`: one map held still while the auto camera pushes in (a zoom curve), ink on paper;
 - `walk-closeup`: a walk with camera keys;
 - `walk-speed`: a walk that starts and ends at rest (speed curve), with a palette cross-fade and an exposure curve;
 - `walk-colorby`: a walk coloured by speed, with a palette cross-fade;
 - `static-pan-zoom`: one attractor, zoom path;
 - `tour-pinned`: a tour with pinned segments;
+- `loop-ember`: a seamless loop around one attractor, in ember;
 - `slice-cardioid`: the Mandelbrot set (slice of z2) held still, with a marker tracing the main cardioid;
 - `lyapunov-walk`: the Lyapunov map of the a4/a10 plane following a walk around an attractor;
+- `lyapunov-flame-zoom`: a Lyapunov map, zooming from the whole plane into a stable flame along a pan-and-zoom path;
 - `slice-turn`: a slice through one attractor's map, turning from a1/a7 to a4/a10;
 - `ghost-walk`: the ghost of an attractor following a walk, pushed towards its nearest crisis;
 - `ghost-dying`: one attractor dying, its median escape falling from 2000 steps to 60;
@@ -673,7 +678,26 @@ built-in's name changes only the fields it gives.
 - `cubic-odd-basins`: basins of an odd cubic map, point-symmetric throughout;
 - `cubic-morph`: a degree morph, the Julia set of z^2 + c turning into one of z^3 + c;
 - `cubic-morph-slice`: the Mandelbrot set turning into the Multibrot set, with both critical points;
-- `cubic-split-slice`: the Multibrot set splitting into two copies in the B-plane of z^3 + Az + B.
+- `cubic-split-slice`: the Multibrot set splitting into two copies in the B-plane of z^3 + Az + B;
+- `cubic-split-ink`: the same B-plane with A moving through the complex plane, in ink, with copy palettes;
+- `cubic-swirl`: an odd cubic halo circling in the cubic terms a13/a20, so it stays point-symmetric;
+- `cubic-wings`: a cubic Julia-like map with swept wings, with a rising colour scale;
+- `cubic-odd-ring`: a ring-shaped odd cubic attractor coloured by speed, walking only in its odd terms;
+- `cubic-odd-tour`: a tour of two odd cubic attractors joined by a cross-fade;
+- `cubic-mobius-ink`: an odd cubic attractor like a twisted band, in ink on paper;
+- `cubic-lyapunov-feathers`: the Lyapunov map of the cubic-term plane a13/a20, following a walk;
+- `cubic-basins-three-way`: a strange attractor, a 2-cycle and a 6-cycle side by side, walking slowly.
+
+Tips for short (4-8 s) takes, from making the examples above:
+- An escape `curve` circle of radius 0.02-0.035 around a candidate stays alive; at 0.05 and more, circles
+  cross dead or dusty stretches and bifurcation bands. `recipe check` scores every halo about the same, so
+  look at the rendered strip as well.
+- Odd cubic maps stay point-symmetric when `dims` holds only odd terms: a2, a3, a8, a9 and a13-a20 for
+  walks and tours, a13/a20 for circles.
+- Walks of 0.08-0.12/s give clear change in 6-8 s; basins need slower walks (0.04/s), because cycles beside a
+  strange attractor live only briefly. A map with cycles only is best held still and zoomed.
+- Lyapunov planes through odd cubic maps are featureless; other cubic maps are rich in a13/a20.
+- On halos, ice needs a lower `colorScale` (about 0.06); `ink` suits escape and orbit views alike.
 
 An orbit curve, for example a small circle in a1/a7 around an attractor:
 

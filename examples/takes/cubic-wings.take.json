@@ -1,0 +1,58 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-wings",
+  "description": "A cubic Julia-like map with swept wings circling 0.015 in a1/a7, the colour scale rising from 0.08 to 0.2.",
+  "mode": "escape",
+  "duration": 5,
+  "motion": {
+    "type": "curve",
+    "base": {
+      "id": "nearz3-23-3690",
+      "coeffs": [
+        0.897824,
+        -0.2656551,
+        -0.04797952,
+        -1.069076,
+        -0.8186264,
+        -0.4073275,
+        -0.2888214,
+        0.2451233,
+        0.551442,
+        -0.2366093,
+        0.1282215,
+        -0.5321034,
+        0.7281165,
+        0.5043377,
+        -2.427509,
+        0.6319153,
+        0.6240377,
+        2.891052,
+        0.1639268,
+        -0.7450728
+      ]
+    },
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "shape": {
+      "type": "circle",
+      "radius": 0.015
+    }
+  },
+  "look": {
+    "palette": "magma",
+    "colorScale": {
+      "keys": [
+        [
+          0,
+          0.08
+        ],
+        [
+          5,
+          0.2
+        ]
+      ]
+    }
+  }
+}

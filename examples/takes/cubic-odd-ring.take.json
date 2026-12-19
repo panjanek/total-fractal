@@ -1,0 +1,55 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-odd-ring",
+  "description": "A ring-shaped odd cubic attractor coloured by speed. It walks only in the linear and cubic terms, so it stays point-symmetric.",
+  "mode": "orbits",
+  "duration": 6,
+  "seed": 5,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "odd3-33-279516",
+      "coeffs": [
+        0.0,
+        -1.0830920386515055,
+        -0.1330685327449201,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.1537767175369786,
+        -0.929960311450977,
+        0.0,
+        0.0,
+        0.0,
+        0.7282019933351324,
+        -0.9248991305590137,
+        -0.4801397052035386,
+        -0.6735280693851076,
+        -0.872639676403552,
+        0.8017570739620165,
+        0.28930897484035645,
+        0.3067978191686784
+      ]
+    },
+    "speed": 0.1,
+    "dims": [
+      "a2",
+      "a3",
+      "a8",
+      "a9",
+      "a13",
+      "a14",
+      "a15",
+      "a16",
+      "a17",
+      "a18",
+      "a19",
+      "a20"
+    ]
+  },
+  "look": {
+    "colorBy": "speed",
+    "palette": "spectral"
+  }
+}

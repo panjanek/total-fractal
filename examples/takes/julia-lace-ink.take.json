@@ -1,0 +1,44 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "julia-lace-ink",
+  "description": "One Julia-like map held still while the auto camera pushes in (zoom 1 to 2.6): ink on paper.",
+  "mode": "escape",
+  "duration": 5,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "sprott-21-246",
+      "coeffs": [
+        0.06699359,
+        0.9583426,
+        0.7349117,
+        0.1321709,
+        -0.8830442,
+        -0.4484557,
+        -0.4435594,
+        0.9232674,
+        -1.186733,
+        0.7347931,
+        -0.2818465,
+        0.2254695
+      ]
+    }
+  },
+  "camera": {
+    "zoom": {
+      "keys": [
+        [
+          0,
+          1
+        ],
+        [
+          5,
+          2.6
+        ]
+      ]
+    }
+  },
+  "look": {
+    "palette": "ink"
+  }
+}

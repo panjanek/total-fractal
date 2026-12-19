@@ -1,0 +1,30 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "loop-ember",
+  "description": "A seamless loop around one attractor, in ember: the last frame joins the first.",
+  "mode": "orbits",
+  "duration": 8,
+  "motion": {
+    "type": "loop",
+    "start": {
+      "id": "att-31-146038",
+      "coeffs": [
+        1.199265990033404,
+        0.04469824044252668,
+        -0.5115258612258013,
+        -1.1155214912796028,
+        -0.7166406062974783,
+        -0.8965608178156245,
+        0.01090563219548466,
+        0.17497948583913017,
+        0.08528144754715328,
+        -0.5585680768632181,
+        0.7844897052200929,
+        0.8411345778224685
+      ]
+    }
+  },
+  "look": {
+    "palette": "ember"
+  }
+}

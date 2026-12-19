@@ -1,0 +1,51 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "lyapunov-flame-zoom",
+  "description": "The Lyapunov map of the a2/a9 plane around an attractor, zooming from the whole plane into a stable flame (half-height 0.3 to 0.05) along a pan-and-zoom path.",
+  "mode": "lyapunov",
+  "duration": 6,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-31-248312",
+      "coeffs": [
+        0.06306610054479264,
+        0.2743672143082912,
+        0.20304558901258077,
+        0.4739569787280434,
+        -0.11052355454793368,
+        -0.8382872486665319,
+        -1.0674403834470734,
+        0.8244518691787738,
+        0.0896450026378245,
+        1.0008565518077728,
+        -0.7082750467156408,
+        0.33513370898325645
+      ]
+    }
+  },
+  "plane": {
+    "axes": [
+      "a2",
+      "a9"
+    ]
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": "auto"
+      },
+      {
+        "t": 5.5,
+        "view": [
+          0.5413672143082913,
+          0.0836450026378245,
+          0.05
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "halo-rings",
+  "description": "A halo map (no bounded set: fractal bands of slow escape) circling 0.02 around its candidate in a1/a7. Ice with the colour scale lowered to 0.06, so the bands don't wash out to white.",
+  "mode": "escape",
+  "duration": 6,
+  "motion": {
+    "type": "curve",
+    "base": {
+      "id": "sprott-21-3624",
+      "coeffs": [
+        -0.08937001,
+        -0.6425884,
+        -0.9623283,
+        -0.3178864,
+        0.4932576,
+        -1.107504,
+        0.4113007,
+        0.11893,
+        1.121741,
+        -0.6823522,
+        1.11106,
+        -1.197153
+      ]
+    },
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "shape": {
+      "type": "circle",
+      "radius": 0.02
+    }
+  },
+  "look": {
+    "palette": "ice",
+    "colorScale": 0.06
+  }
+}
