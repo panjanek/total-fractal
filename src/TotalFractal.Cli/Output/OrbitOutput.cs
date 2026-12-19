@@ -9,7 +9,8 @@ public static class OrbitOutput
 {
     /// <summary>
     /// A copy of <paramref name="s"/> with the orbit options given on the command line applied:
-    /// --ppp (points per pixel) --transient --plotted --gamma --knee --rng --cycles hide|show.
+    /// --ppp (points per pixel) --transient --plotted --gamma --knee --rng --cycles hide|show
+    /// --color-by density|speed|direction|stretch.
     /// </summary>
     public static OrbitSettings ReadOverrides(CliArgs a, OrbitSettings s)
     {
@@ -27,6 +28,9 @@ public static class OrbitOutput
                 "show" => false,
                 var v => throw new CliException($"--cycles must be hide or show (got '{v}')."),
             },
+            ColorBy = a.Str("color-by", s.ColorBy ?? "density").ToLowerInvariant() is var cb && Modes.OrbitsMode.ColorByNames.Contains(cb)
+                ? cb == "density" ? null : cb
+                : throw new CliException($"--color-by must be one of {string.Join(", ", Modes.OrbitsMode.ColorByNames)}."),
         };
         if (r.PointsPerPixel <= 0 || r.Transient < 0 || r.Plotted < 1 || r.Gamma <= 0 || r.Knee <= 0)
             throw new CliException("Orbit options need --ppp > 0, --transient >= 0, --plotted >= 1, --gamma > 0 and --knee > 0.");

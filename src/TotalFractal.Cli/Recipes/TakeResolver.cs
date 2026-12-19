@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Search;
@@ -82,7 +83,7 @@ public sealed class BakeSpec
     public int RepairPasses { get; init; }
     public int ScoreMaxIter { get; init; }
 
-    // orbits
+    // orbits (attractor motions and their sampling)
     public ValueCurve Speed { get; init; } = 0.15;
     public double Jitter { get; init; }
     public double? MinFill { get; init; }
@@ -110,9 +111,6 @@ public sealed class BakeSpec
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ResolvedCurve? Curve { get; init; }
-
-    [JsonIgnore]
-    public bool IsOrbits => Mode == "orbits";
 
     /// <summary>Frame position of the end of the timeline: the last frame, or one past it for seamless loops.</summary>
     [JsonIgnore]
@@ -150,41 +148,18 @@ public sealed class BakeSpec
 /// <summary>Checks a recipe, looks up its keys and fills in defaults (<see cref="BakeSpec"/>, look settings).</summary>
 public static class TakeResolver
 {
-    private static readonly Dictionary<string, string[]> MotionFields = new()
-    {
-        ["escape/keyframes"] = new[] { "Candidates", "Base", "Keys", "Closed", "Spline", "Pace", "Dead", "RepairPasses", "ScoreMaxIter", "Ease", "EaseTime", "Dims" },
-        ["escape/curve"] = new[] { "Candidates", "Base", "Dims", "Shape", "Pace", "ScoreMaxIter" },
-        ["escape/static"] = new[] { "Candidates", "Base", "Start", "ScoreMaxIter" },
-        ["orbits/walk"] = new[] { "Candidates", "Base", "Start", "Speed", "Jitter", "MinFill", "MinLyapunov", "Dims" },
-        ["orbits/loop"] = new[] { "Candidates", "Base", "Start", "Planes", "Scale", "MinFill", "MinLyapunov", "Dims" },
-        ["orbits/tour"] = new[] { "Candidates", "Base", "Keys", "Speed", "Jitter", "MinFill", "MinLyapunov", "Xfade", "Dims" },
-        ["orbits/curve"] = new[] { "Candidates", "Base", "Dims", "Shape", "MinFill", "MinLyapunov" },
-        ["orbits/static"] = new[] { "Candidates", "Base", "Start" },
-    };
-
-    private static readonly Dictionary<string, string[]> LookFields = new()
-    {
-        ["escape"] = new[] { "Palette", "ColorScale" },
-        ["orbits"] = new[] { "Palette", "Gamma", "Knee", "ExposureScale" },
-    };
-
-    private static readonly Dictionary<string, string[]> RenderFields = new()
-    {
-        ["escape"] = new[] { "MaxIter" },
-        ["orbits"] = new[] { "Transient", "Plotted", "RngSeed", "Cycles" },
-    };
-
     /// <summary>Validate and resolve. Relative candidate files are resolved against <paramref name="baseDir"/>.</summary>
     public static BakeSpec Resolve(TakeRecipe r, string baseDir)
     {
         Validate(r);
         MotionSpec m = r.Motion;
-        bool orbits = r.Mode == "orbits";
+        ViewMode mode = ViewModes.Get(r.Mode);
+        BakeInputs inputs = mode.Motions.Inputs(r);
         float aspect = RecipeFile.ParseAspect(r.Aspect);
         int frames = (int)Math.Round(r.Duration * r.Fps);
         var lookup = new KeyLookup(baseDir, m.Candidates);
         bool curve = m.Type == "curve";
-        KeySpec? baseSpec = m.Base ?? (curve && !orbits ? new KeySpec { Ref = "z2" } : null);
+        KeySpec? baseSpec = m.Base ?? (curve ? mode.Motions.DefaultCurveBase : null);
         double[]? baseCoeffs = baseSpec is null ? null : lookup.Coeffs(baseSpec, "motion.base", null);
         int[]? dims = m.Dims is null ? null : Dims(m.Dims);
 
@@ -206,12 +181,12 @@ public static class TakeResolver
         if (curve)
         {
             if (baseCoeffs is null)
-                throw new CliException("a curve motion in orbits mode needs motion.base (the attractor the shape is drawn around).");
+                throw new CliException($"a curve motion in {r.Mode} mode needs motion.base (the attractor the shape is drawn around).");
             ShapeSpec sh = m.Shape ?? new ShapeSpec();
             int[] cd = dims ?? new[] { 0, 6 };
             double[] center = sh.Center ?? new[] { baseCoeffs[cd[0]], baseCoeffs[cd[1]] };
             rc = new ResolvedCurve(sh.Type, sh.Type == "cardioid" ? sh.Scale ?? 0.98 : 0, sh.Type == "circle" ? center[0] : 0,
-                sh.Type == "circle" ? center[1] : 0, sh.Radius ?? 0, sh.Turns, sh.Start, orbits ? 0 : sh.Samples ?? 48, baseCoeffs);
+                sh.Type == "circle" ? center[1] : 0, sh.Radius ?? 0, sh.Turns, sh.Start, mode.Motions.CurveSamples(sh), baseCoeffs);
         }
 
         var camKeys = new List<ResolvedCameraKey>();
@@ -241,7 +216,7 @@ public static class TakeResolver
             Pace = m.Pace ?? 0.75,
             Dead = m.Dead ?? 0.2,
             RepairPasses = curve ? 0 : m.RepairPasses ?? 6,
-            ScoreMaxIter = orbits ? 0 : m.ScoreMaxIter ?? 2000,
+            ScoreMaxIter = inputs.ScoreMaxIter,
             Speed = m.Speed ?? 0.15,
             EaseTime = keys.Any(k => k.Ease != null) ? m.EaseTime ?? 1 : null,
             Dims = dims,
@@ -252,9 +227,9 @@ public static class TakeResolver
             Planes = m.Planes ?? 12,
             Scale = m.Scale ?? 0.9,
             Xfade = m.Xfade ?? 1,
-            Transient = orbits ? r.Render.Transient ?? 60 : 0,
-            Plotted = orbits ? r.Render.Plotted ?? 100 : 0,
-            RngSeed = orbits ? r.Render.RngSeed ?? 12345 : 0,
+            Transient = inputs.Transient,
+            Plotted = inputs.Plotted,
+            RngSeed = inputs.RngSeed,
             CamSmooth = c.Smooth,
             Zoom = c.Zoom,
             Interp = c.Interp,
@@ -281,12 +256,13 @@ public static class TakeResolver
         Knee = (float)(r.Look.Knee?.At(0) ?? OrbitDensityRenderer.DefaultKnee),
         RngSeed = r.Render.RngSeed ?? 12345,
         HideCycles = r.Render.Cycles != "show",
+        ColorBy = r.Look.ColorBy is null or "density" ? null : r.Look.ColorBy,
     };
 
     /// <summary>The colour map at the start of the take.</summary>
     public static int Palette(TakeRecipe r) => r.Look.Palette is null ? DefaultPalette(r) : r.Look.Palette.Ids()[0];
 
-    public static int DefaultPalette(TakeRecipe r) => r.Mode == "orbits" ? 6 : 3;
+    public static int DefaultPalette(TakeRecipe r) => ViewModes.Get(r.Mode).DefaultPalette(r);
 
     /// <summary>"a1".."a12" -> coefficient indices.</summary>
     public static int[] Dims(List<string> names)
@@ -304,8 +280,8 @@ public static class TakeResolver
     {
         if (r.Version != 1)
             throw new CliException($"version {r.Version} is not supported (this tfractal reads version 1).");
-        if (!TakeRecipe.Modes.Contains(r.Mode))
-            throw new CliException($"mode must be one of: {string.Join(", ", TakeRecipe.Modes)} (got '{r.Mode}').");
+        if (ViewModes.All.FirstOrDefault(v => v.Name == r.Mode) is not { } mode)
+            throw new CliException($"mode must be one of: {string.Join(", ", ViewModes.Names)} (got '{r.Mode}').");
         if (r.Duration <= 0 || r.Fps <= 0)
             throw new CliException("duration and fps must be positive.");
         if (Math.Round(r.Duration * r.Fps) < 2)
@@ -313,14 +289,15 @@ public static class TakeResolver
         RecipeFile.ParseAspect(r.Aspect);
 
         MotionSpec m = r.Motion;
-        string[] types = r.Mode == "orbits" ? MotionSpec.OrbitTypes : MotionSpec.EscapeTypes;
-        if (!types.Contains(m.Type))
-            throw new CliException(MotionSpec.EscapeTypes.Concat(MotionSpec.OrbitTypes).Contains(m.Type)
-                ? $"motion '{m.Type}' is not available in {r.Mode} mode (escape: {string.Join(", ", MotionSpec.EscapeTypes)}; orbits: {string.Join(", ", MotionSpec.OrbitTypes)})."
-                : $"motion.type must be one of: {string.Join(", ", types)} for {r.Mode} mode (got '{m.Type}').");
-        OnlyFields(m, MotionFields[$"{r.Mode}/{m.Type}"], "motion", $"a {m.Type} motion in {r.Mode} mode", "Type");
-        OnlyFields(r.Look, LookFields[r.Mode], "look", $"{r.Mode} mode");
-        OnlyFields(r.Render, RenderFields[r.Mode], "render", $"{r.Mode} mode");
+        IReadOnlyDictionary<string, string[]> types = mode.Motions.Types;
+        if (!types.ContainsKey(m.Type))
+            throw new CliException(ViewModes.All.Any(v => v.Motions.Types.ContainsKey(m.Type))
+                ? $"motion '{m.Type}' is not available in {r.Mode} mode (" +
+                  string.Join("; ", ViewModes.All.Select(v => $"{v.Name}: {string.Join(", ", v.Motions.Types.Keys)}")) + ")."
+                : $"motion.type must be one of: {string.Join(", ", types.Keys)} for {r.Mode} mode (got '{m.Type}').");
+        OnlyFields(m, types[m.Type], "motion", $"a {m.Type} motion in {r.Mode} mode", "Type");
+        OnlyFields(r.Look, mode.LookFields, "look", $"{r.Mode} mode");
+        OnlyFields(r.Render, mode.RenderFields, "render", $"{r.Mode} mode");
 
         bool many = m.Type is "keyframes" or "tour";
         if (many && (m.Keys is null || m.Keys.Count < 2))
@@ -347,13 +324,12 @@ public static class TakeResolver
         int[]? dims = m.Dims is null ? null : Dims(m.Dims);
         if (m.Type == "loop" && dims?.Length < 2)
             throw new CliException("motion.dims: a loop needs at least 2 coefficients (it turns in a plane).");
+        mode.Motions.Validate(r);
         if (m.Type == "curve")
         {
             if (dims != null && dims.Length != 2)
                 throw new CliException("motion.dims: a curve is drawn in exactly 2 coefficients.");
             ShapeSpec sh = m.Shape ?? new ShapeSpec();
-            if (r.Mode == "orbits" && m.Shape is null)
-                throw new CliException("an orbits curve needs motion.shape (e.g. {\"type\": \"circle\", \"radius\": 0.05}).");
             if (sh.Type is not ("cardioid" or "circle"))
                 throw new CliException($"motion.shape.type must be cardioid or circle (got '{sh.Type}').");
             if (sh.Type == "circle" && sh.Radius is not > 0)
@@ -366,8 +342,6 @@ public static class TakeResolver
                 throw new CliException("motion.shape.center is [u, v] in the two coefficients.");
             if (sh.Scale <= 0 || sh.Turns == 0 || sh.Samples < 4)
                 throw new CliException("motion.shape: scale > 0, turns not 0, samples >= 4.");
-            if (r.Mode == "orbits" && sh.Samples != null)
-                throw new CliException("motion.shape.samples is for escape mode (orbit curves are computed every frame).");
         }
         else if (m.Shape != null)
             throw new CliException($"motion.shape is only used by curve motions (type is '{m.Type}').");
@@ -403,10 +377,7 @@ public static class TakeResolver
             throw new CliException($"camera.keys is only used with camera type 'keys' (type is '{c.Type}').");
         if (c.View != null && c.Type != "fixed")
             throw new CliException($"camera.view is only used with camera type 'fixed' (type is '{c.Type}').");
-        if (r.Render.Cycles is not (null or "hide" or "show"))
-            throw new CliException("render.cycles must be hide or show.");
-        if (r.Render.Transient < 0 || r.Render.Plotted < 1)
-            throw new CliException("render: transient >= 0, plotted >= 1.");
+        mode.Validate(r);
         r.Render.MaxIter?.Validate("render.maxIter", 1, 1_000_000);
         r.Look.ColorScale?.Validate("look.colorScale", 0, double.MaxValue, minExclusive: true);
         r.Look.Gamma?.Validate("look.gamma", 0, double.MaxValue, minExclusive: true);

@@ -6,10 +6,17 @@
 // iterated `transient` steps without plotting (it settles onto the attractor), seeds caught by an
 // attracting cycle are dropped, then the next `plotted` positions are splatted bilinearly into a fixed-point counter per pixel (row 0 = bottom of the view).
 // Escaping seeds stop and contribute nothing. orbits_resolve.comp turns the counts into colour.
+//
+// colorBy > 0 also accumulates a per-point attribute in [0,1] with the same bilinear weights, so the
+// resolve pass can colour each pixel by the mean attribute of the points that landed in it:
+//   1 speed      step length log|z' - z|, equalised through eq[] (attribute quantiles over the take)
+//   2 direction  step direction: (cos + 1)/2 and (sin + 1)/2 in two planes
+//   3 stretch    one-step expansion log|J v| along a tangent v carried through the Jacobian, equalised
 
 layout(local_size_x = 256) in;
 
 layout(std430, binding = 5) buffer Density { uint D[]; }; // res.x * res.y counters, SPLAT units per point
+layout(std430, binding = 7) buffer Attr { uint A[]; };    // colorBy: attribute x weight, two planes of res.x * res.y
 
 uniform float a[12];      // a1..a12
 uniform vec4 view;        // xmin ymin xmax ymax of the picture
@@ -22,6 +29,8 @@ uniform int transient;
 uniform int plotted;
 uniform int cycleCheck;   // steps after the transient in which a return to the same point marks a cycle (0 = off)
 uniform float cycleEps;   // return distance for that test (map units)
+uniform int colorBy;      // 0 density only, 1 speed, 2 direction, 3 stretch
+uniform float eq[65];     // speed, stretch: raw attribute at quantiles 0, 1/64, ..., 1
 
 // Fixed-point weight of one plotted point (shared out over 4 pixels). MUST match OrbitDensityRenderer.SplatScale.
 const float SPLAT = 256.0;
@@ -34,6 +43,132 @@ uint pcg(uint v)
     return (word >> 22u) ^ word;
 }
 
+// Raw attribute -> [0,1] through the quantile table: equal shares of the points get equal shares of the ramp.
+float equalise(float v)
+{
+    if (!(v > eq[0]))
+        return 0.0;
+    if (v >= eq[64])
+        return 1.0;
+    int lo = 0, hi = 64;
+    while (hi - lo > 1)
+    {
+        int mid = (lo + hi) >> 1;
+        if (eq[mid] <= v) lo = mid; else hi = mid;
+    }
+    float span = eq[hi] - eq[lo];
+    return (float(lo) + (span > 0.0 ? (v - eq[lo]) / span : 0.5)) / 64.0;
+}
+
+void addAttr(int o, uint w, float t, float u)
+{
+    if (w == 0u)
+        return;
+    atomicAdd(A[o], uint(float(w) * t + 0.5));
+    if (colorBy == 2)
+        atomicAdd(A[o + res.x * res.y], uint(float(w) * u + 0.5));
+}
+
+// J v at (x, y), and its length.
+vec2 jacobianTimes(vec2 v, float x, float y)
+{
+    return vec2((a[1] + 2.0 * a[3] * x + a[4] * y) * v.x + (a[2] + a[4] * x + 2.0 * a[5] * y) * v.y,
+                (a[7] + 2.0 * a[9] * x + a[10] * y) * v.x + (a[8] + a[10] * x + 2.0 * a[11] * y) * v.y);
+}
+
+// main()'s orbit for colorBy > 0: the same steps, plus the attribute of every plotted point. Kept apart so
+// plain density renders stay exactly as they were.
+void colored(float x, float y)
+{
+    float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
+    float a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11];
+    bool tangent = colorBy == 3;
+    vec2 v = vec2(1.0, 0.0);
+
+    for (int n = 0; n < transient; ++n)
+    {
+        if (tangent)
+        {
+            vec2 jv = jacobianTimes(v, x, y);
+            float l = length(jv);
+            v = l > 1e-30 ? jv / l : vec2(0.6, 0.8);
+        }
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2))
+            return;
+    }
+
+    vec2 p0 = vec2(x, y);
+    for (int n = 1; n <= cycleCheck; ++n)
+    {
+        if (tangent)
+        {
+            vec2 jv = jacobianTimes(v, x, y);
+            float l = length(jv);
+            v = l > 1e-30 ? jv / l : vec2(0.6, 0.8);
+        }
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2) || distance(vec2(x, y), p0) < cycleEps)
+            return;
+    }
+
+    vec2 scale = vec2(res) / (view.zw - view.xy);
+    for (int n = 0; n < plotted; ++n)
+    {
+        float stretch = 0.0;
+        if (tangent)
+        {
+            vec2 jv = jacobianTimes(v, x, y);
+            stretch = length(jv);
+            v = stretch > 1e-30 ? jv / stretch : vec2(0.6, 0.8);
+        }
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 d = vec2(nx - x, ny - y);
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2))
+            return;
+
+        vec2 f = (vec2(x, y) - view.xy) * scale - 0.5;
+        if (f.x < 0.0 || f.y < 0.0 || f.x >= float(res.x - 1) || f.y >= float(res.y - 1))
+            continue;
+        float t, u = 0.0;
+        if (colorBy == 1)
+            t = equalise(log(max(length(d), 1e-30)));
+        else if (colorBy == 2)
+        {
+            vec2 dir = d / max(length(d), 1e-30);
+            t = 0.5 * dir.x + 0.5;
+            u = 0.5 * dir.y + 0.5;
+        }
+        else
+            t = equalise(log(max(stretch, 1e-30)));
+
+        ivec2 q = ivec2(f);
+        vec2 w = f - vec2(q);
+        int o = q.y * res.x + q.x;
+        uint w00 = uint((1.0 - w.x) * (1.0 - w.y) * SPLAT + 0.5);
+        uint w10 = uint(w.x * (1.0 - w.y) * SPLAT + 0.5);
+        uint w01 = uint((1.0 - w.x) * w.y * SPLAT + 0.5);
+        uint w11 = uint(w.x * w.y * SPLAT + 0.5);
+        if (w00 != 0u) atomicAdd(D[o], w00);
+        if (w10 != 0u) atomicAdd(D[o + 1], w10);
+        if (w01 != 0u) atomicAdd(D[o + res.x], w01);
+        if (w11 != 0u) atomicAdd(D[o + res.x + 1], w11);
+        addAttr(o, w00, t, u);
+        addAttr(o + 1, w10, t, u);
+        addAttr(o + res.x, w01, t, u);
+        addAttr(o + res.x + 1, w11, t, u);
+    }
+}
+
 void main()
 {
     uint i = gl_GlobalInvocationID.x;
@@ -44,6 +179,12 @@ void main()
     uint h2 = pcg(h1 ^ 0x9E3779B9u);
     float x = mix(seedBox.x, seedBox.z, float(h1 >> 8) * (1.0 / 16777216.0));
     float y = mix(seedBox.y, seedBox.w, float(h2 >> 8) * (1.0 / 16777216.0));
+
+    if (colorBy != 0)
+    {
+        colored(x, y);
+        return;
+    }
 
     float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
     float a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11];

@@ -22,6 +22,7 @@ public static class Palettes
         new Palette(7, "ember",      "Ember",      "black, copper, gold, cream"),
         new Palette(8, "neon",       "Neon",       "midnight, violet, pink, cyan"),
         new Palette(9, "ink",        "Ink",        "dark sepia set on paper"),
+        new Palette(10, "spectral",  "Spectral",   "blue, cyan, gold, red (no dark end)"),
     };
 
     /// <summary>Accepts a palette name (case-insensitive) or its numeric id.</summary>

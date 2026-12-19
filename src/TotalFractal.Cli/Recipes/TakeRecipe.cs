@@ -30,7 +30,7 @@ public sealed class TakeRecipe
     public string? Description { get; set; }
 
     [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like) or 'orbits' (point cloud of many orbits, strange attractors).")]
-    [SchemaEnum("escape", "orbits")]
+    [SchemaEnum("escape", "orbits")] // the registered view modes (Modes.ViewModes)
     public string Mode { get; set; } = "";
 
     [Description("Length of the take in seconds.")]
@@ -60,8 +60,6 @@ public sealed class TakeRecipe
 
     [Description("Post-processing applied while rendering.")]
     public PostSpec Post { get; set; } = new();
-
-    public static readonly string[] Modes = { "escape", "orbits" };
 }
 
 [Description("How the coefficients move. Fields not used by the chosen type are rejected.")]
@@ -136,8 +134,6 @@ public sealed class MotionSpec
     [Description("curve: the shape traced over the take.")]
     public ShapeSpec? Shape { get; set; }
 
-    public static readonly string[] EscapeTypes = { "keyframes", "curve", "static" };
-    public static readonly string[] OrbitTypes = { "walk", "loop", "tour", "curve", "static" };
     public static readonly string[] KeyEases = { "none", "in", "out", "inout" };
 }
 
@@ -260,8 +256,8 @@ public sealed class CameraKey
 [Description("Colours and tone (render-time only).")]
 public sealed class LookSpec
 {
-    [Description("Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic. Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
-    [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic")]
+    [Description("Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
+    [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
     public PaletteSpec? Palette { get; set; }
 
     [Description("escape: how fast the colour ramp reaches its near-set end. Default 0.12. A number or a curve.")]
@@ -275,6 +271,10 @@ public sealed class LookSpec
 
     [Description("orbits: multiplies the baked exposure (> 1 darker, < 1 brighter). Default 1. A number or a curve.")]
     public ValueCurve? ExposureScale { get; set; }
+
+    [Description("orbits: what sets the colour. 'density' (default): the palette at the brightness. 'speed' (step length), 'direction' (step direction) or 'stretch' (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction.")]
+    [SchemaEnum("density", "speed", "direction", "stretch")]
+    public string? ColorBy { get; set; }
 }
 
 [Description("Mode settings that are not quality.")]

@@ -1,4 +1,5 @@
 using System.Globalization;
+using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Recipes;
@@ -47,7 +48,8 @@ public static class RecipeCommand
         TakeRecipe r = RecipeFile.Load(recipePath);
         string dir = Path.GetDirectoryName(Path.GetFullPath(recipePath)) ?? ".";
         BakeSpec spec = TakeResolver.Resolve(r, dir);
-        bool orbits = spec.IsOrbits;
+        ViewMode mode = ViewModes.Get(spec.Mode);
+        bool exact = mode.Motions.CurveSamples(r.Motion.Shape ?? new ShapeSpec()) == 0;
         static string S(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
         static string Speed(ValueCurve v) => v.IsConstant ? $"{v}/s" : $"{v} per s";
 
@@ -61,7 +63,7 @@ public static class RecipeCommand
             "tour" => $", speed {Speed(spec.Speed)}, jitter {S(spec.Jitter)}, {S(spec.Xfade)} s cross-dissolves",
             "loop" => $", best of {spec.Planes} planes x {S(spec.Scale)}",
             "curve" => $": {spec.Curve!.Describe(spec.CurveDims)}{(spec.Curve.Closed ? ", seamless loop" : "")}" +
-                       (orbits ? "" : $", {spec.Curve.Samples} points per turn, pace {S(spec.Pace)}"),
+                       (exact ? "" : $", {spec.Curve.Samples} points per turn, pace {S(spec.Pace)}"),
             _ => "",
         } + (spec.Dims != null && spec.Motion != "curve" ? $"; moves only {string.Join(", ", spec.Dims.Select(d => $"a{d + 1}"))}" : ""));
 
@@ -70,31 +72,11 @@ public static class RecipeCommand
             // Rate the shape at 24 points the way the bake sees it.
             int n = 24;
             var pts = Enumerable.Range(0, n).Select(i => curve.Coeffs(spec.CurveDims, curve.Theta(i / (double)n))).ToList();
-            if (orbits)
-            {
-                int chaotic = pts.Count(c => AttractorAnalysis.Quick(c, spec.Aspect).Chaotic);
-                Console.WriteLine($"  shape: {chaotic} of {n} points along it are strange attractors" +
-                                  (chaotic < n ? " (the rest render as dots or cycles; dissolves cover sudden pops)" : ""));
-            }
-            else
-            {
-                using var sc = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
-                var ev = sc.Evaluate(pts.Select(c => QuadraticMap.FromArray(c.Select(v => (float)v).ToArray())).ToList());
-                Console.WriteLine($"  shape: score min {ev.Min(e => e.Score):F2}, mean {ev.Average(e => e.Score):F2} at {n} points" +
-                                  (ev.Count(e => e.Score < spec.Dead) is int dead and > 0 ? $" ({dead} below the dead threshold)" : ""));
-            }
+            Console.WriteLine("  shape: " + mode.Motions.ShapeSummary(mode.Motions.Rate(pts, spec), spec));
         }
 
-        // Rate every key the way the bake will: escape score, or the attractor test.
-        string[] verdicts;
-        if (orbits)
-            verdicts = spec.Keys.Select(k => OrbitOutput.Describe(AttractorAnalysis.Quick(k.Coeffs, spec.Aspect))).ToArray();
-        else
-        {
-            using var scorer = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
-            var ev = scorer.Evaluate(spec.Keys.Select(k => QuadraticMap.FromArray(k.Coeffs.Select(v => (float)v).ToArray())).ToList());
-            verdicts = ev.Select(e => $"score {e.Score:F2} ({e.Metrics.Family}){(e.Score < spec.Dead ? " - below the dead threshold" : "")}").ToArray();
-        }
+        // Rate every key the way the bake will (escape score, attractor test).
+        IReadOnlyList<KeyRating> ratings = mode.Motions.Rate(spec.Keys.Select(k => k.Coeffs).ToList(), spec);
         int problems = 0;
         for (int i = 0; i < spec.Keys.Count; i++)
         {
@@ -102,12 +84,12 @@ public static class RecipeCommand
             string when = k.T is { } t ? $"{S(t)} s (frame {S(spec.FrameOf(t))})" : i == 0 ? "0 s" : spec.Motion == "keyframes" && !spec.Closed && i == spec.Keys.Count - 1 ? "end" : "paced";
             string view = k.View is null ? "" : k.View.Auto ? "  view auto" : $"  view [{S(k.View.Cx)}, {S(k.View.Cy)}, {S(k.View.Hh)}]";
             string timing = (k.Hold is { } hd ? $", hold {S(hd)} s" : "") + (k.Ease is { } ez ? $", ease {ez}" : "");
-            Console.WriteLine($"  key {i + 1} {k.Id,-16} at {when}{timing}{view}: {verdicts[i]}");
-            if (orbits && (spec.Motion != "static") && !verdicts[i].StartsWith("chaotic", StringComparison.Ordinal))
+            Console.WriteLine($"  key {i + 1} {k.Id,-16} at {when}{timing}{view}: {ratings[i].Verdict}");
+            if (!ratings[i].Usable)
                 problems++;
         }
-        if (orbits && spec.Motion != "static" && problems > 0)
-            Console.WriteLine($"  ! {problems} key(s) are not strange attractors: walks, loops and tours need chaotic keys (search --mode attractor).");
+        if (problems > 0 && mode.Motions.UnusableKeysHint(problems, spec) is { } hint)
+            Console.WriteLine(hint);
 
         CameraSpec c = r.Camera;
         string cam = $"camera: {c.Type}, smooth {S(spec.CamSmooth)} s" + (!(spec.Zoom.IsConstant && spec.Zoom.V[0] == 1) ? $", zoom {spec.Zoom}" : "");
@@ -120,13 +102,8 @@ public static class RecipeCommand
             cam += $", {spec.Interp} between keys";
         Console.WriteLine(cam);
 
-        static string V(ValueCurve? v, double def) => v?.ToString() ?? def.ToString("0.###", CultureInfo.InvariantCulture);
-        Console.WriteLine($"look: {r.Look.Palette?.ToString() ?? Palettes.NameOf(TakeResolver.Palette(r))}" + (orbits
-            ? $", gamma {V(r.Look.Gamma, 1)}, knee {V(r.Look.Knee, OrbitDensityRenderer.DefaultKnee)}, exposure x{V(r.Look.ExposureScale, 1)}"
-            : $", colour scale {V(r.Look.ColorScale, Renderer.DefaultColorScale)}"));
-        Console.WriteLine("render: " + (orbits
-            ? $"transient {spec.Transient}, plotted {spec.Plotted}, rng {spec.RngSeed}, cycles {r.Render.Cycles ?? "hide"}"
-            : $"maxiter {V(r.Render.MaxIter, 5000)}") + $"; post: dissolve {S(r.Post.Dissolve)} s" +
+        Console.WriteLine($"look: {r.Look.Palette?.ToString() ?? Palettes.NameOf(TakeResolver.Palette(r))}" + mode.DescribeLook(r));
+        Console.WriteLine("render: " + mode.DescribeRender(spec, r) + $"; post: dissolve {S(r.Post.Dissolve)} s" +
             (r.Post.FadeIn > 0 ? $", fade in {S(r.Post.FadeIn)} s" : "") + (r.Post.FadeOut > 0 ? $", fade out {S(r.Post.FadeOut)} s" : ""));
 
         string hash = spec.Hash();

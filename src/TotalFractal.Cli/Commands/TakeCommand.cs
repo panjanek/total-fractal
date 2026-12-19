@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Recipes;
@@ -61,14 +62,12 @@ public static class TakeCommand
 
         TakeResolver.Validate(recipe);
         PathFile path = EnsureBake(recipe, recipePath, bakePath, rebake, frozen);
-        bool orbits = recipe.Mode == "orbits";
-        if (path.IsOrbits != orbits)
+        ViewMode mode = ViewModes.Get(recipe.Mode);
+        if (path.Mode != mode)
             throw new CliException($"{bakePath} is a {path.Panel} bake but the recipe is {recipe.Mode} mode; re-bake it.");
 
         // The look always comes from the recipe as it is now (no re-bake needed for it).
-        path.Render = TakeResolver.EscapeRender(recipe);
-        if (orbits)
-            path.Orbits = TakeResolver.OrbitRender(recipe, p.Ppp);
+        mode.ApplyLook(path, recipe, p.Ppp);
         float aspect = RecipeFile.ParseAspect(recipe.Aspect);
         var (w, h) = p.Size(aspect);
         var job = new FrameJob
@@ -95,7 +94,7 @@ public static class TakeCommand
         if (writers is { } wr)
             job.Writers = wr;
         Console.WriteLine($"profile {profileName}{(source != null ? $" ({source})" : "")}: {w}x{h}, " +
-                          (orbits ? $"{p.Ppp:G4} points per pixel" : $"ss {p.Ss}, maxiter {path.Render.MaxIterations}") +
+                          mode.DescribeQuality(p, path) +
                           $", {recipe.Look.Palette?.ToString() ?? Palettes.NameOf(path.Render.ColorMap)}, crf {p.Crf}{(p.Every > 1 ? $", every {p.Every}" : "")}" +
                           (job.Look != null ? ", animated look" + (recipe.Post.FadeIn > 0 ? $", fade in {recipe.Post.FadeIn:G3} s" : "") +
                                               (recipe.Post.FadeOut > 0 ? $", fade out {recipe.Post.FadeOut:G3} s" : "") : ""));

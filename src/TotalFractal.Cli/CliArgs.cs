@@ -125,7 +125,7 @@ public sealed class CliArgs
         return TotalFractal.Rendering.Palettes.TryParse(s, out int id)
             ? id
             : throw new CliException($"Unknown --{name} '{s}'. Choose from: " +
-                string.Join(", ", TotalFractal.Rendering.Palettes.All.Select(p => p.Name)) + " (or 0-9).");
+                string.Join(", ", TotalFractal.Rendering.Palettes.All.Select(p => p.Name)) + $" (or 0-{TotalFractal.Rendering.Palettes.All.Count - 1}).");
     }
 
     /// <summary>Aspect ratio as "16:9" or a number such as 1.7778.</summary>

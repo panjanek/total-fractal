@@ -1,0 +1,48 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "walk-colorby",
+  "description": "Orbit view coloured by speed: a slow walk around a spiral attractor. Blue where the orbit crawls, red where it races; the equalisation is shared by the whole take, so colours stay put. Halfway through, the palette cross-fades to neon.",
+  "mode": "orbits",
+  "duration": 8,
+  "seed": 2,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-1-55355",
+      "coeffs": [
+        -0.09365931623320063,
+        0.0065951278463915125,
+        -0.39437488838768325,
+        -0.57000483394135,
+        -0.4958867062329719,
+        0.24083929203489757,
+        -0.8969265426029109,
+        -0.983606829766001,
+        -0.2710431873197869,
+        0.46706393177949995,
+        0.5961925123800489,
+        0.48660148088196364
+      ]
+    },
+    "speed": 0.1
+  },
+  "look": {
+    "colorBy": "speed",
+    "palette": {
+      "keys": [
+        [
+          3,
+          "spectral"
+        ],
+        [
+          5,
+          "neon"
+        ]
+      ]
+    }
+  },
+  "post": {
+    "fadeIn": 0.5,
+    "fadeOut": 1
+  }
+}

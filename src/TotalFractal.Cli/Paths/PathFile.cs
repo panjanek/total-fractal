@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 
 namespace TotalFractal.Cli.Paths;
@@ -19,13 +20,13 @@ public sealed class PathFile
     /// <summary>Aspect ratio the camera framing was computed for (width / height).</summary>
     public float Aspect { get; set; } = 16f / 9f;
 
-    /// <summary>"escape" (default; the Julia-like escape-time view) or "orbits" (point-cloud density view).</summary>
+    /// <summary>The view mode that draws the frames: "escape" (default; the Julia-like escape-time view) or "orbits" (point-cloud density view).</summary>
     public string Panel { get; set; } = PanelEscape;
 
     public const string PanelEscape = "escape", PanelOrbits = "orbits";
 
     [JsonIgnore]
-    public bool IsOrbits => string.Equals(Panel, PanelOrbits, StringComparison.OrdinalIgnoreCase);
+    public ViewMode Mode => ViewModes.Get(Panel);
 
     public RenderSettings Render { get; set; } = new();
 
@@ -68,10 +69,9 @@ public sealed class PathFile
         }
         if (p is null || p.Frames.Count == 0)
             throw new CliException($"{path}: no frames.");
-        if (!p.IsOrbits && !string.Equals(p.Panel, PanelEscape, StringComparison.OrdinalIgnoreCase))
-            throw new CliException($"{path}: unknown panel '{p.Panel}' (escape or orbits).");
-        if (p.IsOrbits)
-            p.Orbits ??= new OrbitSettings();
+        if (ViewModes.Find(p.Panel) is not { } mode)
+            throw new CliException($"{path}: unknown panel '{p.Panel}' ({string.Join(", ", ViewModes.Names)}).");
+        mode.Prepare(p);
         for (int i = 0; i < p.Frames.Count; i++)
         {
             PathFrame f = p.Frames[i];
@@ -156,6 +156,9 @@ public sealed class OrbitSettings
 
     /// <summary>Drop seeds caught by an attracting cycle (isolated bright dots next to the attractor).</summary>
     public bool HideCycles { get; set; } = true;
+
+    /// <summary>Colour by a per-point attribute: speed, direction or stretch (null = density, the plain view).</summary>
+    public string? ColorBy { get; set; }
 
     public TotalFractal.Rendering.OrbitSampling Sampling(int width, int height, int? seedsOverride = null) => new()
     {

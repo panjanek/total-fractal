@@ -5,11 +5,18 @@
 // count. Log tone map with a knee k and an exposure q (the density that maps to full brightness):
 //   v = log(1 + d/k) / log(1 + q/k),  then gamma, then the palette.
 // Writes packed BGRA (bytes B, G, R, A in memory), row 0 = bottom.
+//
+// colorBy > 0 (see orbits.comp): the tone-mapped density sets the brightness, and the hue is the palette
+// at the pixel's mean attribute. Speed and stretch run along the ramp; direction goes once round it
+// (mirrored, unless the palette is classic, which cycles), fading to grey where the steps through a
+// pixel point every way. Palettes that start at black use only their brighter 70%, so no attribute
+// value makes the attractor vanish; spectral and classic have no dark end and use all of it.
 
 layout(local_size_x = 16, local_size_y = 16) in;
 
 layout(std430, binding = 5) readonly buffer Density { uint D[]; };
 layout(std430, binding = 6) writeonly buffer Pixels { uint P[]; };
+layout(std430, binding = 7) readonly buffer Attr { uint A[]; };
 
 uniform ivec2 res;
 uniform float invMean;    // 1 / mean count per pixel (in SPLAT units)
@@ -17,6 +24,7 @@ uniform float knee;
 uniform float exposure;
 uniform float gamma;
 uniform int colorMode;
+uniform int colorBy;      // 0 density only, 1 speed, 2 direction, 3 stretch
 uniform float colorScale; // declared for palette.glsl's colormap(); unused here
 
 #include "palette.glsl"
@@ -30,6 +38,27 @@ void main()
     float d = float(D[i]) * invMean;
     float v = min(1.0, log(1.0 + d / knee) / log(1.0 + exposure / knee));
     v = pow(max(v, 0.0), gamma);
-    uvec3 c = uvec3(clamp(paletteRamp(v, colorMode), 0.0, 1.0) * 255.0 + 0.5);
+    vec3 rgb;
+    if (colorBy == 0)
+        rgb = paletteRamp(v, colorMode);
+    else if (D[i] == 0u)
+        rgb = vec3(0.0);
+    else
+    {
+        float n = float(D[i]);
+        float lift = colorMode == 10 || colorMode == 4 ? 0.0 : 0.3;
+        vec3 hue;
+        if (colorBy == 2)
+        {
+            vec2 m = vec2(float(A[i]), float(A[i + res.x * res.y])) / n * 2.0 - 1.0; // mean step direction
+            float turn = fract(atan(m.y, m.x) / 6.2831853 + 1.0);
+            float f = colorMode == 4 ? turn : 1.0 - abs(2.0 * turn - 1.0);
+            hue = mix(vec3(0.62), clamp(paletteRamp(lift + (1.0 - lift) * f, colorMode), 0.0, 1.0), clamp(length(m) * 1.25, 0.0, 1.0));
+        }
+        else
+            hue = paletteRamp(lift + (1.0 - lift) * clamp(float(A[i]) / n, 0.0, 1.0), colorMode);
+        rgb = clamp(hue, 0.0, 1.0) * v;
+    }
+    uvec3 c = uvec3(clamp(rgb, 0.0, 1.0) * 255.0 + 0.5);
     P[i] = c.b | (c.g << 8) | (c.r << 16) | (255u << 24);
 }

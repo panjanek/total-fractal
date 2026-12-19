@@ -1,5 +1,6 @@
 using System.Reflection;
 using OpenTK.Mathematics;
+using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Search;
@@ -19,37 +20,19 @@ public static class Baker
 {
     public static BakeResult Bake(BakeSpec spec, TakeRecipe recipe, Action<string> log)
     {
-        BakeResult b = spec.IsOrbits ? BakeOrbits(spec, log) : BakeEscape(spec, log);
-        b.Path.Render = TakeResolver.EscapeRender(recipe);
-        if (spec.IsOrbits)
-        {
-            b.Path.Panel = PathFile.PanelOrbits;
-            b.Path.Orbits = TakeResolver.OrbitRender(recipe, 64f);
-            b.Path.Render.MaxIterations = new RenderSettings().MaxIterations;
-        }
+        ViewMode mode = ViewModes.Get(spec.Mode);
+        BakeResult b = mode.Motions.Bake(spec, log);
+        b.Path.Panel = mode.Name;
+        mode.ApplyLook(b.Path, recipe, 64f);
         return b;
     }
 
-    /// <summary>Write the bake, its thumbnail strip and (escape) its dense-sample diagnostics next to it.</summary>
+    /// <summary>Write the bake and the mode's diagnostics (thumbnail strip, dense samples) next to it.</summary>
     public static void Save(BakeResult b, string outPath, Action<string> log)
     {
         b.Path.Save(outPath);
-        string stem = OutputStem(outPath);
-        if (b.Spec.IsOrbits)
-        {
-            PathStrips.Orbits(b.Path, stem + "_strip.png");
-            log($"wrote {outPath}, {stem}_strip.png");
-            return;
-        }
-        using var scorer = new Scorer(b.Spec.Aspect, maxIterations: b.Spec.ScoreMaxIter);
-        PathStrips.Escape(scorer, b.Path, stem + "_strip.png");
-        if (b.Dense != null)
-        {
-            PathBuilder.WriteDenseCsv(stem + "_dense.csv", b.Dense);
-            log($"wrote {outPath}, {stem}_strip.png, {stem}_dense.csv");
-        }
-        else
-            log($"wrote {outPath}, {stem}_strip.png");
+        IReadOnlyList<string> written = ViewModes.Get(b.Spec.Mode).WriteDiagnostics(b, OutputStem(outPath));
+        log($"wrote {string.Join(", ", written.Prepend(outPath))}");
     }
 
     /// <summary>"dir/x.bake.json" or "dir/x.json" -> "dir/x".</summary>
@@ -87,7 +70,7 @@ public static class Baker
     private static List<(string id, QuadraticMap map)> Maps(BakeSpec spec)
         => spec.Keys.Select(k => (k.Id, QuadraticMap.FromArray(k.Coeffs.Select(v => (float)v).ToArray()))).ToList();
 
-    private static BakeResult BakeEscape(BakeSpec spec, Action<string> log)
+    internal static BakeResult BakeEscape(BakeSpec spec, Action<string> log)
     {
         CameraPlan plan = spec.CameraPlan();
         using var scorer = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
@@ -185,7 +168,7 @@ public static class Baker
         return s;
     }
 
-    private static BakeResult BakeOrbits(BakeSpec spec, Action<string> log)
+    internal static BakeResult BakeOrbits(BakeSpec spec, Action<string> log)
     {
         double aspect = spec.Aspect, fps = spec.Fps;
         int frames = spec.Frames;

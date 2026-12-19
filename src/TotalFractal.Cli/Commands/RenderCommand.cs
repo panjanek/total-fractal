@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using OpenTK.Mathematics;
+using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Search;
@@ -57,11 +58,10 @@ public static class RenderCommand
         }
         else if (panel == Panel.Escape)
         {
-            using var scorer = new Scorer((float)w / h);
-            ScoredView sv = scorer.Evaluate(new[] { map })[0];
-            center = sv.Center;
-            halfHeight = sv.HalfHeight;
-            Console.WriteLine($"auto-framed view: --view {F(center.X)},{F(center.Y)},{F(halfHeight)}  ({sv.Metrics})");
+            float[] v = ViewModes.Escape.AutoFrame(Coeffs64(map), (float)w / h, out string note)!;
+            center = new Vector2(v[0], v[1]);
+            halfHeight = v[2];
+            Console.WriteLine($"auto-framed view: --view {F(center.X)},{F(center.Y)},{F(halfHeight)}  ({note})");
         }
         else
         {
@@ -90,39 +90,39 @@ public static class RenderCommand
     private static int RunOrbits(CliArgs a, QuadraticMap map)
     {
         int w = a.Int("width", 1920), h = a.Int("height", 1080);
-        int colorMap = a.ColorMap("colormap", 6);
-        float[]? view = a.Floats("view", 3);
         OrbitSettings os = OrbitOutput.ReadOverrides(a, new OrbitSettings());
+        int colorMap = a.ColorMap("colormap", OrbitsMode.DefaultPaletteFor(OrbitsMode.ColorBy(os.ColorBy)));
+        float[]? view = a.Floats("view", 3);
         int? seeds = OrbitOutput.SeedsOverride(a);
         float exposure = a.Float("exposure", float.NaN);
         string outPath = a.Str("out", "render.png");
         a.EnsureAllUsed();
 
-        double aspect = (double)w / h;
-        AttractorStats st = AttractorAnalysis.Analyze(map.ToArray().Select(v => (double)v).ToArray(), aspect, 1000, 20000, true, 4000);
-        Console.WriteLine("orbit from (0.05, 0.05): " + OrbitOutput.Describe(st));
-        OrbitView v;
+        float[]? auto = ViewModes.Orbits.AutoFrame(Coeffs64(map), (float)w / h, out string note);
+        Console.WriteLine("orbit from (0.05, 0.05): " + note);
+        float[] v;
         if (view != null)
-            v = OrbitOutput.View(view);
-        else if (st.Bounded && st.Frame.HalfHeight > 0)
+            v = view;
+        else if (auto != null)
         {
-            v = st.Frame;
-            Console.WriteLine($"auto-framed view: --view {F((float)v.Cx)},{F((float)v.Cy)},{F((float)v.HalfHeight)}");
+            v = auto;
+            Console.WriteLine($"auto-framed view: --view {F(v[0])},{F(v[1])},{F(v[2])}");
         }
         else
         {
-            v = new OrbitView(0, 0, 2.5);
+            v = new[] { 0f, 0f, 2.5f };
             Console.WriteLine("nothing to frame; using --view 0,0,2.5");
         }
 
         var sw = Stopwatch.StartNew();
-        using var r = new TotalFractal.Rendering.OrbitDensityRenderer(w, h);
-        TotalFractal.Rendering.OrbitSampling s = os.Sampling(w, h, seeds);
-        var px = new byte[r.FrameBytes];
-        double used = r.Render(map, v, s, exposure, colorMap, os.Gamma, os.Knee, px);
+        var path = new PathFile { Panel = PathFile.PanelOrbits, Aspect = (float)w / h, Render = new RenderSettings { ColorMap = colorMap }, Orbits = os };
+        path.Frames.Add(new PathFrame { Coeffs = map.ToArray(), View = v });
+        var job = new FrameJob { Width = w, Height = h, Seeds = seeds };
+        using IModeRenderer r = ViewModes.Orbits.CreateRenderer(path, job);
+        var px = new byte[w * h * 4];
+        r.Render(path.Frames[0].Coeffs, v, float.IsNaN(exposure) ? null : exposure, null, px);
         ScreenshotWriter.Save(px, w, h, outPath);
-        Console.WriteLine($"wrote {outPath} ({w}x{h}, {s.Seeds} seeds x {s.Plotted} = {s.PlottedTotal / 1e6:F0}M points, " +
-                          $"exposure {used:F1}, {sw.ElapsedMilliseconds} ms)");
+        Console.WriteLine($"wrote {outPath} ({w}x{h}, {r.Describe()}, {r.Stats}, {sw.ElapsedMilliseconds} ms)");
         return 0;
     }
 
@@ -133,6 +133,8 @@ public static class RenderCommand
         "grid" => Panel.Grid,
         _ => throw new CliException($"--panel must be escape, coeffs, grid or orbits (got '{s}')."),
     };
+
+    private static double[] Coeffs64(QuadraticMap map) => map.ToArray().Select(c => (double)c).ToArray();
 
     private static string F(float v) => v.ToString("G6", CultureInfo.InvariantCulture);
 }

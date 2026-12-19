@@ -2,7 +2,7 @@
 // (expanded by EmbeddedShaderSource). The including shader declares  uniform float colorScale;
 // before the include. Palette ids match TotalFractal.Rendering.Palettes:
 //   0 gradient (indigo->gold)  1 monochrome (amber)  2 viridis  3 magma  4 classic (cycling rainbow)
-//   5 inferno  6 ice  7 ember  8 neon  9 ink (dark set on paper)
+//   5 inferno  6 ice  7 ember  8 neon  9 ink (dark set on paper)  10 spectral (blue -> red, no dark end)
 // Every palette except classic is a smooth function of the saturating ramp f = 1 - exp(-sn*colorScale),
 // so colour settles to one value near the set however chaotic the escape counts there: no shimmer.
 
@@ -80,6 +80,12 @@ vec3 ink(float t)    // paper -> warm greys -> sepia ink; the set itself is ink 
                           vec3(0.730, 0.660, 0.560), vec3(0.560, 0.475, 0.370), vec3(0.420, 0.335, 0.240)), t);
 }
 
+vec3 spectral(float t) // blue -> cyan -> gold -> orange -> crimson: no dark end, for colouring orbits by speed
+{
+    return stops6(vec3[6](vec3(0.100, 0.180, 0.850), vec3(0.100, 0.520, 0.950), vec3(0.200, 0.820, 0.860),
+                          vec3(0.950, 0.880, 0.450), vec3(1.000, 0.500, 0.150), vec3(0.850, 0.100, 0.250)), t);
+}
+
 // Colour for points that never escape (the filled set itself).
 vec3 interiorColor(int mode)
 {
@@ -100,6 +106,7 @@ vec3 paletteRamp(float f, int mode)
     if (mode == 7) return ember(f);
     if (mode == 8) return neon(f);
     if (mode == 9) return ink(f);
+    if (mode == 10) return spectral(f);
     return mix(vec3(0.10, 0.06, 0.30), vec3(1.00, 0.80, 0.30), f);     // 0 = indigo -> gold
 }
 

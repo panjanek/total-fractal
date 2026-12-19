@@ -1,9 +1,8 @@
 using System.Diagnostics;
 using OpenTK.Mathematics;
+using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
-using TotalFractal.Model;
-using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Commands;
 
@@ -18,17 +17,13 @@ public static class FramesCommand
     public static int Run(CliArgs a)
     {
         PathFile path = PathFile.Load(a.Required("path"));
-        bool orbits = path.IsOrbits;
-        bool escapeOnlyGiven = a.Has("ss") || a.Has("maxiter") || a.Has("color-scale");
         var job = new FrameJob
         {
             Width = a.Int("width", 1920),
             Height = a.Int("height", 1080),
-            Ss = a.Int("ss", 2),
-            Orbits = orbits ? OrbitOutput.ReadOverrides(a, path.Orbits!) : null,
-            Seeds = orbits ? OrbitOutput.SeedsOverride(a) : null,
-            ExposureScale = orbits ? a.Float("exposure-scale", 1f) : 1f,
         };
+        string? note = path.Mode.ReadFrameOptions(a, path, job);
+        job.Ss = a.Int("ss", 2);
         RenderSettings s = path.Render;
         s.MaxIterations = a.Int("maxiter", s.MaxIterations);
         s.ColorMap = a.ColorMap("colormap", s.ColorMap);
@@ -46,20 +41,17 @@ public static class FramesCommand
         job.Writers = a.Int("writers", job.Writers);
         job.Dissolve = a.Float("dissolve", job.Dissolve);
         a.EnsureAllUsed();
-        if (orbits && escapeOnlyGiven)
-            Console.WriteLine("note: --ss, --maxiter and --color-scale are not used for orbit paths (raise --ppp for less grain).");
+        if (note != null)
+            Console.WriteLine(note);
         return Render(path, job);
     }
 
-    /// <summary>Render <paramref name="path"/> (with its Render/Orbits settings as given) as described by <paramref name="job"/>.</summary>
+    /// <summary>Render <paramref name="path"/> (with its mode's settings as given) as described by <paramref name="job"/>.</summary>
     public static int Render(PathFile path, FrameJob job)
     {
-        bool orbits = path.IsOrbits;
+        ViewMode mode = path.Mode;
         int w = job.Width, h = job.Height, ss = job.Ss, every = job.Every, writers = job.Writers;
-        OrbitSettings? os = orbits ? job.Orbits ?? path.Orbits : null;
-        int? seeds = job.Seeds;
         float exposureScale = job.ExposureScale, dissolve = job.Dissolve;
-        RenderSettings s = path.Render;
         string? outDir = job.OutDir, video = job.Video;
         double fps = job.Fps > 0 ? job.Fps : path.Fps;
         int start = job.Start, end = job.End ?? path.Frames.Count;
@@ -86,9 +78,7 @@ public static class FramesCommand
         {
             var dsw = Stopwatch.StartNew();
             int candidates;
-            List<Dissolves.Jump> jumps = orbits
-                ? Dissolves.DetectOrbits(path, os!, out candidates)
-                : Dissolves.Detect(path, s.MaxIterations, out candidates);
+            List<Dissolves.Jump> jumps = mode.DetectFlashes(path, job, out candidates);
             int half = Math.Max(1, (int)Math.Round(dissolve * path.Fps / 2));
             plan = Dissolves.Plan(path.Frames.Count, path.Loop, jumps.Select(j => j.Frame), half);
             Console.WriteLine(jumps.Count == 0
@@ -99,10 +89,9 @@ public static class FramesCommand
         }
 
         int frameBytes = w * h * 4;
-        using FrameRenderer? renderer = orbits ? null : new FrameRenderer(w, h);
-        renderer?.Configure(s, ss);
-        using OrbitDensityRenderer? orbit = orbits ? new OrbitDensityRenderer(w, h) : null;
-        OrbitSampling? sampling = orbits ? os!.Sampling(w, h, seeds) : null;
+        if (w < 16 || h < 16 || w > 16384 || h > 16384)
+            throw new CliException($"Unsupported frame size {w}x{h}.");
+        using IModeRenderer renderer = mode.CreateRenderer(path, job);
         var pool = new BufferPool(frameBytes, max: writers * 2 + 4);
         using PngSequenceSink? png = outDir is null ? null : new PngSequenceSink(outDir, w, h, pool, writers);
         using FfmpegSink? mp4 = video is null ? null : new FfmpegSink(video, w, h, fps / every, job.Codec, job.Crf, job.Ffmpeg, pool);
@@ -118,10 +107,7 @@ public static class FramesCommand
         int total = (end - start + every - 1) / every, done = 0, skipped = 0;
         var sw = Stopwatch.StartNew();
         double lastReport = 0;
-        string what = orbits
-            ? $"orbits, {sampling!.Seeds} seeds x {sampling.Plotted} = {sampling.PlottedTotal / 1e6:F0}M points, colormap {Palettes.NameOf(s.ColorMap)}"
-            : $"ss {ss}, maxiter {s.MaxIterations}";
-        Console.WriteLine($"rendering frames {start}..{end - 1} (every {every}) at {w}x{h}, {what}" +
+        Console.WriteLine($"rendering frames {start}..{end - 1} (every {every}) at {w}x{h}, {renderer.Describe()}" +
                           (png != null ? $" -> {outDir}" : "") + (mp4 != null ? $" -> {video}" : ""));
         for (int f = start; f < end && !cancel; f += every)
         {
@@ -178,50 +164,12 @@ public static class FramesCommand
         // A path state, plus the state it cross-dissolves towards if it has one (orbit tours).
         void RenderState(PathFrame fr, byte[] target, FrameLook? look)
         {
-            RenderPlain(fr.Coeffs, fr.View, fr.Exposure, target, look);
+            renderer.Render(fr.Coeffs, fr.View, fr.Exposure, look, target);
             if (fr.Mix is { W: > 0f } m)
             {
                 byte[] other = pool.Rent();
-                RenderPlain(m.Coeffs, m.View, m.Exposure, other, look);
+                renderer.Render(m.Coeffs, m.View, m.Exposure, look, other);
                 Dissolves.Blend(target, other, frameBytes, m.W);
-                pool.Return(other);
-            }
-        }
-
-        // One state with the frame's look; during a palette cross-fade the second map is blended in
-        // (orbits: a second tone-map pass over the same density; escape: a second render).
-        void RenderPlain(float[] coeffs, float[] view, float? exposure, byte[] target, FrameLook? look)
-        {
-            if (look is not { } l)
-            {
-                if (orbit != null)
-                    orbit.Render(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), sampling!,
-                                 (exposure ?? double.NaN) * exposureScale, s.ColorMap, os!.Gamma, os.Knee, target);
-                else
-                    renderer!.Render(QuadraticMap.FromArray(coeffs), new Vector2(view[0], view[1]), view[2], target);
-                return;
-            }
-            if (orbit != null)
-            {
-                double used = orbit.Render(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), sampling!,
-                                           (exposure ?? double.NaN) * l.ExposureScale, l.ColorMap, l.Gamma, l.Knee, target);
-                if (l.Mix > 0f)
-                {
-                    byte[] other = pool.Rent();
-                    orbit.Resolve(used, l.ColorMap2, l.Gamma, l.Knee, other);
-                    Dissolves.Blend(target, other, frameBytes, l.Mix);
-                    pool.Return(other);
-                }
-                return;
-            }
-            renderer!.SetLook(l.MaxIter, l.ColorMap, l.ColorScale);
-            renderer.Render(QuadraticMap.FromArray(coeffs), new Vector2(view[0], view[1]), view[2], target);
-            if (l.Mix > 0f)
-            {
-                byte[] other = pool.Rent();
-                renderer.SetLook(l.MaxIter, l.ColorMap2, l.ColorScale);
-                renderer.Render(QuadraticMap.FromArray(coeffs), new Vector2(view[0], view[1]), view[2], other);
-                Dissolves.Blend(target, other, frameBytes, l.Mix);
                 pool.Return(other);
             }
         }

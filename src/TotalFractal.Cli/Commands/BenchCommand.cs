@@ -3,6 +3,7 @@ using OpenTK.Mathematics;
 using TotalFractal.Cli.Output;
 using TotalFractal.Infrastructure;
 using TotalFractal.Model;
+using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Commands;
 
@@ -52,6 +53,19 @@ public static class BenchCommand
                 r.Render(att, view, s, 20, 6, 1f, 0.6f, buf);
             double render = sw.Elapsed.TotalMilliseconds / frames;
             Console.WriteLine($"{w}x{h} orbits: {s.PlottedTotal / 1e6,4:F0}M points, accumulate+tone map+readback {render,6:F1} ms/frame");
+            if (w != 1920)
+                continue;
+            // Colouring by an attribute: one or two more atomic adds per splat, plus the tangent for stretch.
+            foreach (var by in new[] { OrbitColorBy.Speed, OrbitColorBy.Direction, OrbitColorBy.Stretch })
+            {
+                r.Coloring = OrbitColoring.Calibrate(by, new[] { (att, view) }, (double)w / h, s);
+                r.Render(att, view, s, 20, 10, 1f, 0.6f, buf);
+                sw.Restart();
+                for (int i = 0; i < frames; i++)
+                    r.Render(att, view, s, 20, 10, 1f, 0.6f, buf);
+                Console.WriteLine($"{w}x{h} orbits coloured by {by.ToString().ToLowerInvariant(),-9}: {sw.Elapsed.TotalMilliseconds / frames,6:F1} ms/frame");
+            }
+            r.Coloring = null;
         }
         return 0;
     }

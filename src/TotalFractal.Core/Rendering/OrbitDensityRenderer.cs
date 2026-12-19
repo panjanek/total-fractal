@@ -34,8 +34,10 @@ public sealed class OrbitSampling
 /// <summary>
 /// GPU renderer of the orbit (point-cloud) view: many random seeds per frame, each iterated through the map
 /// and its positions accumulated into a per-pixel density (orbits.comp), then log tone-mapped and coloured
-/// with one of the shared palettes (orbits_resolve.comp). Output rows are bottom-up, like
-/// <see cref="Renderer.ReadPixels(byte[])"/>. Needs a current GL 4.3+ context.
+/// with one of the shared palettes (orbits_resolve.comp). With a <see cref="Coloring"/> other than
+/// density it also accumulates a per-point attribute (speed, direction, stretch) and colours each pixel by
+/// its mean. Output rows are bottom-up, like <see cref="Renderer.ReadPixels(byte[])"/>. Needs a current
+/// GL 4.3+ context.
 /// </summary>
 public sealed class OrbitDensityRenderer : IDisposable
 {
@@ -60,7 +62,12 @@ public sealed class OrbitDensityRenderer : IDisposable
     private readonly ComputeProgram _resolve;
     private readonly int _density;
     private readonly int _pixels;
+    private int _attr;            // attribute planes, created on first coloured accumulation
+    private int _accumulatedBy;   // colorBy of the last accumulation (Resolve follows it)
     private uint[]? _countReadback;
+
+    /// <summary>Colouring of the next accumulations (null or density = the plain orbit view).</summary>
+    public OrbitColoring? Coloring { get; set; }
 
     public OrbitDensityRenderer(int width, int height)
     {
@@ -85,6 +92,18 @@ public sealed class OrbitDensityRenderer : IDisposable
     public void Accumulate(QuadraticMap map, OrbitView view, OrbitSampling s)
     {
         GL.ClearNamedBufferData(_density, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
+        int by = Coloring is { By: not OrbitColorBy.Density } c ? (int)c.By : 0;
+        if (by != 0)
+        {
+            if (_attr == 0)
+            {
+                _attr = GL.GenBuffer();
+                GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _attr);
+                GL.BufferData(BufferTarget.ShaderStorageBuffer, new IntPtr(2L * Width * Height * 4), IntPtr.Zero, BufferUsageHint.DynamicCopy);
+                GL.BindBuffer(BufferTarget.ShaderStorageBuffer, 0);
+            }
+            GL.ClearNamedBufferData(_attr, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
+        }
 
         var (x0, y0, x1, y1) = view.Rect(Aspect);
         double sw = view.HalfHeight * Aspect * s.Spread, sh = view.HalfHeight * s.Spread;
@@ -98,7 +117,11 @@ public sealed class OrbitDensityRenderer : IDisposable
         _accumulate.SetInt("plotted", Math.Max(0, s.Plotted));
         _accumulate.SetInt("cycleCheck", s.HideCycles ? 16 : 0);
         _accumulate.SetFloat("cycleEps", (float)(1e-4 * view.HalfHeight));
+        _accumulate.SetInt("colorBy", by);
+        if (Coloring is { Table: { } table })
+            GL.Uniform1(_accumulate.GetUniformLocation("eq[0]"), OrbitColoring.TableSize, table);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 5, _density);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 7, by != 0 ? _attr : _density); // density: never read
 
         int perDispatch = (int)Math.Clamp(StepsPerDispatch / Math.Max(1, s.Transient + s.Plotted), 4096, 1 << 20);
         for (int start = 0; start < s.Seeds; start += perDispatch)
@@ -110,6 +133,7 @@ public sealed class OrbitDensityRenderer : IDisposable
         }
         GL.MemoryBarrier(MemoryBarrierFlags.ShaderStorageBarrierBit | MemoryBarrierFlags.BufferUpdateBarrierBit);
         PlottedTotal = s.PlottedTotal;
+        _accumulatedBy = by;
     }
 
     /// <summary>Raw fixed-point counts of the last accumulation (<see cref="SplatScale"/> per point), row 0 = bottom.</summary>
@@ -156,8 +180,10 @@ public sealed class OrbitDensityRenderer : IDisposable
         _resolve.SetFloat("exposure", (float)Math.Max(exposure, 1e-3));
         _resolve.SetFloat("gamma", gamma);
         _resolve.SetInt("colorMode", colorMap);
+        _resolve.SetInt("colorBy", _accumulatedBy);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 5, _density);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 6, _pixels);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 7, _accumulatedBy != 0 ? _attr : _density);
         _resolve.Dispatch((Width + 15) / 16, (Height + 15) / 16, 1);
         GL.MemoryBarrier(MemoryBarrierFlags.BufferUpdateBarrierBit);
         GL.GetNamedBufferSubData(_pixels, IntPtr.Zero, FrameBytes, bgra);
@@ -186,6 +212,8 @@ public sealed class OrbitDensityRenderer : IDisposable
     {
         GL.DeleteBuffer(_density);
         GL.DeleteBuffer(_pixels);
+        if (_attr != 0)
+            GL.DeleteBuffer(_attr);
         _accumulate.Dispose();
         _resolve.Dispose();
     }

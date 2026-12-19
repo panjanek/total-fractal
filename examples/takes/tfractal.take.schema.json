@@ -811,7 +811,8 @@
                 "viridis",
                 "gradient",
                 "monochrome",
-                "classic"
+                "classic",
+                "spectral"
               ]
             },
             {
@@ -842,7 +843,8 @@
                           "viridis",
                           "gradient",
                           "monochrome",
-                          "classic"
+                          "classic",
+                          "spectral"
                         ]
                       }
                     ],
@@ -861,7 +863,7 @@
               }
             }
           ],
-          "description": "Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic. Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
+          "description": "Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
         },
         "colorScale": {
           "anyOf": [
@@ -1022,6 +1024,16 @@
             }
           ],
           "description": "orbits: multiplies the baked exposure (\u003E 1 darker, \u003C 1 brighter). Default 1. A number or a curve."
+        },
+        "colorBy": {
+          "type": "string",
+          "enum": [
+            "density",
+            "speed",
+            "direction",
+            "stretch"
+          ],
+          "description": "orbits: what sets the colour. \u0027density\u0027 (default): the palette at the brightness. \u0027speed\u0027 (step length), \u0027direction\u0027 (step direction) or \u0027stretch\u0027 (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction."
         }
       },
       "additionalProperties": false,

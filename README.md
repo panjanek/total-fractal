@@ -19,6 +19,13 @@ set in the a1-a7 coefficients panel).
 | `TotalFractal` | WPF explorer (sliders, pan/zoom). Still supports `--screenshot` for single headless stills. |
 | `TotalFractal.Cli` | `tfractal.exe`: parameter search, trajectory building, frame/video rendering. |
 
+In the CLI, each kind of picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape` and `orbits`
+today. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
+budget), which recipe look and render fields it takes, its default palette, how to auto-frame a set
+of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
+bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
+new mode is one class plus one line there.
+
 Build: `dotnet build src/TotalFractal.sln -c Release`. The CLI lands in
 `src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe` (or use
 `dotnet run --project src/TotalFractal.Cli -c Release -- <command> ...`).
@@ -86,6 +93,7 @@ them), `bench` (render timings).
 | `ember` | black, copper, gold, cream |
 | `neon` | midnight, violet, pink, cyan |
 | `ink` | dark sepia set on paper |
+| `spectral` | blue, cyan, gold, red: no dark end (for orbits coloured by speed or stretch) |
 | `viridis`, `gradient`, `monochrome`, `classic` | the GUI's original maps |
 
 `--color-scale` (default 0.12) sets how quickly the colour ramp reaches its near-set end.
@@ -141,6 +149,22 @@ tfractal render --panel orbits --coeffs a1,...,a12 --width 1920 --height 1080 --
   v = log(1 + d/k) / log(1 + q/k), where d is the density per mean point per pixel, k = `--knee 0.6`
   and q is the exposure (99.5th percentile, from the path). Then `--gamma`, then any colour map from
   the table above. `--exposure-scale` brightens (< 1) or darkens (> 1) a whole video.
+- **Colour by an attribute** (`--color-by`, or `look.colorBy` in a recipe). By default the palette
+  follows the brightness (`density`). With `speed`, `direction` or `stretch`, every plotted point also
+  carries a value; the density still sets the brightness, and the colour is the palette at the mean
+  value of the points in each pixel:
+  - `speed`: step length |z' - z| (where the orbit crawls, where it races). Default palette `spectral`.
+  - `stretch`: the one-step expansion log |J v| along a tangent carried through the map's Jacobian,
+    which shows where the attractor folds and stretches. Default palette `spectral`.
+  - `direction`: the step's direction, once round the palette (`classic`, the default, is a hue
+    wheel; other palettes are mirrored). Pixels where steps point every way fade to grey.
+
+  Speed and stretch are equalised: their values at 65 quantiles are measured on the CPU over 16
+  states spread along the whole path (a third of a second), so each part of the palette covers an
+  equal share of the points and colours stay put through the video. Split renders (`--start`/`--end`)
+  get the same colours. Palettes that start at black (all but `spectral` and `classic`) use their
+  brighter 70%, so no value makes the attractor vanish. Cost at 1080p (Arc 140T): 125 ms per frame
+  plain; 170 (stretch), 200 (speed) and 255 ms (direction) coloured, from the extra atomic adds.
 - **Flashes.** `frames --dissolve 0.5` compares small density renders of consecutive frames and
   dissolves over any step more than 4x its local median (an orbit that escapes for a frame, or a
   periodic window that collapses the cloud). Frames that a single orbit calls periodic usually still
@@ -279,9 +303,12 @@ the auto camera. In the orbit view, exposure is measured in the final camera, so
 too dark.
 
 **Look** (render-time; never re-bakes; numbers or curves):
-- `palette`: magma for escape, ice for orbits; or keys, for cross-fades;
+- `palette`: magma for escape; ice for orbits (spectral with `colorBy` speed or stretch, classic with
+  direction); or keys, for cross-fades;
 - escape: `colorScale` (0.12);
-- orbits: `gamma` (1), `knee` (0.6), `exposureScale` (1).
+- orbits: `gamma` (1), `knee` (0.6), `exposureScale` (1), and `colorBy` (`density`; or `speed`,
+  `direction`, `stretch`: see [Colour by an attribute](#orbit-view-strange-attractor-videos); not
+  animated).
 
 `tfractal take` applies animated looks and fades. `frames --path x.bake.json` renders a bake with
 the look at t = 0.
@@ -298,12 +325,13 @@ the look at t = 0.
 "ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives.
 
-`examples/takes/` has seven recipes with their coefficients inline:
+`examples/takes/` has eight recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
 - `julia-holds`: c-plane keys given by `set` on z2, waypoints kept in a1/a7, holds with eased stops, fades;
 - `julia-cardioid`: a curve motion around the main cardioid, with a palette cross-fade, an animated colour scale and fades;
 - `walk-closeup`: a walk with camera keys;
 - `walk-speed`: a walk that starts and ends at rest (speed curve), with a palette cross-fade and an exposure curve;
+- `walk-colorby`: a walk coloured by speed, with a palette cross-fade;
 - `static-pan-zoom`: one attractor, zoom path;
 - `tour-pinned`: a tour with pinned segments.
 
