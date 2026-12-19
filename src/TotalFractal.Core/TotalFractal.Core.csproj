@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Host-agnostic rendering core shared by the WPF explorer (TotalFractal) and the command-line
+         renderer (TotalFractal.Cli): the quadratic-map model, the OpenGL pipeline, the shaders and the
+         offscreen context. Needs a current GL 4.5 context; knows nothing about WPF. -->
+    <PropertyGroup>
+        <TargetFramework>net8.0-windows</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <!-- System.Drawing (PNG writing in ScreenshotWriter). -->
+        <UseWindowsForms>true</UseWindowsForms>
+        <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+        <!-- Keeps embedded shader names as TotalFractal.Shaders.<file>. -->
+        <RootNamespace>TotalFractal</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="OpenTK" Version="4.9.4" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Shader source files are embedded into the assembly and loaded at runtime
+             via Assembly.GetManifestResourceStream (see EmbeddedShaderSource).
+             Logical resource names become e.g. TotalFractal.Shaders.display.vert -->
+        <EmbeddedResource Include="Shaders\**\*.vert;Shaders\**\*.frag;Shaders\**\*.comp;Shaders\**\*.glsl" />
+    </ItemGroup>
+
+</Project>

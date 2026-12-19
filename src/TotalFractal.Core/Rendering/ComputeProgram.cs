@@ -34,6 +34,7 @@ public sealed class ComputeProgram : IDisposable
     public void SetInt(string name, int value) => GL.Uniform1(GetUniformLocation(name), value);
     public void SetFloat(string name, float value) => GL.Uniform1(GetUniformLocation(name), value);
     public void SetVec2(string name, Vector2 value) => GL.Uniform2(GetUniformLocation(name), value);
+    public void SetIVec2(string name, int x, int y) => GL.Uniform2(GetUniformLocation(name), x, y);
 
     public void Dispose() => GL.DeleteProgram(Handle);
 }

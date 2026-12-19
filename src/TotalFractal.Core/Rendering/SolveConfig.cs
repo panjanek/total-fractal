@@ -17,5 +17,5 @@ public struct SolveConfig
     public Vector4 View;  // xmin ymin xmax ymax
     public Vector4i Dims;  // pointCount, texW, texH, splatRadius
     public Vector4i Iter;  // x = iterations; y,z,w reserved
-    public Vector4i Flags; // x = plotAll (0/1); y,z,w reserved
+    public Vector4i Flags; // x = plotAll (0/1), y = colour map, z = supersampling per axis; w reserved
 }

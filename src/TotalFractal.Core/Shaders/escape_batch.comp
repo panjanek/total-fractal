@@ -1,0 +1,70 @@
+#version 430 core
+
+// Batched escape-time evaluator used by the parameter search (TotalFractal.Cli). One dispatch
+// evaluates many coefficient sets at a small resolution (z = sample index) and writes the RAW smooth
+// escape count per pixel (bounded = -1) instead of a colour, so the search can measure structure
+// without colour-map quantisation. Same iteration, bailout and smoothing as escape.comp / coeffs.comp.
+//   mode 0 = escape panel:       pixel = starting point (x0, y0)
+//   mode 1 = coefficients panel: pixel = (a[pair.x], a[pair.y]), seed z0 = 0
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(std430, binding = 3) readonly buffer Params { float P[]; };  // 16 floats/sample: a1..a12, view xmin ymin xmax ymax
+layout(std430, binding = 4) writeonly buffer Escape { float E[]; }; // res.x * res.y floats per sample
+
+uniform ivec2 res;
+uniform int maxIter;
+uniform int sampleCount;
+uniform int mode;
+uniform ivec2 pair;
+
+const float R2 = 1.0e6;
+
+void main()
+{
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (id.x >= res.x || id.y >= res.y || id.z >= sampleCount)
+        return;
+
+    int b = id.z * 16;
+    float a[12];
+    for (int k = 0; k < 12; ++k)
+        a[k] = P[b + k];
+    vec4 view = vec4(P[b + 12], P[b + 13], P[b + 14], P[b + 15]);
+
+    float u = mix(view.x, view.z, (float(id.x) + 0.5) / float(res.x));
+    float v = mix(view.y, view.w, (float(id.y) + 0.5) / float(res.y));
+    float x = u, y = v;
+    if (mode == 1)
+    {
+        a[pair.x] = u;
+        a[pair.y] = v;
+        x = 0.0;
+        y = 0.0;
+    }
+
+    int n = 0;
+    for (; n < maxIter; ++n)
+    {
+        float nx = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
+        float ny = a[6] + a[7] * x + a[8] * y + a[9] * x * x + a[10] * x * y + a[11] * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2)) // escaped (also catches NaN / Inf)
+            break;
+    }
+
+    float e = -1.0;
+    if (n < maxIter)
+    {
+        e = float(n);
+        float r2 = x * x + y * y;
+        if (!isinf(r2) && !isnan(r2))
+        {
+            float s = float(n) + 1.0 - log(0.5 * log(r2) / log(1000.0)) / log(2.0);
+            if (!isnan(s) && !isinf(s))
+                e = max(s, 0.0);
+        }
+    }
+    E[(id.z * res.y + id.y) * res.x + id.x] = e;
+}

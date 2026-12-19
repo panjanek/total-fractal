@@ -54,14 +54,21 @@ public static class EmbeddedShaderSource
 #if DEBUG
     private static string? TryFindOnDisk(string fileName)
     {
-        // Walk up from the output directory (bin/Debug/net8.0-windows) to the project
-        // root, looking for the Shaders folder in the source tree.
+        // Walk up from the output directory (bin/Debug/net8.0-windows) of whichever host is running
+        // (GUI, CLI or Core itself) looking for the Shaders folder in the source tree. The shaders live
+        // in the Core project, which is a sibling of the host projects under src/.
         string? dir = AppContext.BaseDirectory;
         for (int i = 0; i < 6 && dir != null; i++)
         {
-            string candidate = Path.Combine(dir, "Shaders", fileName);
-            if (File.Exists(candidate))
-                return candidate;
+            foreach (string candidate in new[]
+                     {
+                         Path.Combine(dir, "Shaders", fileName),
+                         Path.Combine(dir, "TotalFractal.Core", "Shaders", fileName),
+                     })
+            {
+                if (File.Exists(candidate))
+                    return candidate;
+            }
             dir = Directory.GetParent(dir)?.FullName;
         }
         return null;

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Headless command-line front end: parameter search, trajectory building and frame/video
+         rendering. Uses the same Renderer and shaders as the GUI via TotalFractal.Core. -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0-windows</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <UseWindowsForms>true</UseWindowsForms>
+        <AssemblyName>tfractal</AssemblyName>
+        <RootNamespace>TotalFractal.Cli</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\TotalFractal.Core\TotalFractal.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- WinForms is enabled only for System.Drawing (PNG/contact sheets); keep its types out of scope. -->
+        <Using Remove="System.Windows.Forms" />
+    </ItemGroup>
+
+</Project>

@@ -33,6 +33,21 @@ public struct QuadraticMap
             new Vector4(A5, A6, A7, A8),
             new Vector4(A9, A10, A11, A12));
 
+    /// <summary>Build a map from 12 coefficients a1..a12 (0-based array order).</summary>
+    public static QuadraticMap FromArray(IReadOnlyList<float> a)
+    {
+        if (a.Count != 12)
+            throw new ArgumentException($"Expected 12 coefficients, got {a.Count}.", nameof(a));
+        return new QuadraticMap
+        {
+            A1 = a[0], A2 = a[1], A3 = a[2], A4 = a[3], A5 = a[4], A6 = a[5],
+            A7 = a[6], A8 = a[7], A9 = a[8], A10 = a[9], A11 = a[10], A12 = a[11],
+        };
+    }
+
+    /// <summary>The 12 coefficients a1..a12 as an array (0-based order).</summary>
+    public readonly float[] ToArray() => new[] { A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12 };
+
     /// <summary>Read a coefficient a(i+1) by 0-based index (0 = a1 .. 11 = a12).</summary>
     public readonly float this[int i] => i switch
     {

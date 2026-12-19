@@ -70,6 +70,20 @@ public sealed class Renderer : IDisposable
     // Per-visit grey level [0,1] for the accumulating grid plot (resolve: brightness = count * this).
     private float _gridIntensity = 0.5f;
 
+    // Fractal colour-ramp steepness per escape iteration (f = 1 - exp(-sn * scale)); 0.12 is the
+    // original look. Lower values spread slow-escaping detail over more of the palette.
+    private float _colorScale = DefaultColorScale;
+    public const float DefaultColorScale = 0.12f;
+
+    // Supersampling for the two fractal passes: an N x N grid of sub-pixel samples per output pixel,
+    // averaged in the shader (1 = off). Used by the offline frame renderer to stop filament shimmer.
+    private int _supersample = 1;
+
+    // Upper bound on samples (pixels x supersamples) per compute dispatch. Larger images are rendered
+    // in tiles with a flush between them so no single dispatch runs long enough to trip the Windows
+    // GPU watchdog (TDR, ~2 s) at 4K with heavy supersampling and high iteration caps.
+    private const long MaxSamplesPerDispatch = 4L * 1024 * 1024;
+
     // Fixed-point weight scale used by solve.comp's blurred splat (MUST match its SPLAT_SCALE); the
     // resolve intensity is divided by this so a full-weight centre texel keeps the same brightness.
     private const float SplatScale = 256f;
@@ -184,6 +198,12 @@ public sealed class Renderer : IDisposable
         _colorMap = colorMap;
         _gridIntensity = intensity;
     }
+
+    /// <summary>Fractal colour-ramp steepness (default <see cref="DefaultColorScale"/>).</summary>
+    public void SetColorScale(float scale) => _colorScale = scale > 0f ? scale : DefaultColorScale;
+
+    /// <summary>Supersampling for the fractal panels: N x N samples per pixel (1 = off, max 8).</summary>
+    public void SetSupersample(int samplesPerAxis) => _supersample = Math.Clamp(samplesPerAxis, 1, 8);
 
     /// <summary>Set the shared view directly (world center + half-height). Instant (no animation).</summary>
     public void SetView(Vector2 center, float halfHeight)
@@ -346,7 +366,7 @@ public sealed class Renderer : IDisposable
             View = viewRect,
             Dims = new Vector4i(_pointCount, _width, _height, _splatRadius),
             Iter = new Vector4i(_iterations, _maxIterations, _coeffI, _coeffJ),
-            Flags = new Vector4i(_plotAll ? 1 : 0, _colorMap, 0, 0),
+            Flags = new Vector4i(_plotAll ? 1 : 0, _colorMap, _supersample, 0),
         };
         _config.Update(ref cfg);
         _config.Bind(1);
@@ -374,7 +394,8 @@ public sealed class Renderer : IDisposable
         {
             _escape.Use();
             _fractalTex.BindImage(1, TextureAccess.WriteOnly);
-            _escape.Dispatch((_fractalTex.Width + 7) / 8, (_fractalTex.Height + 7) / 8, 1);
+            _escape.SetFloat("colorScale", _colorScale);
+            DispatchTiled(_escape, _fractalTex.Width, _fractalTex.Height);
         }
 
         // 4) Coefficients (parameter-space) fractal pass - only when its panel is selected and visible.
@@ -382,7 +403,8 @@ public sealed class Renderer : IDisposable
         {
             _coeffProgram.Use();
             _coeffTex.BindImage(2, TextureAccess.WriteOnly);
-            _coeffProgram.Dispatch((_coeffTex.Width + 7) / 8, (_coeffTex.Height + 7) / 8, 1);
+            _coeffProgram.SetFloat("colorScale", _colorScale);
+            DispatchTiled(_coeffProgram, _coeffTex.Width, _coeffTex.Height);
         }
 
         // One barrier covers all image writes before the display pass samples the textures.
@@ -420,6 +442,34 @@ public sealed class Renderer : IDisposable
         }
 
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+    }
+
+    /// <summary>
+    /// Dispatch a per-pixel fractal program (8x8 workgroups, reads the tileOffset uniform) over a
+    /// w x h image. Small or un-supersampled images (the interactive GUI) go out as one dispatch; heavy
+    /// offline frames are split into square tiles with a flush after each, bounding each dispatch's run
+    /// time. The program must already be in use.
+    /// </summary>
+    private void DispatchTiled(ComputeProgram program, int w, int h)
+    {
+        long samplesPerPixel = (long)_supersample * _supersample;
+        int tile = (int)Math.Sqrt(MaxSamplesPerDispatch / samplesPerPixel);
+        tile = Math.Max(64, tile / 8 * 8);
+        if (tile >= w && tile >= h)
+        {
+            program.SetIVec2("tileOffset", 0, 0);
+            program.Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+            return;
+        }
+
+        for (int y0 = 0; y0 < h; y0 += tile)
+            for (int x0 = 0; x0 < w; x0 += tile)
+            {
+                int tw = Math.Min(tile, w - x0), th = Math.Min(tile, h - y0);
+                program.SetIVec2("tileOffset", x0, y0);
+                program.Dispatch((tw + 7) / 8, (th + 7) / 8, 1);
+                GL.Flush();
+            }
     }
 
     /// <summary>
@@ -482,12 +532,23 @@ public sealed class Renderer : IDisposable
     public byte[] ReadPixels()
     {
         var pixels = new byte[_width * _height * 4];
+        ReadPixels(pixels);
+        return pixels;
+    }
+
+    /// <summary>
+    /// Read the FBO into a caller-owned buffer of at least Width*Height*4 bytes (BGRA, bottom-up), so
+    /// long frame sequences can recycle buffers instead of allocating ~33 MB per 4K frame.
+    /// </summary>
+    public void ReadPixels(byte[] pixels)
+    {
+        if (pixels.Length < _width * _height * 4)
+            throw new ArgumentException("Pixel buffer too small for the current size.", nameof(pixels));
         _fbo.Bind();
         GL.ReadBuffer(ReadBufferMode.ColorAttachment0);
         GL.PixelStore(PixelStoreParameter.PackAlignment, 1);
         GL.ReadPixels(0, 0, _width, _height, PixelFormat.Bgra, PixelType.UnsignedByte, pixels);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
-        return pixels;
     }
 
     public void Dispose()

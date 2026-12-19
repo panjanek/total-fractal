@@ -56,3 +56,6 @@ nunit-*.xml
 .vs
 *.user
 .idea
+
+# tfractal output (searches, paths, frames, videos)
+runs/
