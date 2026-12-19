@@ -1,0 +1,139 @@
+#version 430 core
+
+// Ghost view, pass 1 of 2: density of escaping orbits. One invocation per seed, drawn uniformly from
+// seedBox by the same hash as orbits.comp (fixed per video, so the grain moves with the picture). The
+// orbit is run twice:
+//   1. its escape step: the first step with |z|^2 >= R2, or none within maxIter (a survivor). Seeds that
+//      escape before minEscape are dropped; survivors that sit on an attracting cycle (period up to 256) are dropped too
+//      (isolated dots), other survivors are kept: they are the slowest ghost orbits, and before the
+//      crisis they are the attractor itself, so a take can push an attractor smoothly into its ghost.
+//   2. the same orbit again, splatting every bounded position after the seed bilinearly into the
+//      fixed-point density (row 0 = bottom of the view).
+// orbits_resolve.comp tone-maps the result. colorBy 2 also accumulates the direction of each step, as
+// orbits.comp does (two planes). (Colouring by escape time or by the orbit's age was tried: every pixel
+// is crossed by orbits of all ages, so the per-pixel means come out nearly uniform.)
+
+layout(local_size_x = 256) in;
+
+layout(std430, binding = 5) buffer Density { uint D[]; };
+layout(std430, binding = 7) buffer Attr { uint A[]; };
+layout(std430, binding = 8) buffer Counters { uint C[]; }; // 0: seeds plotted, 1: positions plotted / 64
+
+uniform float a[12];
+uniform vec4 view;        // xmin ymin xmax ymax of the picture
+uniform vec4 seedBox;     // xmin ymin xmax ymax the seeds are drawn from
+uniform ivec2 res;
+uniform int seedCount;
+uniform uint seedOffset;
+uniform uint rngSeed;
+uniform int maxIter;
+uniform int minEscape;
+uniform float cycleEps;   // return distance of the survivors' cycle test (map units)
+uniform int colorBy;      // 0 density, 2 direction
+
+const float SPLAT = 256.0; // MUST match OrbitDensityRenderer.SplatScale
+const float R2 = 1.0e4;
+
+uint pcg(uint v)
+{
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+void addAttr(int o, uint w, float t, float u)
+{
+    if (w == 0u)
+        return;
+    atomicAdd(A[o], uint(float(w) * t + 0.5));
+    atomicAdd(A[o + res.x * res.y], uint(float(w) * u + 0.5));
+}
+
+void main()
+{
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(seedCount))
+        return;
+
+    uint h1 = pcg((seedOffset + i) ^ pcg(rngSeed));
+    uint h2 = pcg(h1 ^ 0x9E3779B9u);
+    float x0 = mix(seedBox.x, seedBox.z, float(h1 >> 8) * (1.0 / 16777216.0));
+    float y0 = mix(seedBox.y, seedBox.w, float(h2 >> 8) * (1.0 / 16777216.0));
+
+    float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
+    float a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11];
+
+    // 1. escape step
+    float x = x0, y = y0;
+    int life = maxIter; // bounded positions after the seed
+    bool escaped = false;
+    for (int n = 1; n <= maxIter; ++n)
+    {
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2)) // escaped (also catches NaN / Inf)
+        {
+            life = n - 1;
+            escaped = true;
+            break;
+        }
+    }
+    if (escaped && life + 1 < minEscape)
+        return;
+    if (!escaped)
+    {
+        // Survivors on an attracting cycle (period up to 256) would pile all their points on a few pixels.
+        vec2 p0 = vec2(x, y);
+        for (int n = 1; n <= 256; ++n)
+        {
+            float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+            float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+            x = nx;
+            y = ny;
+            if (distance(vec2(x, y), p0) < cycleEps)
+                return;
+        }
+    }
+    if (life < 1)
+        return;
+    atomicAdd(C[0], 1u);
+    atomicAdd(C[1], uint((life + 32) / 64));
+
+    // 2. splat the same orbit
+    vec2 scale = vec2(res) / (view.zw - view.xy);
+    x = x0;
+    y = y0;
+    for (int n = 1; n <= life; ++n)
+    {
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 d = vec2(nx - x, ny - y);
+        x = nx;
+        y = ny;
+
+        vec2 f = (vec2(x, y) - view.xy) * scale - 0.5; // pixel centres at integer + 0.5
+        if (f.x < 0.0 || f.y < 0.0 || f.x >= float(res.x - 1) || f.y >= float(res.y - 1))
+            continue;
+        ivec2 q = ivec2(f);
+        vec2 w = f - vec2(q);
+        int o = q.y * res.x + q.x;
+        uint w00 = uint((1.0 - w.x) * (1.0 - w.y) * SPLAT + 0.5);
+        uint w10 = uint(w.x * (1.0 - w.y) * SPLAT + 0.5);
+        uint w01 = uint((1.0 - w.x) * w.y * SPLAT + 0.5);
+        uint w11 = uint(w.x * w.y * SPLAT + 0.5);
+        if (w00 != 0u) atomicAdd(D[o], w00);
+        if (w10 != 0u) atomicAdd(D[o + 1], w10);
+        if (w01 != 0u) atomicAdd(D[o + res.x], w01);
+        if (w11 != 0u) atomicAdd(D[o + res.x + 1], w11);
+        if (colorBy != 2)
+            continue;
+        vec2 dir = d / max(length(d), 1e-30);
+        float t = 0.5 * dir.x + 0.5, u = 0.5 * dir.y + 0.5;
+        addAttr(o, w00, t, u);
+        addAttr(o + 1, w10, t, u);
+        addAttr(o + res.x, w01, t, u);
+        addAttr(o + res.x + 1, w11, t, u);
+    }
+}

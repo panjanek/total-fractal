@@ -84,6 +84,8 @@ public static class RecipeSchema
                 return new JsonObject { ["type"] = "array", ["items"] = en, ["uniqueItems"] = true };
             return en;
         }
+        if (p.GetCustomAttribute<SchemaPatternAttribute>() is { } pat)
+            return new JsonObject { ["type"] = "string", ["pattern"] = pat.Pattern };
         if (p.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType == typeof(StringOrListConverter))
             return new JsonObject
             {

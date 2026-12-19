@@ -31,6 +31,27 @@ public sealed class OrbitSampling
     public long PlottedTotal => (long)Seeds * Plotted;
 }
 
+/// <summary>Colouring of the ghost view (ghost.comp's colorBy).</summary>
+public enum GhostColorBy { Density = 0, Direction = 2 }
+
+/// <summary>Sampling settings of the ghost view: the density of slowly escaping orbits.</summary>
+public sealed class GhostSampling
+{
+    /// <summary>Nominal positions per seed, the unit of the seed count for a points-per-pixel budget.</summary>
+    public const int NominalLife = 100;
+
+    public int Seeds { get; set; } = 1_000_000;
+
+    /// <summary>Longest orbit followed; seeds still bounded then are plotted to here (unless on a cycle).</summary>
+    public int MaxIter { get; set; } = 3000;
+
+    /// <summary>Seeds that escape in fewer steps are not plotted (they only add haze).</summary>
+    public int MinEscape { get; set; } = 20;
+
+    public uint RngSeed { get; set; } = 12345;
+
+}
+
 /// <summary>
 /// GPU renderer of the orbit (point-cloud) view: many random seeds per frame, each iterated through the map
 /// and its positions accumulated into a per-pixel density (orbits.comp), then log tone-mapped and coloured
@@ -60,6 +81,8 @@ public sealed class OrbitDensityRenderer : IDisposable
 
     private readonly ComputeProgram _accumulate;
     private readonly ComputeProgram _resolve;
+    private ComputeProgram? _ghost;
+    private int _counters;
     private readonly int _density;
     private readonly int _pixels;
     private int _attr;            // attribute planes, created on first coloured accumulation
@@ -94,16 +117,7 @@ public sealed class OrbitDensityRenderer : IDisposable
         GL.ClearNamedBufferData(_density, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
         int by = Coloring is { By: not OrbitColorBy.Density } c ? (int)c.By : 0;
         if (by != 0)
-        {
-            if (_attr == 0)
-            {
-                _attr = GL.GenBuffer();
-                GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _attr);
-                GL.BufferData(BufferTarget.ShaderStorageBuffer, new IntPtr(2L * Width * Height * 4), IntPtr.Zero, BufferUsageHint.DynamicCopy);
-                GL.BindBuffer(BufferTarget.ShaderStorageBuffer, 0);
-            }
-            GL.ClearNamedBufferData(_attr, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
-        }
+            ClearAttr();
 
         var (x0, y0, x1, y1) = view.Rect(Aspect);
         double sw = view.HalfHeight * Aspect * s.Spread, sh = view.HalfHeight * s.Spread;
@@ -134,6 +148,78 @@ public sealed class OrbitDensityRenderer : IDisposable
         GL.MemoryBarrier(MemoryBarrierFlags.ShaderStorageBarrierBit | MemoryBarrierFlags.BufferUpdateBarrierBit);
         PlottedTotal = s.PlottedTotal;
         _accumulatedBy = by;
+    }
+
+    private void ClearAttr()
+    {
+        if (_attr == 0)
+        {
+            _attr = GL.GenBuffer();
+            GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _attr);
+            GL.BufferData(BufferTarget.ShaderStorageBuffer, new IntPtr(2L * Width * Height * 4), IntPtr.Zero, BufferUsageHint.DynamicCopy);
+            GL.BindBuffer(BufferTarget.ShaderStorageBuffer, 0);
+        }
+        GL.ClearNamedBufferData(_attr, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
+    }
+
+    /// <summary>
+    /// Clear the density and accumulate the ghost view (ghost.comp): orbits of <paramref name="s"/>.Seeds
+    /// seeds drawn from <paramref name="seedBox"/> that escape slowly, or not at all. The density is
+    /// normalised by the positions actually plotted, so brightness follows the ghost's shape, not how long
+    /// its orbits live, and exposures carry over between sizes and budgets.
+    /// </summary>
+    public void AccumulateGhost(QuadraticMap map, OrbitView view, (double X0, double Y0, double X1, double Y1) seedBox,
+                                GhostSampling s, GhostColorBy by = GhostColorBy.Density)
+    {
+        GL.ClearNamedBufferData(_density, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
+        if (by != GhostColorBy.Density)
+            ClearAttr();
+        _ghost ??= new ComputeProgram(EmbeddedShaderSource.Load("ghost.comp"), "ghost");
+        if (_counters == 0)
+        {
+            _counters = GL.GenBuffer();
+            GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _counters);
+            GL.BufferData(BufferTarget.ShaderStorageBuffer, 8, IntPtr.Zero, BufferUsageHint.DynamicRead);
+            GL.BindBuffer(BufferTarget.ShaderStorageBuffer, 0);
+        }
+        GL.ClearNamedBufferData(_counters, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
+
+        var (x0, y0, x1, y1) = view.Rect(Aspect);
+        _ghost.Use();
+        GL.Uniform1(_ghost.GetUniformLocation("a[0]"), 12, map.ToArray());
+        GL.Uniform4(_ghost.GetUniformLocation("view"), (float)x0, (float)y0, (float)x1, (float)y1);
+        GL.Uniform4(_ghost.GetUniformLocation("seedBox"), (float)seedBox.X0, (float)seedBox.Y0, (float)seedBox.X1, (float)seedBox.Y1);
+        GL.Uniform2(_ghost.GetUniformLocation("res"), Width, Height);
+        GL.Uniform1(_ghost.GetUniformLocation("rngSeed"), s.RngSeed);
+        _ghost.SetInt("maxIter", Math.Max(1, s.MaxIter));
+        _ghost.SetInt("minEscape", Math.Max(1, s.MinEscape));
+        _ghost.SetFloat("cycleEps", (float)(1e-4 * view.HalfHeight));
+        _ghost.SetInt("colorBy", (int)by);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 5, _density);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 7, by != GhostColorBy.Density ? _attr : _density); // density: never read
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 8, _counters);
+
+        // Survivors run 2 x maxIter steps; most seeds far fewer.
+        int perDispatch = (int)Math.Clamp(StepsPerDispatch / Math.Max(1, s.MaxIter), 1024, 1 << 20);
+        for (int start = 0; start < s.Seeds; start += perDispatch)
+        {
+            int n = Math.Min(perDispatch, s.Seeds - start);
+            _ghost.SetInt("seedCount", n);
+            GL.Uniform1(_ghost.GetUniformLocation("seedOffset"), (uint)start);
+            _ghost.Dispatch((n + 255) / 256, 1, 1);
+            GL.Flush();
+        }
+        GL.MemoryBarrier(MemoryBarrierFlags.ShaderStorageBarrierBit | MemoryBarrierFlags.BufferUpdateBarrierBit);
+        PlottedTotal = Math.Max(1, GhostCounts().Points);
+        _accumulatedBy = (int)by;
+    }
+
+    /// <summary>Seeds plotted and positions plotted by the last <see cref="AccumulateGhost"/>.</summary>
+    public (long Seeds, long Points) GhostCounts()
+    {
+        var c = new uint[2];
+        GL.GetNamedBufferSubData(_counters, IntPtr.Zero, 8, c);
+        return (c[0], 64L * c[1]);
     }
 
     /// <summary>Raw fixed-point counts of the last accumulation (<see cref="SplatScale"/> per point), row 0 = bottom.</summary>
@@ -214,6 +300,9 @@ public sealed class OrbitDensityRenderer : IDisposable
         GL.DeleteBuffer(_pixels);
         if (_attr != 0)
             GL.DeleteBuffer(_attr);
+        if (_counters != 0)
+            GL.DeleteBuffer(_counters);
+        _ghost?.Dispose();
         _accumulate.Dispose();
         _resolve.Dispose();
     }

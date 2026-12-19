@@ -59,6 +59,12 @@ public sealed record ResolvedPlane(string Label, double[] U, double[] V, double[
     public TotalFractal.Model.CoefficientPlane Geometry() => new(U, V, TowardU, TowardV);
 }
 
+/// <summary>
+/// The ghost push of a take: the direction ("auto" is chosen at the bake), the median escape to push to
+/// (or a fixed push), and the orbits drawn (they set the bake's framing and exposure).
+/// </summary>
+public sealed record ResolvedGhost(string Along, ValueCurve Escape, ValueCurve? Push, int MaxIter, int MinEscape);
+
 public sealed record ResolvedView(bool Auto, double Cx, double Cy, double Hh)
 {
     public CamView? ToCam() => Auto ? null : new CamView(Cx, Cy, Hh);
@@ -125,6 +131,9 @@ public sealed class BakeSpec
     // phase-4 additions, likewise
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ResolvedPlane? Plane { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResolvedGhost? Ghost { get; init; }
 
     /// <summary>Frame position of the end of the timeline: the last frame, or one past it for seamless loops.</summary>
     [JsonIgnore]
@@ -250,6 +259,7 @@ public static class TakeResolver
             CameraKeys = camKeys,
             AutoKeysForViewless = c.Type == "auto",
             Plane = mode is PlaneMode pm ? pm.ResolvePlane(r) : null,
+            Ghost = mode is GhostMode gm ? gm.ResolveGhost(r) : null,
         };
     }
 
@@ -315,6 +325,8 @@ public static class TakeResolver
         OnlyFields(r.Render, mode.RenderFields, "render", $"{r.Mode} mode");
         if (r.Plane != null && mode is not PlaneMode)
             throw new CliException($"plane is for the slice and lyapunov modes, not {r.Mode}.");
+        if (r.Ghost != null && mode is not GhostMode)
+            throw new CliException($"ghost is for the ghost mode, not {r.Mode}.");
 
         bool many = m.Type is "keyframes" or "tour";
         if (many && (m.Keys is null || m.Keys.Count < 2))

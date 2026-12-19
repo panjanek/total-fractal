@@ -7,7 +7,7 @@ using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Commands;
 
-/// <summary>tfractal bench: GPU render, readback and PNG-encode timings at 1080p and 4K (escape and orbit views).</summary>
+/// <summary>tfractal bench: GPU render, readback and PNG-encode timings at 1080p and 4K (escape, orbit, ghost and plane views).</summary>
 public static class BenchCommand
 {
     public static int Run(CliArgs a)
@@ -66,6 +66,56 @@ public static class BenchCommand
                 Console.WriteLine($"{w}x{h} orbits coloured by {by.ToString().ToLowerInvariant(),-9}: {sw.Elapsed.TotalMilliseconds / frames,6:F1} ms/frame");
             }
             r.Coloring = null;
+        }
+
+        // Ghost view: the same attractor pushed to its nearest crisis (median escape 300), at the default
+        // budget (64 points per pixel of seeds, orbits up to 3000 steps).
+        double[] ac = att.ToArray().Select(x => (double)x).ToArray();
+        float[] seedView = { (float)view.Cx, (float)view.Cy, (float)view.HalfHeight };
+        using (var gp = new Paths.GhostPush(300))
+        {
+            var sw = Stopwatch.StartNew();
+            var best = gp.BestAxis(ac, view, 16.0 / 9);
+            double search = sw.Elapsed.TotalMilliseconds;
+            if (best is { } bx)
+            {
+                double[] dir = Paths.GhostPush.Axis(bx.Index, bx.Sign);
+                float[] gc = ac.Select((x, i) => (float)(x + bx.Fit.Push * dir[i])).ToArray();
+                var ghost = QuadraticMap.FromArray(gc);
+                Console.WriteLine($"ghost: nearest crisis {Paths.GhostPush.AxisName(bx.Index, bx.Sign)} by {bx.Fit.Push:G3}, push search {search:F0} ms (4 directions)");
+                OrbitView gv;
+                using (var mr = new TotalFractal.Rendering.OrbitDensityRenderer(320, 180))
+                {
+                    sw.Restart();
+                    gv = Modes.GhostBake.Frame(mr, gc, seedView, new Paths.GhostSettings().Sampling(320, 180)) ?? view;
+                    Console.WriteLine($"ghost: framing {sw.Elapsed.TotalMilliseconds:F0} ms (a bake does this once per frame)");
+                }
+                foreach (var (w, h) in new[] { (1280, 720), (1920, 1080), (3840, 2160) })
+                {
+                    using var r = new TotalFractal.Rendering.OrbitDensityRenderer(w, h);
+                    var s = new Paths.GhostSettings().Sampling(w, h);
+                    var box = Paths.GhostSettings.SeedBox(seedView, r.Aspect);
+                    var buf = new byte[r.FrameBytes];
+                    foreach (var by in new[] { GhostColorBy.Density, GhostColorBy.Direction })
+                    {
+                        if (by == GhostColorBy.Direction && w != 1920)
+                            continue;
+                        r.AccumulateGhost(ghost, gv, box, s, by); // warm-up
+                        double e = r.MeasureExposure();
+                        r.Resolve(e, 6, 1f, 0.6f, buf);
+                        sw.Restart();
+                        for (int i = 0; i < frames; i++)
+                        {
+                            r.AccumulateGhost(ghost, gv, box, s, by);
+                            r.Resolve(e, 6, 1f, 0.6f, buf);
+                        }
+                        var (_, pts) = r.GhostCounts();
+                        Console.WriteLine($"{w}x{h} ghost{(by == GhostColorBy.Direction ? " by direction" : "")}: {s.Seeds / 1e6:F1}M seeds, {pts / 1e6,4:F0}M points, accumulate+tone map+readback {sw.Elapsed.TotalMilliseconds / frames,6:F1} ms/frame");
+                    }
+                }
+            }
+            else
+                Console.WriteLine("ghost: the bench attractor has no crisis within reach (skipped)");
         }
 
         // Parameter planes: the a4/a10 plane through the same attractor (about a third chaotic, the

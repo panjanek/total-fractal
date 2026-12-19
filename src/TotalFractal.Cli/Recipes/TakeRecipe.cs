@@ -29,8 +29,8 @@ public sealed class TakeRecipe
     [Description("Optional free text.")]
     public string? Description { get; set; }
 
-    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like), 'orbits' (point cloud of many orbits, strange attractors), 'slice' (a plane of maps through the frame's coefficients: escape time outside, stability inside, like the Mandelbrot set) or 'lyapunov' (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping).")]
-    [SchemaEnum("escape", "orbits", "slice", "lyapunov")] // the registered view modes (Modes.ViewModes)
+    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like), 'orbits' (point cloud of many orbits, strange attractors), 'slice' (a plane of maps through the frame's coefficients: escape time outside, stability inside, like the Mandelbrot set) or 'lyapunov' (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), 'ghost' (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape).")]
+    [SchemaEnum("escape", "orbits", "slice", "lyapunov", "ghost")] // the registered view modes (Modes.ViewModes)
     public string Mode { get; set; } = "";
 
     [Description("Length of the take in seconds.")]
@@ -60,6 +60,9 @@ public sealed class TakeRecipe
 
     [Description("slice and lyapunov: the plane of maps each frame shows. Default: coefficients a1 and a7 through the frame's map.")]
     public PlaneSpec? Plane { get; set; }
+
+    [Description("ghost: how each frame's attractor is pushed past its crisis. Default: the nearest crisis along +-a1 or +-a7, at a median escape of 300 steps.")]
+    public GhostSpec? Ghost { get; set; }
 
     [Description("Post-processing applied while rendering.")]
     public PostSpec Post { get; set; } = new();
@@ -259,20 +262,20 @@ public sealed class CameraKey
 [Description("Colours and tone (render-time only).")]
 public sealed class LookSpec
 {
-    [Description("Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
+    [Description("Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
     [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
     public PaletteSpec? Palette { get; set; }
 
     [Description("escape and slice: how fast the colour ramp reaches its near-set end (default 0.12). lyapunov: the exponent at which chaotic colours saturate; the stable side saturates at minus twice it (default 0.5). A number or a curve.")]
     public ValueCurve? ColorScale { get; set; }
 
-    [Description("orbits: gamma of the tone map. Default 1. A number or a curve.")]
+    [Description("orbits, ghost: gamma of the tone map. Default 1. A number or a curve.")]
     public ValueCurve? Gamma { get; set; }
 
-    [Description("orbits: log tone-map knee. Default 0.6. A number or a curve.")]
+    [Description("orbits, ghost: log tone-map knee. Default 0.6. A number or a curve.")]
     public ValueCurve? Knee { get; set; }
 
-    [Description("orbits: multiplies the baked exposure (> 1 darker, < 1 brighter). Default 1. A number or a curve.")]
+    [Description("orbits, ghost: multiplies the baked exposure (> 1 darker, < 1 brighter). Default 1. A number or a curve.")]
     public ValueCurve? ExposureScale { get; set; }
 
     [Description("slice: palette of the set's interior, shaded by stability (default ice). lyapunov: palette of the stable side, brightest at the edge of chaos (default inferno). 'none': black.")]
@@ -282,7 +285,7 @@ public sealed class LookSpec
     [Description("slice and lyapunov: draw a cross where the frame's own coefficients sit in the plane (the centre, unless the camera is fixed). Default false.")]
     public bool? Marker { get; set; }
 
-    [Description("orbits: what sets the colour. 'density' (default): the palette at the brightness. 'speed' (step length), 'direction' (step direction) or 'stretch' (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction.")]
+    [Description("orbits: what sets the colour. 'density' (default): the palette at the brightness. 'speed' (step length), 'direction' (step direction) or 'stretch' (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction. ghost: 'density' or 'direction'.")]
     [SchemaEnum("density", "speed", "direction", "stretch")]
     public string? ColorBy { get; set; }
 }
@@ -290,8 +293,11 @@ public sealed class LookSpec
 [Description("Mode settings that are not quality.")]
 public sealed class RenderSpec
 {
-    [Description("escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded).")]
+    [Description("escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there.")]
     public ValueCurve? MaxIter { get; set; }
+
+    [Description("ghost: orbits that escape in fewer steps are not drawn (they only add haze). Default 20. Affects the bake (exposure).")]
+    public int? MinEscape { get; set; }
 
     [Description("orbits: unplotted steps per seed. Default 60. Affects the bake (exposure).")]
     public int? Transient { get; set; }
@@ -299,7 +305,7 @@ public sealed class RenderSpec
     [Description("orbits: plotted steps per seed. Default 100. Affects the bake (exposure).")]
     public int? Plotted { get; set; }
 
-    [Description("orbits: sampling seed (grain pattern). Default 12345. Affects the bake (exposure).")]
+    [Description("orbits, ghost: sampling seed (grain pattern). Default 12345. Affects the bake (exposure).")]
     public uint? RngSeed { get; set; }
 
     [Description("orbits: 'hide' drops seeds caught by an attracting cycle (default), 'show' keeps them as bright dots.")]
@@ -327,6 +333,20 @@ public sealed class PlaneSpec
     public double[]? Start { get; set; }
 }
 
+[Description("How a ghost take pushes each frame's attractor past its crisis (the point where it stops being an attractor). Just past it, orbits still trace the attractor's shape for a long while before they escape.")]
+public sealed class GhostSpec
+{
+    [Description("Direction of the push: a coefficient with a sign, e.g. \"-a1\" or \"a7\", or \"auto\" (default): whichever of +-a1 and +-a7 reaches a crisis soonest, at the first frame (in a tour, at each key's first frame).")]
+    [SchemaPattern("^(auto|[+-]?a([1-9]|1[0-2]))$")]
+    public string? Along { get; set; }
+
+    [Description("Median escape time (steps) to push each frame to, for orbits started over the attractor. Default 300: lower is further past the crisis (fainter, more escape trails), higher is closer (more like the attractor); up to 5000. A number or a curve; a falling curve shows the attractor dying.")]
+    public ValueCurve? Escape { get; set; }
+
+    [Description("A fixed push instead (coefficient units along 'along'; 0 = the attractor itself). A number or a curve. Overrides 'escape'.")]
+    public ValueCurve? Push { get; set; }
+}
+
 [Description("Post-processing.")]
 public sealed class PostSpec
 {
@@ -345,6 +365,13 @@ public sealed class PostSpec
 public sealed class SchemaEnumAttribute(params string[] values) : Attribute
 {
     public string[] Values { get; } = values;
+}
+
+/// <summary>A regular expression strings must match, for the generated JSON schema.</summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class SchemaPatternAttribute(string pattern) : Attribute
+{
+    public string Pattern { get; } = pattern;
 }
 
 /// <summary>Reading, writing and file naming of take recipes.</summary>

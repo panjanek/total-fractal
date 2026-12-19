@@ -164,11 +164,11 @@ public static class FramesCommand
         // A path state, plus the state it cross-dissolves towards if it has one (orbit tours).
         void RenderState(PathFrame fr, byte[] target, FrameLook? look)
         {
-            renderer.Render(new FrameState(fr.Coeffs, fr.View, fr.Exposure, fr.Turn ?? 0f), look, target);
+            renderer.Render(FrameState.Of(fr), look, target);
             if (fr.Mix is { W: > 0f } m)
             {
                 byte[] other = pool.Rent();
-                renderer.Render(new FrameState(m.Coeffs, m.View, m.Exposure, fr.Turn ?? 0f), look, other);
+                renderer.Render(FrameState.MixOf(fr), look, other);
                 Dissolves.Blend(target, other, frameBytes, m.W);
                 pool.Return(other);
             }

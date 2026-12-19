@@ -20,7 +20,7 @@ set in the a1-a7 coefficients panel).
 | `TotalFractal.Cli` | `tfractal.exe`: parameter search, trajectory building, frame/video rendering. |
 
 In the CLI, each kind of picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
-`slice` and `lyapunov`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
+`ghost`, `slice` and `lyapunov`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
 budget), which recipe look and render fields it takes, its default palette, how to auto-frame a set
 of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
 bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
@@ -172,6 +172,45 @@ tfractal render --panel orbits --coeffs a1,...,a12 --width 1920 --height 1080 --
 - **Speed** (Arc 140T, 64 points per pixel): 720p ~50 ms per frame (a 20 s video renders in ~40 s
   including encoding), 1080p ~110 ms, 4K ~560 ms (`tfractal bench`).
 
+## Ghosts: dying attractors
+
+Push an attractor's map a little along one coefficient and, at some point (a boundary crisis), the
+attractor stops existing: every orbit now escapes. Just past that point the orbits still linger
+where the attractor was, often for hundreds of steps, before they find the way out. The `ghost`
+mode draws that lingering: the attractor's skeleton, fainter where orbits leave early, plus the
+trails along which they escape.
+
+- **The push.** Each frame's map is moved along a direction (`along`: a signed coefficient, e.g.
+  `-a1`) until the median escape time of starting points spread over the living attractor is
+  `escape` steps (300). Higher is closer to the crisis and looks more like the attractor; lower is
+  further past it, fainter, with more escape trails. `auto` picks whichever of +-a1, +-a7 reaches a
+  crisis soonest (preferring directions where at least 75% of the starting points escape). A fixed
+  `push` (in coefficient units) replaces the search.
+- **What is drawn.** Seeds start uniformly over the living attractor's frame (x 1.5). Each orbit is run
+  to its escape (|z|^2 > 1e4, at most `maxIter` 3000 steps); orbits that leave before `minEscape` (20)
+  are dropped, and the rest are run again and every position until the escape is splatted. Orbits
+  still bounded at `maxIter` are drawn too, unless they sit on a cycle (period up to 256), so a map
+  that has not reached its crisis yet shows its attractor. Brightness is normalised by the points
+  drawn, and the exposure is measured per frame and smoothed.
+- **Colour:** `colorBy` `density` (ice) or `direction` (classic: hue = direction of motion, as in the
+  orbit view). Colouring by escape time or remaining life was tried and dropped: every pixel is
+  crossed by orbits of all ages, so the per-pixel means come out flat.
+- **The bake** finds the push for every frame on the GPU (64 x 36 starting points, 64 pushes per
+  dispatch, ~70 ms a frame), smooths it, then frames each ghost from a coarse render of its density
+  (a ghost is often much larger than its attractor) and smooths the camera. A tour is baked walk by
+  walk, each with its own direction, so nothing blurs across a cut. Motions are the orbit view's
+  (`walk`, `loop`, `tour`, `curve`, `static`). 240 frames bake in ~15-20 s.
+
+```powershell
+# A still: find the push and the frame (prints the pushed --coeffs), then render:
+tfractal render --panel ghost --coeffs a1,...,a12 --escape 300 --out ghost.png
+tfractal render --panel ghost --coeffs a1,...,a12 --along=-a1 --push 0.05 --color-by direction --out ghost.png
+```
+
+- **Speed** (Arc 140T, 64 points per pixel of seeds; seeds live ~300 steps, so a frame plots far more
+  points than the orbit view): 720p ~170 ms per frame, 1080p ~380 ms (~800 ms by direction), 4K
+  ~1.5 s (`tfractal bench`). The preview profile (24 per pixel, 720p) renders at ~110-150 ms.
+
 ## Parameter planes: slice and Lyapunov videos
 
 Two more modes look at the coefficient space itself. Every pixel is a map: the frame's map moved
@@ -274,9 +313,9 @@ A minimal recipe:
 
 ### Recipe reference
 
-Top level: `mode` (`escape` | `orbits` | `slice` | `lyapunov`), `duration` (s, 30), `fps` (30), `aspect`
-(`"16:9"`), `seed` (motion seed), `motion`, `camera`, `look`, `render`, `post`, `plane` (slice and
-lyapunov), and optional `name`, `description`, `$schema`.
+Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov`), `duration` (s, 30), `fps` (30),
+`aspect` (`"16:9"`), `seed` (motion seed), `motion`, `camera`, `look`, `render`, `post`, `ghost` (ghost),
+`plane` (slice and lyapunov), and optional `name`, `description`, `$schema`.
 
 **Keys** (in `motion.keys` or `motion.start`) are one of:
 - `"file.csv#id"`: a candidate from `search` (escape) or `search --mode attractor` (orbits), relative to the recipe;
@@ -302,6 +341,7 @@ lyapunov), and optional `name`, `description`, `$schema`.
 | orbits | `tour` | `keys` (>= 2), `speed` (number or curve), `jitter`, `xfade` 1 s, `minFill`, `minLyapunov`, `dims` |
 | orbits | `curve` | `shape`, `base` (required), `dims` (a1, a7), `minFill`, `minLyapunov` |
 | orbits | `static` | `start` |
+| ghost | `walk`, `loop`, `tour`, `curve`, `static` | as orbits (the walk keeps the living map chaotic; the bake then pushes it) |
 | slice, lyapunov | `keyframes` | `keys`, `closed`, `spline`, `ease`, `easeTime`, `dims`, `base` (constant parameter speed) |
 | slice, lyapunov | `walk`, `loop`, `tour` | as orbits |
 | slice, lyapunov | `curve` | `shape`, `base` (z2), `dims` (a1, a7) (exact at every frame) |
@@ -341,7 +381,8 @@ Animated fields:
 - `motion.speed` (walk, tour; 0 = stand still);
 - `camera.zoom`;
 - `look.colorScale`, `look.gamma`, `look.knee` and `look.exposureScale`;
-- `render.maxIter`.
+- `render.maxIter` (not in ghost mode);
+- `ghost.escape` and `ghost.push`.
 
 `look.palette` takes keys too: `{ "keys": [[2, "magma"], [6, "ice"]] }` cross-fades between
 consecutive keys with different maps.
@@ -372,6 +413,7 @@ too dark.
 - orbits: `gamma` (1), `knee` (0.6), `exposureScale` (1), and `colorBy` (`density`; or `speed`,
   `direction`, `stretch`: see [Colour by an attribute](#orbit-view-strange-attractor-videos); not
   animated).
+- ghost: `gamma` (1), `knee` (0.6), `exposureScale` (1), `colorBy` (`density` or `direction`);
 - slice: `colorScale` (0.12), `insidePalette` (ice), `marker` (false);
 - lyapunov: `colorScale` (0.5, the exponent at which colours saturate), `insidePalette` (inferno),
   `marker` (false).
@@ -379,13 +421,19 @@ too dark.
 `tfractal take` applies animated looks and fades. `frames --path x.bake.json` renders a bake with
 the look at t = 0.
 
+**Ghost** (ghost; part of the bake): `along` (`auto`, or a signed coefficient such as `"-a1"`),
+`escape` (300, the median escape time to push to, 2-5000; number or curve: a falling curve shows the
+attractor dying) or `push` (a fixed push in coefficient units, number or curve; needs `along`).
+
 **Plane** (slice, lyapunov; part of the bake): `axes` (a1, a7), `toward`, `turn` (degrees, number or
 curve), `span` (1.2 / 0.3), `start` (each map's critical point).
 
 **Render:**
 - escape: `maxIter` (5000; number or curve);
 - slice, lyapunov: `maxIter` (600 / 900; number or curve);
-- orbits: `transient` (60), `plotted` (100), `rngSeed` (12345), `cycles` (`hide`).
+- orbits: `transient` (60), `plotted` (100), `rngSeed` (12345), `cycles` (`hide`);
+- ghost: `maxIter` (3000, a number: the bake's push search uses the same orbit length), `minEscape`
+  (20), `rngSeed` (12345).
 
 **Post:**
 - `dissolve` (0.5 s): cross-dissolves over flashes;
@@ -395,7 +443,7 @@ curve), `span` (1.2 / 0.3), `start` (each map's critical point).
 "ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives.
 
-`examples/takes/` has eleven recipes with their coefficients inline:
+`examples/takes/` has fourteen recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
 - `julia-holds`: c-plane keys given by `set` on z2, waypoints kept in a1/a7, holds with eased stops, fades;
 - `julia-cardioid`: a curve motion around the main cardioid, with a palette cross-fade, an animated colour scale and fades;
@@ -406,7 +454,10 @@ built-in's name changes only the fields it gives.
 - `tour-pinned`: a tour with pinned segments;
 - `slice-cardioid`: the Mandelbrot set (slice of z2) held still, with a marker tracing the main cardioid;
 - `lyapunov-walk`: the Lyapunov map of the a4/a10 plane following a walk around an attractor;
-- `slice-turn`: a slice through one attractor's map, turning from a1/a7 to a4/a10.
+- `slice-turn`: a slice through one attractor's map, turning from a1/a7 to a4/a10;
+- `ghost-walk`: the ghost of an attractor following a walk, pushed towards its nearest crisis;
+- `ghost-dying`: one attractor dying, its median escape falling from 2000 steps to 60;
+- `ghost-tour`: a tour of three ghosts coloured by direction, each pushed its own way.
 
 An orbit curve, for example a small circle in a1/a7 around an attractor:
 

@@ -261,7 +261,7 @@ public static class OrbitPaths
     }
 
     /// <summary>Frames without a value (escaped orbits) borrow the nearest frame's.</summary>
-    private static void FillGaps<T>(T?[] v, bool loop) where T : struct
+    public static void FillGaps<T>(T?[] v, bool loop) where T : struct
     {
         int n = v.Length;
         if (v.All(x => x is null))

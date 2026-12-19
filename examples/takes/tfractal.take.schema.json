@@ -24,9 +24,10 @@
         "escape",
         "orbits",
         "slice",
-        "lyapunov"
+        "lyapunov",
+        "ghost"
       ],
-      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set) or \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping)."
+      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set) or \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), \u0027ghost\u0027 (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape)."
     },
     "duration": {
       "type": "number",
@@ -865,7 +866,7 @@
               }
             }
           ],
-          "description": "Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
+          "description": "Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
         },
         "colorScale": {
           "anyOf": [
@@ -945,7 +946,7 @@
               }
             }
           ],
-          "description": "orbits: gamma of the tone map. Default 1. A number or a curve."
+          "description": "orbits, ghost: gamma of the tone map. Default 1. A number or a curve."
         },
         "knee": {
           "anyOf": [
@@ -985,7 +986,7 @@
               }
             }
           ],
-          "description": "orbits: log tone-map knee. Default 0.6. A number or a curve."
+          "description": "orbits, ghost: log tone-map knee. Default 0.6. A number or a curve."
         },
         "exposureScale": {
           "anyOf": [
@@ -1025,7 +1026,7 @@
               }
             }
           ],
-          "description": "orbits: multiplies the baked exposure (\u003E 1 darker, \u003C 1 brighter). Default 1. A number or a curve."
+          "description": "orbits, ghost: multiplies the baked exposure (\u003E 1 darker, \u003C 1 brighter). Default 1. A number or a curve."
         },
         "insidePalette": {
           "type": "string",
@@ -1057,7 +1058,7 @@
             "direction",
             "stretch"
           ],
-          "description": "orbits: what sets the colour. \u0027density\u0027 (default): the palette at the brightness. \u0027speed\u0027 (step length), \u0027direction\u0027 (step direction) or \u0027stretch\u0027 (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction."
+          "description": "orbits: what sets the colour. \u0027density\u0027 (default): the palette at the brightness. \u0027speed\u0027 (step length), \u0027direction\u0027 (step direction) or \u0027stretch\u0027 (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction. ghost: \u0027density\u0027 or \u0027direction\u0027."
         }
       },
       "additionalProperties": false,
@@ -1104,7 +1105,11 @@
               }
             }
           ],
-          "description": "escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded)."
+          "description": "escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there."
+        },
+        "minEscape": {
+          "type": "integer",
+          "description": "ghost: orbits that escape in fewer steps are not drawn (they only add haze). Default 20. Affects the bake (exposure)."
         },
         "transient": {
           "type": "integer",
@@ -1117,7 +1122,7 @@
         "rngSeed": {
           "type": "integer",
           "minimum": 0,
-          "description": "orbits: sampling seed (grain pattern). Default 12345. Affects the bake (exposure)."
+          "description": "orbits, ghost: sampling seed (grain pattern). Default 12345. Affects the bake (exposure)."
         },
         "cycles": {
           "type": "string",
@@ -1212,6 +1217,98 @@
       },
       "additionalProperties": false,
       "description": "slice and lyapunov: the plane of maps each frame shows. Default: coefficients a1 and a7 through the frame\u0027s map."
+    },
+    "ghost": {
+      "type": "object",
+      "properties": {
+        "along": {
+          "type": "string",
+          "pattern": "^(auto|[\u002B-]?a([1-9]|1[0-2]))$",
+          "description": "Direction of the push: a coefficient with a sign, e.g. \u0022-a1\u0022 or \u0022a7\u0022, or \u0022auto\u0022 (default): whichever of \u002B-a1 and \u002B-a7 reaches a crisis soonest, at the first frame (in a tour, at each key\u0027s first frame)."
+        },
+        "escape": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "description": "[t (seconds), value] pairs, t increasing."
+                },
+                "ease": {
+                  "type": "string",
+                  "enum": [
+                    "smooth",
+                    "linear",
+                    "spline",
+                    "step"
+                  ],
+                  "description": "smooth: eased in and out at every key (default); linear; spline: monotone cubic through the keys (no stop at keys, no overshoot); step: jumps at keys."
+                }
+              }
+            }
+          ],
+          "description": "Median escape time (steps) to push each frame to, for orbits started over the attractor. Default 300: lower is further past the crisis (fainter, more escape trails), higher is closer (more like the attractor); up to 5000. A number or a curve; a falling curve shows the attractor dying."
+        },
+        "push": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "description": "[t (seconds), value] pairs, t increasing."
+                },
+                "ease": {
+                  "type": "string",
+                  "enum": [
+                    "smooth",
+                    "linear",
+                    "spline",
+                    "step"
+                  ],
+                  "description": "smooth: eased in and out at every key (default); linear; spline: monotone cubic through the keys (no stop at keys, no overshoot); step: jumps at keys."
+                }
+              }
+            }
+          ],
+          "description": "A fixed push instead (coefficient units along \u0027along\u0027; 0 = the attractor itself). A number or a curve. Overrides \u0027escape\u0027."
+        }
+      },
+      "additionalProperties": false,
+      "description": "ghost: how each frame\u0027s attractor is pushed past its crisis. Default: the nearest crisis along \u002B-a1 or \u002B-a7, at a median escape of 300 steps."
     },
     "post": {
       "type": "object",

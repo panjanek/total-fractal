@@ -7,6 +7,7 @@ using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Search;
 using TotalFractal.Infrastructure;
 using TotalFractal.Model;
+using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Commands;
 
@@ -21,6 +22,8 @@ public static class RenderCommand
             return RunOrbits(a, map);
         if (ViewModes.Find(panelName) is PlaneMode plane)
             return RunPlane(a, map, plane);
+        if (panelName.Equals(PathFile.PanelGhost, StringComparison.OrdinalIgnoreCase))
+            return RunGhost(a, map);
         Panel panel = ParsePanel(panelName);
         int w = a.Int("width", 1920), h = a.Int("height", 1080);
         int ss = a.Int("ss", 1);
@@ -201,6 +204,102 @@ public static class RenderCommand
         return 0;
     }
 
+    /// <summary>
+    /// Ghost view: --coeffs is the living attractor; it is pushed along --along (auto: the nearest crisis
+    /// along +-a1 or +-a7) to a median escape of --escape steps, or by --push, then framed from the ghost's
+    /// density unless --view is given.
+    /// </summary>
+    private static int RunGhost(CliArgs a, QuadraticMap map)
+    {
+        int w = a.Int("width", 1920), h = a.Int("height", 1080);
+        double aspect = (double)w / h;
+        string along = a.Str("along", "auto");
+        double target = a.Double("escape", GhostMode.DefaultEscape);
+        double? push = a.Has("push") ? a.Double("push", 0) : null;
+        var gs = new GhostSettings
+        {
+            PointsPerPixel = a.Float("ppp", 64f),
+            MinEscape = a.Int("min-escape", GhostMode.DefaultMinEscape),
+            RngSeed = (uint)a.Int("rng", 12345),
+            Gamma = a.Float("gamma", 1f),
+            Knee = a.Float("knee", OrbitDensityRenderer.DefaultKnee),
+        };
+        string colorBy = a.Str("color-by", "density").ToLowerInvariant();
+        if (!GhostMode.ColorByNames.Contains(colorBy))
+            throw new CliException("--color-by in ghost mode is density or direction.");
+        gs.ColorBy = colorBy == "density" ? null : colorBy;
+        int maxIter = a.Int("maxiter", ViewModes.Ghost.DefaultMaxIter);
+        int colorMap = a.ColorMap("colormap", GhostMode.DefaultPaletteFor(gs.ColorBy));
+        int? seeds = OrbitOutput.SeedsOverride(a);
+        float exposure = a.Float("exposure", float.NaN);
+        float[]? view = a.Floats("view", 3);
+        string outPath = a.Str("out", "render.png");
+        a.EnsureAllUsed();
+        if (push != null && along == "auto")
+            throw new CliException("--push needs --along (the direction to push in), e.g. --along=-a1.");
+        if (gs.MinEscape < 1 || gs.MinEscape >= maxIter || target < 2 || target > GhostMode.MaxEscape)
+            throw new CliException($"--min-escape must be 1..maxiter, and --escape 2..{GhostMode.MaxEscape}.");
+
+        double[] c = Coeffs64(map);
+        AttractorStats st = AttractorAnalysis.Analyze(c, aspect, 1000, 20000, true, 4000);
+        Console.WriteLine("living map: " + OrbitOutput.Describe(st));
+        if (!st.Bounded || st.Frame.HalfHeight <= 0)
+            throw new CliException("the map's orbit escapes: give the living attractor's coefficients (the push is found from there).");
+        OrbitView frame = st.Frame;
+        var sw = Stopwatch.StartNew();
+        int axis, sign;
+        double p;
+        string how;
+        if (push is { } fixedPush)
+        {
+            (axis, sign) = GhostPush.ParseAxis(along);
+            p = fixedPush;
+            how = "given";
+        }
+        else
+        {
+            using var gp = new GhostPush(target);
+            GhostFit fit;
+            if (along == "auto")
+            {
+                var best = gp.BestAxis(c, frame, aspect) ?? throw new CliException("no crisis along +-a1 or +-a7 within reach; give --along.");
+                (axis, sign, fit) = best;
+            }
+            else
+            {
+                (axis, sign) = GhostPush.ParseAxis(along);
+                fit = gp.Find(c, GhostPush.Axis(axis, sign), frame, aspect) ?? throw new CliException($"no crisis along {along} within a push of {GhostPush.MaxPush}.");
+            }
+            p = fit.Push;
+            how = $"median escape {fit.Median:F0} steps, {fit.Escaped:P0} escape within {4 * target:F0}, found in {sw.ElapsedMilliseconds} ms";
+        }
+        double[] dir = GhostPush.Axis(axis, sign);
+        float[] coeffs = c.Select((v, i) => (float)(v + p * dir[i])).ToArray();
+        Console.WriteLine($"push {GhostPush.AxisName(axis, sign)} by {p:G4} ({how}): --coeffs={string.Join(",", coeffs.Select(F))}");
+
+        float[] seedView = OrbitOutput.ViewArray(frame);
+        float[] vw;
+        if (view != null)
+            vw = view;
+        else
+        {
+            using var small = new OrbitDensityRenderer(320, Math.Max(16, (int)Math.Round(320 / aspect)));
+            OrbitView? gv = GhostBake.Frame(small, coeffs, seedView, gs.Sampling(small.Width, small.Height, maxIter: maxIter));
+            vw = gv is { } v ? OrbitOutput.ViewArray(v) : seedView;
+            Console.WriteLine(gv is null ? "no orbit lingers in view; using the attractor's frame" : $"ghost framed: --view {F(vw[0])},{F(vw[1])},{F(vw[2])}");
+        }
+
+        sw.Restart();
+        var path = new PathFile { Panel = PathFile.PanelGhost, Aspect = (float)aspect, Render = new RenderSettings { MaxIterations = maxIter, ColorMap = colorMap }, Ghost = gs };
+        using IModeRenderer r = ViewModes.Ghost.CreateRenderer(path, new FrameJob { Width = w, Height = h, Seeds = seeds });
+        var px = new byte[w * h * 4];
+        r.Render(new FrameState(coeffs, vw, float.IsNaN(exposure) ? null : exposure, 0f, seedView), null, px);
+        long ms = sw.ElapsedMilliseconds;
+        ScreenshotWriter.Save(px, w, h, outPath);
+        Console.WriteLine($"wrote {outPath} ({w}x{h}, {r.Describe()}, {r.Stats}, {ms} ms)");
+        return 0;
+    }
+
     /// <summary>"a1,a7" or "1,7" -> ["a1", "a7"].</summary>
     private static List<string>? Names(string? list)
         => list?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -211,7 +310,7 @@ public static class RenderCommand
         "escape" or "julia" => Panel.Escape,
         "coeffs" or "mandelbrot" => Panel.Coeffs,
         "grid" => Panel.Grid,
-        _ => throw new CliException($"--panel must be escape, coeffs, grid, orbits, slice or lyapunov (got '{s}')."),
+        _ => throw new CliException($"--panel must be escape, coeffs, grid, orbits, slice, lyapunov or ghost (got '{s}')."),
     };
 
     private static double[] Coeffs64(QuadraticMap map) => map.ToArray().Select(c => (double)c).ToArray();

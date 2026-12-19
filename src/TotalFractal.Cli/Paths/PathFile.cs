@@ -20,10 +20,10 @@ public sealed class PathFile
     /// <summary>Aspect ratio the camera framing was computed for (width / height).</summary>
     public float Aspect { get; set; } = 16f / 9f;
 
-    /// <summary>The view mode that draws the frames: "escape" (default; the Julia-like escape-time view), "orbits" (point-cloud density view), "slice" or "lyapunov" (parameter planes).</summary>
+    /// <summary>The view mode that draws the frames: "escape" (default; the Julia-like escape-time view), "orbits" (point-cloud density view), "slice" or "lyapunov" (parameter planes), "ghost" (escaping orbits).</summary>
     public string Panel { get; set; } = PanelEscape;
 
-    public const string PanelEscape = "escape", PanelOrbits = "orbits", PanelSlice = "slice", PanelLyapunov = "lyapunov";
+    public const string PanelEscape = "escape", PanelOrbits = "orbits", PanelSlice = "slice", PanelLyapunov = "lyapunov", PanelGhost = "ghost";
 
     [JsonIgnore]
     public ViewMode Mode => ViewModes.Get(Panel);
@@ -35,6 +35,10 @@ public sealed class PathFile
 
     /// <summary>The plane of maps and the look of bounded orbits (slice and lyapunov paths only).</summary>
     public PlaneSettings? Plane { get; set; }
+
+    /// <summary>Sampling and tone map of the ghost view (ghost paths only).</summary>
+    public GhostSettings? Ghost { get; set; }
+
     /// <summary>Where this file came from when it is a bake of a recipe (null for hand-made paths).</summary>
     public BakeSource? Source { get; set; }
 
@@ -132,6 +136,12 @@ public sealed class PathFrame
     /// <summary>Plane views: degrees the plane has turned towards its toward directions at this frame.</summary>
     public float? Turn { get; set; }
 
+    /// <summary>Ghost view: how far the map was pushed past its crisis (coefficient units along the take's direction).</summary>
+    public float? Push { get; set; }
+
+    /// <summary>Ghost view: the area seeds are drawn from (the living attractor's frame: x, y, half-height), apart from the camera.</summary>
+    public float[]? Seeds { get; set; }
+
     /// <summary>Optional second state this frame cross-dissolves towards (tours between attractors).</summary>
     public PathMix? Mix { get; set; }
 }
@@ -142,7 +152,53 @@ public sealed class PathMix
     public float[] Coeffs { get; set; } = Array.Empty<float>();
     public float[] View { get; set; } = Array.Empty<float>();
     public float? Exposure { get; set; }
+    public float? Push { get; set; }
+    public float[]? Seeds { get; set; }
     public float W { get; set; }
+}
+
+/// <summary>
+/// Ghost view settings stored in a path file (overridable on the frames command line): the point budget,
+/// the orbits plotted, the tone map, and how the take's maps were pushed (for logs).
+/// </summary>
+public sealed class GhostSettings
+{
+    /// <summary>Seeds per output pixel x <see cref="TotalFractal.Rendering.GhostSampling.NominalLife"/>; 64 = fine grain.</summary>
+    public float PointsPerPixel { get; set; } = 64f;
+
+    public int MaxIter { get; set; } = 3000;
+    public int MinEscape { get; set; } = 20;
+    public float Gamma { get; set; } = 1f;
+    public float Knee { get; set; } = TotalFractal.Rendering.OrbitDensityRenderer.DefaultKnee;
+    public uint RngSeed { get; set; } = 12345;
+
+    /// <summary>"direction", or null = density.</summary>
+    public string? ColorBy { get; set; }
+
+    /// <summary>How the maps were pushed, for logs ("-a1 to a median escape of 300 steps").</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>Seed area relative to the living attractor's frame.</summary>
+    public const double Spread = 1.5;
+
+    public TotalFractal.Rendering.GhostSampling Sampling(int width, int height, int? seedsOverride = null, int? maxIter = null) => new()
+    {
+        Seeds = seedsOverride ?? (int)Math.Clamp(Math.Round(PointsPerPixel * (double)width * height / TotalFractal.Rendering.GhostSampling.NominalLife), 1000, int.MaxValue),
+        MaxIter = maxIter ?? MaxIter,
+        MinEscape = MinEscape,
+        RngSeed = RngSeed,
+    };
+
+    public TotalFractal.Rendering.GhostColorBy By => ColorBy == "direction" ? TotalFractal.Rendering.GhostColorBy.Direction : TotalFractal.Rendering.GhostColorBy.Density;
+
+    /// <summary>The seed rectangle for a seed view (x, y, half-height).</summary>
+    public static (double X0, double Y0, double X1, double Y1) SeedBox(float[] seeds, double aspect)
+    {
+        double hh = seeds[2] * Spread, hw = hh * aspect;
+        return (seeds[0] - hw, seeds[1] - hh, seeds[0] + hw, seeds[1] + hh);
+    }
+
+    public GhostSettings Clone() => (GhostSettings)MemberwiseClone();
 }
 
 /// <summary>

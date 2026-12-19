@@ -27,21 +27,29 @@ public static class PathStrips
     /// <summary>Plane views: small renders of the plane in each frame's camera (the mix state once it dominates).</summary>
     public static void Plane(PathFile path, string file, int maxIter, int count = 48)
     {
-        var idx = Pick(path.Frames.Count, count);
         int w = 240, h = Math.Max(16, (int)Math.Round(w / path.Aspect));
         var mode = (Modes.PlaneMode)path.Mode;
         using var r = new Modes.PlaneMode.Renderer(mode, path, w, h, 1, Math.Min(path.Render.MaxIterations, maxIter));
+        Rendered(path, file, r, w, h, count: count);
+    }
+
+    /// <summary>
+    /// Small renders of evenly spaced frames by a mode's own renderer (the mix state once it dominates).
+    /// <paramref name="label"/> gives a format string per frame ({0} = the frame number); default "f{0}".
+    /// </summary>
+    public static void Rendered(PathFile path, string file, Modes.IModeRenderer r, int w, int h,
+                                Func<PathFrame, string>? label = null, int count = 48)
+    {
+        var idx = Pick(path.Frames.Count, count);
         var imgs = idx.Select(i =>
         {
             PathFrame f = path.Frames[i];
-            var s = f.Mix is { W: >= 0.5f } m
-                ? new Modes.FrameState(m.Coeffs, m.View, m.Exposure, f.Turn ?? 0f)
-                : new Modes.FrameState(f.Coeffs, f.View, f.Exposure, f.Turn ?? 0f);
+            var s = f.Mix is { W: >= 0.5f } ? Modes.FrameState.MixOf(f) : Modes.FrameState.Of(f);
             var buf = new byte[w * h * 4];
             r.Render(s, null, buf);
             return buf;
         }).ToList();
-        ContactSheet.SaveBgra(file, imgs, idx.Select(i => $"f{i}").ToList(), w, h);
+        ContactSheet.SaveBgra(file, imgs, idx.Select(i => string.Format(label?.Invoke(path.Frames[i]) ?? "f{0}", i)).ToList(), w, h);
     }
 
     /// <summary>Orbit view: small density renders at the path exposure (the mix state once it dominates), labelled with the Lyapunov exponent.</summary>

@@ -137,10 +137,10 @@ public static class Dissolves
         for (int i = 0; i < n; i++)
         {
             PathFrame f = path.Frames[i];
-            img[i] = Pooled(new Modes.FrameState(f.Coeffs, f.View, f.Exposure, f.Turn ?? 0f));
+            img[i] = Pooled(Modes.FrameState.Of(f));
             if (f.Mix is { W: > 0f } m)
             {
-                float[] b = Pooled(new Modes.FrameState(m.Coeffs, m.View, m.Exposure, f.Turn ?? 0f));
+                float[] b = Pooled(Modes.FrameState.MixOf(f));
                 for (int k = 0; k < b.Length; k++)
                     img[i][k] += m.W * (b[k] - img[i][k]);
             }

@@ -1,0 +1,29 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "ghost-walk",
+  "description": "Ghost of a strange attractor following a walk: at every frame the map is pushed along the direction of its nearest crisis (here -a1) to a median escape of 300 steps, so every orbit escapes but lingers on the attractor's skeleton first.",
+  "mode": "ghost",
+  "duration": 8,
+  "seed": 2,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-1-161672",
+      "coeffs": [
+        -0.8325505657273115,
+        0.9357943015805419,
+        0.3404657639285856,
+        0.8989176927595017,
+        0.9666604376242778,
+        0.7043106635586873,
+        -0.7915245180910101,
+        0.4099629472987553,
+        0.18120782551411913,
+        -0.7078607974144914,
+        0.547086482191033,
+        1.0090050793294818
+      ]
+    },
+    "speed": 0.15
+  }
+}
