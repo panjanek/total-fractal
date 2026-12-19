@@ -19,29 +19,51 @@ public static class FramesCommand
     {
         PathFile path = PathFile.Load(a.Required("path"));
         bool orbits = path.IsOrbits;
-        int w = a.Int("width", 1920), h = a.Int("height", 1080);
         bool escapeOnlyGiven = a.Has("ss") || a.Has("maxiter") || a.Has("color-scale");
-        int ss = a.Int("ss", 2);
-        OrbitSettings? os = orbits ? OrbitOutput.ReadOverrides(a, path.Orbits!) : null;
-        int? seeds = orbits ? OrbitOutput.SeedsOverride(a) : null;
-        float exposureScale = orbits ? a.Float("exposure-scale", 1f) : 1f;
+        var job = new FrameJob
+        {
+            Width = a.Int("width", 1920),
+            Height = a.Int("height", 1080),
+            Ss = a.Int("ss", 2),
+            Orbits = orbits ? OrbitOutput.ReadOverrides(a, path.Orbits!) : null,
+            Seeds = orbits ? OrbitOutput.SeedsOverride(a) : null,
+            ExposureScale = orbits ? a.Float("exposure-scale", 1f) : 1f,
+        };
         RenderSettings s = path.Render;
         s.MaxIterations = a.Int("maxiter", s.MaxIterations);
         s.ColorMap = a.ColorMap("colormap", s.ColorMap);
         s.ColorScale = a.Float("color-scale", s.ColorScale);
-        string? outDir = a.Str("out");
-        string? video = a.Str("video");
-        string codec = a.Str("codec", "libx264");
-        int crf = a.Int("crf", 18);
-        string ffmpeg = a.Str("ffmpeg", "ffmpeg");
-        double fps = a.Float("fps", (float)path.Fps);
-        int start = a.Int("start", 0);
-        int end = a.Int("end", path.Frames.Count);
-        int every = a.Int("every", 1);
-        bool overwrite = a.Flag("overwrite");
-        int writers = a.Int("writers", Math.Clamp(Environment.ProcessorCount / 2, 2, 8));
-        float dissolve = a.Float("dissolve", 0.5f);
+        job.OutDir = a.Str("out");
+        job.Video = a.Str("video");
+        job.Codec = a.Str("codec", job.Codec);
+        job.Crf = a.Int("crf", job.Crf);
+        job.Ffmpeg = a.Str("ffmpeg", job.Ffmpeg);
+        job.Fps = a.Float("fps", (float)path.Fps);
+        job.Start = a.Int("start", 0);
+        job.End = a.Int("end", path.Frames.Count);
+        job.Every = a.Int("every", 1);
+        job.Overwrite = a.Flag("overwrite");
+        job.Writers = a.Int("writers", job.Writers);
+        job.Dissolve = a.Float("dissolve", job.Dissolve);
         a.EnsureAllUsed();
+        if (orbits && escapeOnlyGiven)
+            Console.WriteLine("note: --ss, --maxiter and --color-scale are not used for orbit paths (raise --ppp for less grain).");
+        return Render(path, job);
+    }
+
+    /// <summary>Render <paramref name="path"/> (with its Render/Orbits settings as given) as described by <paramref name="job"/>.</summary>
+    public static int Render(PathFile path, FrameJob job)
+    {
+        bool orbits = path.IsOrbits;
+        int w = job.Width, h = job.Height, ss = job.Ss, every = job.Every, writers = job.Writers;
+        OrbitSettings? os = orbits ? job.Orbits ?? path.Orbits : null;
+        int? seeds = job.Seeds;
+        float exposureScale = job.ExposureScale, dissolve = job.Dissolve;
+        RenderSettings s = path.Render;
+        string? outDir = job.OutDir, video = job.Video;
+        double fps = job.Fps > 0 ? job.Fps : path.Fps;
+        int start = job.Start, end = job.End ?? path.Frames.Count;
+        bool overwrite = job.Overwrite;
 
         if (outDir is null && video is null)
             throw new CliException("Give --out DIR (PNG frames) and/or --video FILE.mp4.");
@@ -51,8 +73,6 @@ public static class FramesCommand
         end = Math.Clamp(end, start, path.Frames.Count);
         if (every < 1)
             throw new CliException("--every must be >= 1.");
-        if (orbits && escapeOnlyGiven)
-            Console.WriteLine("note: --ss, --maxiter and --color-scale are not used for orbit paths (raise --ppp for less grain).");
         if (exposureScale <= 0f)
             throw new CliException("--exposure-scale must be positive.");
         float aspect = (float)w / h;
@@ -85,7 +105,7 @@ public static class FramesCommand
         OrbitSampling? sampling = orbits ? os!.Sampling(w, h, seeds) : null;
         var pool = new BufferPool(frameBytes, max: writers * 2 + 4);
         using PngSequenceSink? png = outDir is null ? null : new PngSequenceSink(outDir, w, h, pool, writers);
-        using FfmpegSink? mp4 = video is null ? null : new FfmpegSink(video, w, h, fps / every, codec, crf, ffmpeg, pool);
+        using FfmpegSink? mp4 = video is null ? null : new FfmpegSink(video, w, h, fps / every, job.Codec, job.Crf, job.Ffmpeg, pool);
 
         bool cancel = false;
         Console.CancelKeyPress += (_, e) =>
@@ -181,4 +201,31 @@ public static class FramesCommand
                           $"({(done > 0 ? sw.Elapsed.TotalMilliseconds / done : 0):F0} ms/frame)");
         return cancel ? 130 : 0;
     }
+}
+
+/// <summary>How to render a path: size, quality, outputs and range (the 'frames' options, or a take's profile).</summary>
+public sealed class FrameJob
+{
+    public int Width { get; set; } = 1920;
+    public int Height { get; set; } = 1080;
+    public int Ss { get; set; } = 2;
+
+    /// <summary>Orbit sampling and tone map (null = the path file's).</summary>
+    public OrbitSettings? Orbits { get; set; }
+    public int? Seeds { get; set; }
+    public float ExposureScale { get; set; } = 1f;
+    public string? OutDir { get; set; }
+    public string? Video { get; set; }
+    public string Codec { get; set; } = "libx264";
+    public int Crf { get; set; } = 18;
+    public string Ffmpeg { get; set; } = "ffmpeg";
+
+    /// <summary>Video frame rate (0 = the path's).</summary>
+    public double Fps { get; set; }
+    public int Start { get; set; }
+    public int? End { get; set; }
+    public int Every { get; set; } = 1;
+    public bool Overwrite { get; set; }
+    public int Writers { get; set; } = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
+    public float Dissolve { get; set; } = 0.5f;
 }

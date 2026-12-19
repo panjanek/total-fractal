@@ -1,0 +1,479 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace TotalFractal.Cli.Recipes;
+
+/// <summary>
+/// A take recipe (*.take.json): everything that defines one camera take, written by hand (or by
+/// 'path --save-recipe'). What it asks for only, never per-frame data: 'tfractal bake' turns it into a
+/// bake file (the per-frame path), and 'tfractal take' bakes when needed and renders with a quality
+/// profile. Times are in seconds and speeds per second, so fps and duration can change without changing
+/// the look; views are centre + half-height, so nothing depends on the output resolution.
+/// </summary>
+[Description("tfractal take recipe: one camera take (mode, motion, camera, look). Times in seconds.")]
+public sealed class TakeRecipe
+{
+    [JsonPropertyName("$schema")]
+    [Description("Optional path or URL of the JSON schema, for editor completion ('tfractal recipe schema').")]
+    public string? SchemaRef { get; set; }
+
+    [Description("Recipe format version. Currently 1.")]
+    public int Version { get; set; } = 1;
+
+    [Description("Optional label, printed in logs.")]
+    public string? Name { get; set; }
+
+    [Description("Optional free text.")]
+    public string? Description { get; set; }
+
+    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like) or 'orbits' (point cloud of many orbits, strange attractors).")]
+    [SchemaEnum("escape", "orbits")]
+    public string Mode { get; set; } = "";
+
+    [Description("Length of the take in seconds.")]
+    public double Duration { get; set; } = 30;
+
+    [Description("Frames per second of the bake and the video.")]
+    public double Fps { get; set; } = 30;
+
+    [Description("Aspect ratio the camera frames for: \"16:9\" or a number such as 1.7778. Profiles derive the height from it.")]
+    [JsonConverter(typeof(NumberOrStringConverter))]
+    public string Aspect { get; set; } = "16:9";
+
+    [Description("Motion seed: waypoint search (escape keyframes) or random walks (orbits). The orbit sampling seed is render.rngSeed.")]
+    public int Seed { get; set; } = 1;
+
+    [Description("How the 12 coefficients move.")]
+    public MotionSpec Motion { get; set; } = new();
+
+    [Description("How the camera moves. Default: auto-framing, smoothed.")]
+    public CameraSpec Camera { get; set; } = new();
+
+    [Description("Colours and tone. Changing these never re-bakes.")]
+    public LookSpec Look { get; set; } = new();
+
+    [Description("Mode settings that are not quality: iterations (escape), orbit sampling (orbits). Resolution, supersampling and points per pixel come from the profile.")]
+    public RenderSpec Render { get; set; } = new();
+
+    [Description("Post-processing applied while rendering.")]
+    public PostSpec Post { get; set; } = new();
+
+    public static readonly string[] Modes = { "escape", "orbits" };
+}
+
+[Description("How the coefficients move. Fields not used by the chosen type are rejected.")]
+public sealed class MotionSpec
+{
+    [Description("escape: 'keyframes' (spline through keys) or 'static'. orbits: 'walk' (random walk around one attractor), 'loop' (seamless circle), 'tour' (one walk per key joined by cross-dissolves) or 'static'.")]
+    [SchemaEnum("keyframes", "static", "walk", "loop", "tour")]
+    public string Type { get; set; } = "";
+
+    [Description("Candidate file(s) for bare key IDs (comma-separated; candidates.csv or attractors.csv, relative to the recipe).")]
+    public string? Candidates { get; set; }
+
+    [Description("keyframes, tour: the keys in order. A key is \"file.csv#id\", a bare id (with candidates), a preset (\"z2\"), 12 comma-separated numbers, or an object {id, ref, coeffs, t, view}.")]
+    public List<KeySpec>? Keys { get; set; }
+
+    [Description("static, walk, loop: the single key (same forms as keys).")]
+    public KeySpec? Start { get; set; }
+
+    [Description("keyframes: close the spline back to the first key (seamless loop). Default false.")]
+    public bool? Closed { get; set; }
+
+    [Description("keyframes: spline through the keys. Default catmull-rom, alpha 0.5.")]
+    public SplineSpec? Spline { get; set; }
+
+    [Description("keyframes: share of visual change (vs. coefficient distance) that sets the speed, 0..1. Default 0.75.")]
+    public double? Pace { get; set; }
+
+    [Description("keyframes: score below which a stretch counts as dead and gets waypoint repair. Default 0.2.")]
+    public double? Dead { get; set; }
+
+    [Description("keyframes: maximum waypoint-repair passes, 0 = plain spline. Default 6.")]
+    public int? RepairPasses { get; set; }
+
+    [Description("escape: iteration limit of the scoring/auto-framing renders. Default 2000.")]
+    public int? ScoreMaxIter { get; set; }
+
+    [Description("walk, tour: speed in coefficient units per second. Default 0.15.")]
+    public double? Speed { get; set; }
+
+    [Description("walk, tour: random change of direction per frame. Default 0.08.")]
+    public double? Jitter { get; set; }
+
+    [Description("walk, loop, tour: minimum frame fill of every frame. Default: half the start's, at least 0.08.")]
+    public double? MinFill { get; set; }
+
+    [Description("walk, loop, tour: minimum Lyapunov exponent of every frame. Default: half the start's, at most 0.05.")]
+    public double? MinLyapunov { get; set; }
+
+    [Description("loop: random planes tried for the circle. Default 12.")]
+    public int? Planes { get; set; }
+
+    [Description("loop: share of the largest usable radius. Default 0.9.")]
+    public double? Scale { get; set; }
+
+    [Description("tour: cross-dissolve between attractors, seconds. Default 1.")]
+    public double? Xfade { get; set; }
+
+    public static readonly string[] EscapeTypes = { "keyframes", "static" };
+    public static readonly string[] OrbitTypes = { "walk", "loop", "tour", "static" };
+}
+
+[Description("Spline through keyframes.")]
+public sealed class SplineSpec
+{
+    [Description("'catmull-rom' (smooth, passes through every key) or 'linear' (straight segments).")]
+    [SchemaEnum("catmull-rom", "linear")]
+    public string Type { get; set; } = "catmull-rom";
+
+    [Description("catmull-rom knot exponent: 0 uniform, 0.5 centripetal (no overshoot or self-loops), 1 chordal.")]
+    public double Alpha { get; set; } = 0.5;
+}
+
+/// <summary>A keyframe: where its coefficients come from, plus an optional pinned time and camera view.</summary>
+[JsonConverter(typeof(KeySpecConverter))]
+[Description("A key: a string (\"file.csv#id\", bare id, preset or 12 numbers) or an object.")]
+public sealed class KeySpec
+{
+    [Description("Label for logs and the bake (default: the candidate id).")]
+    public string? Id { get; set; }
+
+    [Description("\"file.csv#id\", a bare id (with motion.candidates), a preset (\"z2\", \"identity\") or 12 comma-separated numbers.")]
+    public string? Ref { get; set; }
+
+    [Description("The 12 coefficients a1..a12 (instead of ref).")]
+    public double[]? Coeffs { get; set; }
+
+    [Description("Pinned time in seconds (keyframes: when the key is reached; tour: when its segment starts). Unpinned keys are paced automatically between pinned ones.")]
+    public double? T { get; set; }
+
+    [Description("Camera view when this key is reached (adds a camera key): \"auto\", [cx, cy, halfHeight], or {cx, cy, hh} / {rect: [x0, y0, x1, y1], fit}.")]
+    public ViewSpec? View { get; set; }
+}
+
+/// <summary>A camera view: "auto", [cx, cy, halfHeight], {cx, cy, hh} or {rect: [x0, y0, x1, y1], fit: contain|cover}.</summary>
+[JsonConverter(typeof(ViewSpecConverter))]
+public sealed class ViewSpec
+{
+    public bool Auto { get; set; }
+    public double? Cx { get; set; }
+    public double? Cy { get; set; }
+    public double? Hh { get; set; }
+    public double[]? Rect { get; set; }
+    public string? Fit { get; set; }
+
+    public static ViewSpec Of(double cx, double cy, double hh) => new() { Cx = cx, Cy = cy, Hh = hh };
+}
+
+[Description("Camera. auto: per-frame auto-framing, smoothed. keys: views at given times (\"auto\" keys follow the auto camera). fixed: one view.")]
+public sealed class CameraSpec
+{
+    [Description("'auto' (default), 'keys' or 'fixed'. Views on keyframes add camera keys in any type; with 'auto', keys without a view follow the auto camera.")]
+    [SchemaEnum("auto", "keys", "fixed")]
+    public string Type { get; set; } = "auto";
+
+    [Description("Smoothing of the auto camera (Gaussian sigma), seconds. Default 0.5.")]
+    public double Smooth { get; set; } = 0.5;
+
+    [Description("Zoom of the auto camera: 1 = auto-framed, 1.5 = 1.5x closer.")]
+    public double Zoom { get; set; } = 1;
+
+    [Description("keys: camera keys in time order.")]
+    public List<CameraKey>? Keys { get; set; }
+
+    [Description("fixed: the view.")]
+    public ViewSpec? View { get; set; }
+
+    [Description("Between two keys: 'smooth' (eased: stops at each key), 'linear', or 'zoom' (van Wijk-Nuij pan-and-zoom path between explicit views, eased).")]
+    [SchemaEnum("smooth", "linear", "zoom")]
+    public string Interp { get; set; } = "smooth";
+}
+
+[Description("A camera key: a time and a view.")]
+public sealed class CameraKey
+{
+    [Description("Time in seconds.")]
+    public double T { get; set; }
+
+    [Description("\"auto\", [cx, cy, halfHeight], {cx, cy, hh} or {rect: [x0, y0, x1, y1], fit}.")]
+    public ViewSpec View { get; set; } = new() { Auto = true };
+}
+
+[Description("Colours and tone (render-time only).")]
+public sealed class LookSpec
+{
+    [Description("Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic.")]
+    [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic")]
+    public string? Palette { get; set; }
+
+    [Description("escape: how fast the colour ramp reaches its near-set end. Default 0.12.")]
+    public double? ColorScale { get; set; }
+
+    [Description("orbits: gamma of the tone map. Default 1.")]
+    public double? Gamma { get; set; }
+
+    [Description("orbits: log tone-map knee. Default 0.6.")]
+    public double? Knee { get; set; }
+
+    [Description("orbits: multiplies the baked exposure (> 1 darker, < 1 brighter). Default 1.")]
+    public double? ExposureScale { get; set; }
+}
+
+[Description("Mode settings that are not quality.")]
+public sealed class RenderSpec
+{
+    [Description("escape: iteration limit. Default 5000.")]
+    public int? MaxIter { get; set; }
+
+    [Description("orbits: unplotted steps per seed. Default 60. Affects the bake (exposure).")]
+    public int? Transient { get; set; }
+
+    [Description("orbits: plotted steps per seed. Default 100. Affects the bake (exposure).")]
+    public int? Plotted { get; set; }
+
+    [Description("orbits: sampling seed (grain pattern). Default 12345. Affects the bake (exposure).")]
+    public uint? RngSeed { get; set; }
+
+    [Description("orbits: 'hide' drops seeds caught by an attracting cycle (default), 'show' keeps them as bright dots.")]
+    [SchemaEnum("hide", "show")]
+    public string? Cycles { get; set; }
+}
+
+[Description("Post-processing.")]
+public sealed class PostSpec
+{
+    [Description("Cross-dissolve over flashes (bifurcations, orbits escaping for a frame), seconds; 0 = off. Default 0.5.")]
+    public double Dissolve { get; set; } = 0.5;
+}
+
+/// <summary>Allowed string values, for the generated JSON schema.</summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class SchemaEnumAttribute(params string[] values) : Attribute
+{
+    public string[] Values { get; } = values;
+}
+
+/// <summary>Reading, writing and file naming of take recipes.</summary>
+public static class RecipeFile
+{
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    public static TakeRecipe Load(string path)
+    {
+        if (!File.Exists(path))
+            throw new CliException($"Recipe not found: {path}");
+        try
+        {
+            return JsonSerializer.Deserialize<TakeRecipe>(File.ReadAllText(path), Json)
+                   ?? throw new CliException($"{path}: empty recipe.");
+        }
+        catch (JsonException e)
+        {
+            throw new CliException($"{path}: {Explain(e)}");
+        }
+    }
+
+    /// <summary>JSON errors in recipe terms: "unknown property 'lok' at $.lok" instead of .NET type names.</summary>
+    public static string Explain(JsonException e)
+    {
+        Match m = Regex.Match(e.Message, "The JSON property '([^']*)' could not be mapped");
+        if (m.Success)
+            return $"unknown property '{m.Groups[1].Value}'{(e.Path is { Length: > 0 } p ? $" at {p}" : "")} - check the spelling ('tfractal recipe schema' gives editors the full list).";
+        return e.Path is { Length: > 0 } at && !e.Message.Contains("Path:") ? $"{e.Message} (at {at})" : e.Message;
+    }
+
+    public static void Save(TakeRecipe r, string path)
+    {
+        string? dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+        File.WriteAllText(path, CompactNumberArrays(JsonSerializer.Serialize(r, Json)) + Environment.NewLine);
+    }
+
+    /// <summary>Puts arrays of plain numbers on one line (coefficients, views) - WriteIndented puts every element on its own.</summary>
+    public static string CompactNumberArrays(string json)
+        => Regex.Replace(json, @"\[\s*(-?[0-9][0-9.eE+\-]*(?:\s*,\s*-?[0-9][0-9.eE+\-]*)*)\s*\]",
+            m => "[" + Regex.Replace(m.Groups[1].Value, @"\s*,\s*", ", ") + "]");
+
+    /// <summary>"dir/x.take.json" -> "dir/x" (the stem other outputs are named after).</summary>
+    public static string Stem(string recipePath)
+    {
+        string full = Path.GetFullPath(recipePath);
+        string name = Path.GetFileName(full);
+        foreach (string ext in new[] { ".take.json", ".json" })
+            if (name.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+            {
+                name = name[..^ext.Length];
+                break;
+            }
+        return Path.Combine(Path.GetDirectoryName(full) ?? ".", name);
+    }
+
+    public static string DefaultBakePath(string recipePath) => Stem(recipePath) + ".bake.json";
+
+    public static float ParseAspect(string s, string what = "aspect")
+    {
+        string[] p = s.Split(':');
+        if (p.Length == 2 &&
+            float.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float w) &&
+            float.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float h) && w > 0 && h > 0)
+            return w / h;
+        if (p.Length == 1 && float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float r) && r > 0)
+            return r;
+        throw new CliException($"{what} expects an aspect ratio like 16:9, got '{s}'.");
+    }
+}
+
+/// <summary>Accepts a JSON number or string and keeps it as a string ("16:9" or "1.7778").</summary>
+public sealed class NumberOrStringConverter : JsonConverter<string>
+{
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => reader.TokenType switch
+        {
+            JsonTokenType.String => reader.GetString()!,
+            JsonTokenType.Number => reader.GetDouble().ToString("R", CultureInfo.InvariantCulture),
+            _ => throw new JsonException("expected a number or a string such as \"16:9\""),
+        };
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+/// <summary>A key as a string (ref / preset / id / numbers) or as an object.</summary>
+public sealed class KeySpecConverter : JsonConverter<KeySpec>
+{
+    private sealed class KeyObject
+    {
+        public string? Id { get; set; }
+        public string? Ref { get; set; }
+        public double[]? Coeffs { get; set; }
+        public double? T { get; set; }
+        public ViewSpec? View { get; set; }
+    }
+
+    public override KeySpec Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+            return new KeySpec { Ref = reader.GetString() };
+        if (reader.TokenType != JsonTokenType.StartObject)
+            throw new JsonException("a key is a string (\"file.csv#id\", id, preset or 12 numbers) or an object {id, ref, coeffs, t, view}");
+        using JsonDocument doc = JsonDocument.ParseValue(ref reader);
+        var k = new KeySpec();
+        foreach (JsonProperty p in doc.RootElement.EnumerateObject())
+            Field(p, "key", () =>
+            {
+                switch (p.Name)
+                {
+                    case "id": k.Id = p.Value.GetString(); break;
+                    case "ref": k.Ref = p.Value.GetString(); break;
+                    case "coeffs": k.Coeffs = p.Value.Deserialize<double[]>(options); break;
+                    case "t": k.T = p.Value.GetDouble(); break;
+                    case "view": k.View = p.Value.Deserialize<ViewSpec>(options); break;
+                    default: throw new JsonException($"unknown key property '{p.Name}' (a key object has id, ref, coeffs, t, view)");
+                }
+            });
+        return k;
+    }
+
+    /// <summary>Read one property; a value of the wrong JSON type becomes a JsonException naming the property.</summary>
+    internal static void Field(JsonProperty p, string what, Action read)
+    {
+        try
+        {
+            read();
+        }
+        catch (InvalidOperationException)
+        {
+            throw new JsonException($"{what} property '{p.Name}' has the wrong type ({p.Value.ValueKind})");
+        }
+        catch (FormatException)
+        {
+            throw new JsonException($"{what} property '{p.Name}' has the wrong type ({p.Value.ValueKind})");
+        }
+        catch (JsonException e) when (e.Path is null or "$")
+        {
+            // From a nested value (a key's view): rethrow so the serializer reports the outer location.
+            throw new JsonException(e.Message.StartsWith("unknown ", StringComparison.Ordinal) ? e.Message : $"{what} property '{p.Name}': {e.Message}");
+        }
+    }
+
+    public override void Write(Utf8JsonWriter writer, KeySpec value, JsonSerializerOptions options)
+    {
+        if (value.Ref != null && value.Id is null && value.Coeffs is null && value.T is null && value.View is null)
+            writer.WriteStringValue(value.Ref);
+        else
+            JsonSerializer.Serialize(writer, new KeyObject { Id = value.Id, Ref = value.Ref, Coeffs = value.Coeffs, T = value.T, View = value.View }, options);
+    }
+}
+
+/// <summary>A view as "auto", [cx, cy, halfHeight] or an object {cx, cy, hh} / {rect, fit}.</summary>
+public sealed class ViewSpecConverter : JsonConverter<ViewSpec>
+{
+    private sealed class ViewObject
+    {
+        public double? Cx { get; set; }
+        public double? Cy { get; set; }
+        public double? Hh { get; set; }
+        public double[]? Rect { get; set; }
+        public string? Fit { get; set; }
+    }
+
+    public override ViewSpec Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String:
+                string s = reader.GetString()!;
+                if (!s.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                    throw new JsonException($"a view string must be \"auto\" (got \"{s}\")");
+                return new ViewSpec { Auto = true };
+            case JsonTokenType.StartArray:
+                double[] a = JsonSerializer.Deserialize<double[]>(ref reader, options)!;
+                if (a.Length != 3)
+                    throw new JsonException("a view array is [cx, cy, halfHeight]");
+                return ViewSpec.Of(a[0], a[1], a[2]);
+            case JsonTokenType.StartObject:
+                using (JsonDocument doc = JsonDocument.ParseValue(ref reader))
+                {
+                    var v = new ViewSpec();
+                    foreach (JsonProperty p in doc.RootElement.EnumerateObject())
+                        KeySpecConverter.Field(p, "view", () =>
+                        {
+                            switch (p.Name)
+                            {
+                                case "cx": v.Cx = p.Value.GetDouble(); break;
+                                case "cy": v.Cy = p.Value.GetDouble(); break;
+                                case "hh": v.Hh = p.Value.GetDouble(); break;
+                                case "rect": v.Rect = p.Value.Deserialize<double[]>(options); break;
+                                case "fit": v.Fit = p.Value.GetString(); break;
+                                default: throw new JsonException($"unknown view property '{p.Name}' (a view object has cx, cy, hh or rect, fit)");
+                            }
+                        });
+                    return v;
+                }
+            default:
+                throw new JsonException("a view is \"auto\", [cx, cy, halfHeight] or {cx, cy, hh} / {rect: [x0, y0, x1, y1], fit}");
+        }
+    }
+
+    public override void Write(Utf8JsonWriter writer, ViewSpec value, JsonSerializerOptions options)
+    {
+        if (value.Auto)
+            writer.WriteStringValue("auto");
+        else if (value.Rect is null && value.Fit is null && value.Cx.HasValue && value.Cy.HasValue && value.Hh.HasValue)
+            JsonSerializer.Serialize(writer, new[] { value.Cx.Value, value.Cy.Value, value.Hh.Value }, options);
+        else
+            JsonSerializer.Serialize(writer, new ViewObject { Cx = value.Cx, Cy = value.Cy, Hh = value.Hh, Rect = value.Rect, Fit = value.Fit }, options);
+    }
+}

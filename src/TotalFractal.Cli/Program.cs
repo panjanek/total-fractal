@@ -35,6 +35,9 @@ internal static class Program
                 "search" => SearchCommand.Run(args),
                 "path" => PathCommand.Run(args),
                 "frames" => FramesCommand.Run(args),
+                "take" => TakeCommand.Take(args),
+                "bake" => TakeCommand.Bake(args),
+                "recipe" => RecipeCommand.Run(args),
                 "bench" => BenchCommand.Run(args),
                 _ => throw new CliException($"Unknown command '{args.Command}'."),
             };
@@ -63,6 +66,11 @@ Workflow for an orbit-view (strange attractor) video:
   1. tfractal search --mode attractor --n 300000 --out runs/a1    (look at runs/a1/sheet.png)
   2. tfractal path --mode walk --candidates runs/a1/attractors.csv --key att-1-161672 --duration 20 --out runs/w1/path.json
   3. tfractal frames --path runs/w1/path.json --width 1920 --height 1080 --video runs/w1/video.mp4
+
+Workflow with recipes (one *.take.json per camera take; see examples/takes and README):
+  tfractal recipe check x.take.json       validate, rate the keys, print the timeline
+  tfractal take x.take.json --profile preview    bake if the recipe changed, then render x_preview.mp4
+  (or: tfractal path ... --save-recipe x.take.json to turn a command-line experiment into a recipe)
 
 Coefficients are 12 comma-separated numbers a1..a12 for
   x' = a1 + a2 x + a3 y + a4 x^2 + a5 xy + a6 y^2
@@ -112,6 +120,7 @@ Commands:
              loop: --planes 12 --scale 0.9 --seed 1     tour: --xfade 1 (seconds)
              render defaults stored in the file: --colormap ice --ppp 64 --transient 60 --plotted 100 --gamma 1 --knee 0.6
              --out path.json (also writes <name>_strip.png)
+           --save-recipe x.take.json: also write the equivalent recipe ('tfractal bake' it to get this path back)
 
   frames   Render a path to a PNG sequence and/or a video (ffmpeg on PATH or --ffmpeg).
            --path path.json  --width 1920 --height 1080  --ss 2 (supersampling per axis; 3 for final quality)
@@ -121,6 +130,20 @@ Commands:
            --dissolve 0.5 (seconds of cross-dissolve over bifurcation flashes; 0 = off)
            orbit paths: --ppp/--seeds/--transient/--plotted/--gamma/--knee/--rng/--cycles override the file,
              --exposure-scale 1 (> 1 darker, < 1 brighter); --ss/--maxiter are not used
+
+  take     Render a recipe: bake it when it is missing or stale, then render with a quality profile.
+           tfractal take FILE.take.json  --profile draft|preview|final|4k (default preview; profiles.json next
+             to the recipe or --profiles FILE adds/overrides profiles)
+           --video FILE (default <recipe>_<profile>.mp4) and/or --out DIR (PNG frames)  --bake FILE (default <recipe>.bake.json)
+           --rebake (always re-bake)  --frozen (never re-bake: render the existing bake as it is)
+           profile overrides: --width --height --ss --ppp --seeds --codec --crf --every
+           --start 0 --end N --overwrite --writers N --ffmpeg PATH
+
+  bake     Bake a recipe (per-frame path + strip) without rendering: tfractal bake FILE.take.json [--out FILE] [--force]
+
+  recipe   tfractal recipe check FILE.take.json [--bake FILE]   validate, rate keys, timeline, bake status
+           tfractal recipe schema [--out DIR]   write tfractal.take.schema.json and tfractal.profiles.schema.json
+             (put "$schema": "<path>/tfractal.take.schema.json" in a recipe for editor completion and checks)
 
   bench    Render timings at 1080p and 4K (escape view) and 720p/1080p/4K (orbit view).
 """;

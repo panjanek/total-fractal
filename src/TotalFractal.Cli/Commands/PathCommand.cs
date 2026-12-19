@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
+using TotalFractal.Cli.Recipes;
 using TotalFractal.Cli.Search;
 using TotalFractal.Model;
 using TotalFractal.Rendering;
@@ -42,7 +43,8 @@ public static class PathCommand
         float duration = a.Float("duration", 60f);
         o.Frames = framesArg ?? (int)Math.Round(duration * o.Fps);
         int evalMaxIter = a.Int("eval-maxiter", 2000);
-        float aspect = a.Aspect("aspect", 16f / 9f);
+        string aspectArg = a.Str("aspect", "16:9");
+        a.Aspect("aspect", 16f / 9f);
         var render = new RenderSettings
         {
             MaxIterations = a.Int("maxiter", 5000),
@@ -50,6 +52,7 @@ public static class PathCommand
             ColorScale = a.Float("color-scale", Renderer.DefaultColorScale),
         };
         string outPath = a.Str("out", "path.json");
+        string? saveRecipe = a.Str("save-recipe");
         a.EnsureAllUsed();
 
         if (o.Frames < 2)
@@ -72,18 +75,47 @@ public static class PathCommand
             Dictionary<string, Candidate> cands = CandidateFile.Read(candidatesArg.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
             keys = auto ? AutoChain(cands, k, minScore, minHop, o.Seed) : Lookup(cands, keysArg!);
         }
-        Console.WriteLine("keyframes: " + string.Join(" ", keys.Select(x => x.id)));
 
-        using var scorer = new Scorer(aspect, maxIterations: evalMaxIter);
-        var builder = new PathBuilder(scorer, o, Console.WriteLine);
-        var (path, dense) = builder.Build(keys);
-        path.Render = render;
-        path.Save(outPath);
+        // The command is a front end for a recipe: build it, bake it like 'tfractal bake' would.
+        var recipe = new TakeRecipe
+        {
+            Mode = "escape",
+            Duration = o.Frames / o.Fps,
+            Fps = o.Fps,
+            Aspect = aspectArg,
+            Seed = o.Seed,
+            Motion = new MotionSpec
+            {
+                Type = "keyframes",
+                Keys = keys.Select(k => new KeySpec { Id = k.id, Coeffs = k.map.ToArray().Select(TakeResolver.ToDouble).ToArray() }).ToList(),
+                Closed = o.Loop ? true : null,
+                Pace = TakeResolver.ToDouble(o.Pace),
+                Dead = TakeResolver.ToDouble(o.Dead),
+                RepairPasses = o.RepairPasses,
+                ScoreMaxIter = evalMaxIter,
+            },
+            Camera = new CameraSpec { Smooth = TakeResolver.ToDouble(o.CameraSmoothSeconds) },
+            Look = new LookSpec { Palette = Palettes.NameOf(render.ColorMap), ColorScale = TakeResolver.ToDouble(render.ColorScale) },
+            Render = new RenderSpec { MaxIter = render.MaxIterations },
+        };
+        return BakeAndSave(recipe, outPath, saveRecipe, sw);
+    }
 
-        string stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outPath)) ?? ".", Path.GetFileNameWithoutExtension(outPath));
-        PathBuilder.WriteDenseCsv(stem + "_dense.csv", dense);
-        SaveStrip(scorer, path, stem + "_strip.png");
-        Console.WriteLine($"wrote {outPath}, {stem}_strip.png, {stem}_dense.csv ({sw.Elapsed.TotalSeconds:F1}s)");
+    /// <summary>Shared tail of the path commands: bake the recipe, write the path (+ strip), optionally save the recipe.</summary>
+    public static int BakeAndSave(TakeRecipe recipe, string outPath, string? saveRecipe, Stopwatch sw, Action<PathFile>? adjust = null)
+    {
+        BakeSpec spec = TakeResolver.Resolve(recipe, Directory.GetCurrentDirectory());
+        BakeResult b = Baker.Bake(spec, recipe, Console.WriteLine);
+        adjust?.Invoke(b.Path);
+        if (saveRecipe != null)
+        {
+            RecipeFile.Save(recipe, saveRecipe);
+            b.Path.Source = Baker.Source(Path.GetFileName(saveRecipe), spec);
+        }
+        Baker.Save(b, outPath, Console.WriteLine);
+        if (saveRecipe != null)
+            Console.WriteLine($"wrote recipe {saveRecipe} (re-create this path with: tfractal bake {saveRecipe} --out {outPath})");
+        Console.WriteLine($"done in {sw.Elapsed.TotalSeconds:F1}s");
         return 0;
     }
 
@@ -124,17 +156,5 @@ public static class PathCommand
             left.Remove(next);
         }
         return chain.Select(c => (c.Id, c.Map)).ToList();
-    }
-
-    /// <summary>Thumbnails of evenly spaced frames in their actual camera views.</summary>
-    private static void SaveStrip(Scorer scorer, PathFile path, string file, int count = 48)
-    {
-        int n = path.Frames.Count;
-        var idx = Enumerable.Range(0, Math.Min(count, n)).Select(i => (int)Math.Round(i * (n - 1) / (double)Math.Max(1, Math.Min(count, n) - 1))).ToList();
-        var maps = idx.Select(i => QuadraticMap.FromArray(path.Frames[i].Coeffs)).ToList();
-        var views = idx.Select(i => (new OpenTK.Mathematics.Vector2(path.Frames[i].View[0], path.Frames[i].View[1]), path.Frames[i].View[2])).ToList();
-        var res = scorer.EvaluateInViews(maps, views);
-        ContactSheet.Save(file, res.Select(r => r.image).ToList(),
-            idx.Select((f, i) => $"f{f} {res[i].metrics.Score:F2}").ToList(), scorer.Width, scorer.Height, 8, path.Render.ColorScale);
     }
 }

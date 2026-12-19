@@ -24,6 +24,16 @@ public sealed class PathOptions
     public float CameraSmoothSeconds { get; set; } = 0.5f;
 
     public int Seed { get; set; } = 1;
+
+    /// <summary>Spline knot exponent (0.5 = centripetal) and straight segments instead of Catmull-Rom.</summary>
+    public double Alpha { get; set; } = 0.5;
+    public bool Linear { get; set; }
+
+    /// <summary>Pinned frame position per keyframe (NaN = paced automatically); null = none pinned.</summary>
+    public double[]? PinFrames { get; set; }
+
+    /// <summary>Camera keys and zoom applied over the smoothed auto camera (null = auto camera only).</summary>
+    public CameraPlan? Camera { get; set; }
 }
 
 /// <summary>Per-dense-sample diagnostics of a built path (written to *_dense.csv).</summary>
@@ -65,6 +75,7 @@ public sealed class PathBuilder
             throw new CliException($"A path needs at least {minKeys} keyframes (got {keys.Count}).");
 
         var ctrl = keys.Select(k => k.map.ToArray()).ToList();
+        var keyIdx = Enumerable.Range(0, keys.Count).ToList(); // where each keyframe sits among the control points
 
         // 1-2) Scan for dead stretches and repair them with waypoints.
         var scan = Scan(ctrl);
@@ -81,6 +92,9 @@ public sealed class PathBuilder
                 if (wp != null && value > scan.segMin[s])
                 {
                     ctrl.Insert(s + 1, wp);
+                    for (int q = 0; q < keyIdx.Count; q++)
+                        if (keyIdx[q] > s)
+                            keyIdx[q]++;
                     inserted++;
                 }
             }
@@ -94,7 +108,7 @@ public sealed class PathBuilder
         }
 
         // 3) Dense samples: auto-framed views, visual change and parameter distance between neighbours.
-        var spline = new Spline(ctrl, _o.Loop);
+        var spline = NewSpline(ctrl);
         int segs = spline.SegmentCount;
         int d = segs * DensePerSegment;
         var us = Enumerable.Range(0, d + 1).Select(i => segs * (double)i / d).ToArray();
@@ -113,8 +127,33 @@ public sealed class PathBuilder
         for (int i = 0; i <= d; i++)
             arc[i] = pace * visual[i] / Math.Max(visual[d], 1e-12) + (1 - pace) * param[i] / Math.Max(param[d], 1e-12);
 
-        // Frames at uniform steps of the blended arc length (a loop excludes the end = start frame).
+        // Frames at uniform steps of the blended arc length (a loop excludes the end = start frame),
+        // piecewise between pinned keyframes: (frame position, arc) anchors.
         int frames = _o.Frames;
+        double endF = _o.Loop ? frames : frames - 1;
+        var keyArc = keyIdx.Select(ci => arc[ci * DensePerSegment]).ToArray();
+        var anchors = new List<(double f, double arc)> { (0, 0) };
+        if (_o.PinFrames != null)
+            for (int k = 1; k < keys.Count; k++)
+                if (!double.IsNaN(_o.PinFrames[k]) && (_o.Loop || k < keys.Count - 1))
+                {
+                    double pf = _o.PinFrames[k];
+                    if (pf <= anchors[^1].f || pf >= endF)
+                        throw new CliException($"keyframe {k + 1}: pinned time must be after the previous pinned key and before the end.");
+                    anchors.Add((pf, keyArc[k]));
+                }
+        anchors.Add((endF, 1));
+        double Target(double f)
+        {
+            int a = 0;
+            while (a < anchors.Count - 2 && anchors[a + 1].f <= f)
+                a++;
+            var (f0, a0) = anchors[a];
+            var (f1, a1) = anchors[a + 1];
+            return (f - f0) / (f1 - f0) * (a1 - a0) + a0;
+        }
+        var keyFrames = keyArc.Select((ka, k) => k == 0 ? 0.0 : (!_o.Loop && k == keys.Count - 1) ? endF : FrameAt(anchors, ka)).ToArray();
+
         var fu = new double[frames];
         var cx = new double[frames];
         var cy = new double[frames];
@@ -122,7 +161,7 @@ public sealed class PathBuilder
         int j = 1;
         for (int f = 0; f < frames; f++)
         {
-            double target = _o.Loop ? (double)f / frames : (frames == 1 ? 0 : (double)f / (frames - 1));
+            double target = Target(f);
             while (j < d && arc[j] < target)
                 j++;
             double w = Math.Clamp((target - arc[j - 1]) / Math.Max(arc[j] - arc[j - 1], 1e-12), 0, 1);
@@ -146,18 +185,24 @@ public sealed class PathBuilder
             Fps = _o.Fps,
             Loop = _o.Loop,
             Aspect = _scorer.Aspect,
-            Keyframes = keys.Select(k => new PathKeyframe { Id = k.id, Coeffs = k.map.ToArray() }).ToList(),
+            Keyframes = keys.Select((k, i) => new PathKeyframe { Id = k.id, Coeffs = k.map.ToArray(), Frame = Math.Round(keyFrames[i], 3) }).ToList(),
             ControlPoints = ctrl,
         };
+        CameraTrack? track = _o.Camera is { IsIdentity: false } plan ? plan.Build(keyFrames) : null;
         var maps = new List<QuadraticMap>(frames);
         var views = new List<(Vector2, float)>(frames);
         for (int f = 0; f < frames; f++)
         {
             float[] c = spline.At(fu[f]);
-            float h = (float)Math.Exp(lh[f]);
-            file.Frames.Add(new PathFrame { U = Math.Round(fu[f], 6), Coeffs = c, View = new[] { (float)cx[f], (float)cy[f], h } });
+            float h = (float)Math.Exp(lh[f]), x = (float)cx[f], y = (float)cy[f];
+            if (track != null)
+            {
+                CamView v = track.Evaluate(f, new CamView(cx[f], cy[f], Math.Exp(lh[f])));
+                (x, y, h) = ((float)v.Cx, (float)v.Cy, (float)v.Hh);
+            }
+            file.Frames.Add(new PathFrame { U = Math.Round(fu[f], 6), Coeffs = c, View = new[] { x, y, h } });
             maps.Add(QuadraticMap.FromArray(c));
-            views.Add((new Vector2((float)cx[f], (float)cy[f]), h));
+            views.Add((new Vector2(x, y), h));
         }
 
         // Diagnostics: score every frame in its actual (smoothed) camera view.
@@ -178,10 +223,25 @@ public sealed class PathBuilder
         return (file, dense);
     }
 
+    private Spline NewSpline(List<float[]> ctrl) => new(ctrl, _o.Loop, _o.Alpha, _o.Linear);
+
+    /// <summary>Frame position where the piecewise-linear frame-to-arc mapping reaches <paramref name="arc"/>.</summary>
+    private static double FrameAt(List<(double f, double arc)> anchors, double arc)
+    {
+        for (int a = 0; a < anchors.Count - 1; a++)
+            if (arc <= anchors[a + 1].arc || a == anchors.Count - 2)
+            {
+                var (f0, a0) = anchors[a];
+                var (f1, a1) = anchors[a + 1];
+                return a1 > a0 ? f0 + (arc - a0) / (a1 - a0) * (f1 - f0) : f0;
+            }
+        return anchors[^1].f;
+    }
+
     /// <summary>Score the spline at ProbesPerSegment points per segment (auto-framed).</summary>
     private (float[] segMin, float deadFrac, float mean) Scan(List<float[]> ctrl)
     {
-        var spline = new Spline(ctrl, _o.Loop);
+        var spline = NewSpline(ctrl);
         int segs = spline.SegmentCount;
         var maps = new List<QuadraticMap>(segs * ProbesPerSegment);
         for (int s = 0; s < segs; s++)

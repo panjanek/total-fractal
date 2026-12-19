@@ -1,24 +1,29 @@
 namespace TotalFractal.Cli.Paths;
 
 /// <summary>
-/// Centripetal Catmull-Rom spline through N-dimensional control points (here the 12 coefficients).
-/// Passes through every control point, C1-continuous, and - unlike uniform Catmull-Rom - never
-/// overshoots or loops between unevenly spaced points. Parameter u runs over [0, SegmentCount];
+/// Catmull-Rom spline through N-dimensional control points (here the 12 coefficients), centripetal by
+/// default (alpha 0.5): passes through every control point, C1-continuous, and - unlike uniform
+/// Catmull-Rom (alpha 0) - never overshoots or loops between unevenly spaced points. Alpha 1 is chordal;
+/// <c>linear</c> joins the points with straight segments instead. Parameter u runs over [0, SegmentCount];
 /// segment s spans control points s .. s+1. A closed spline also joins the last point back to the first.
 /// </summary>
 public sealed class Spline
 {
     private readonly IReadOnlyList<float[]> _p;
+    private readonly double _alpha;
+    private readonly bool _linear;
 
     public bool Closed { get; }
     public int SegmentCount => Closed ? _p.Count : _p.Count - 1;
 
-    public Spline(IReadOnlyList<float[]> points, bool closed)
+    public Spline(IReadOnlyList<float[]> points, bool closed, double alpha = 0.5, bool linear = false)
     {
         if (points.Count < 2)
             throw new ArgumentException("A spline needs at least two control points.");
         _p = points;
         Closed = closed;
+        _alpha = alpha;
+        _linear = linear;
     }
 
     public float[] At(double u)
@@ -28,10 +33,12 @@ public sealed class Spline
         double t = Math.Clamp(u - s, 0.0, 1.0);
 
         float[] p1 = Point(s), p2 = Point(s + 1);
+        if (_linear)
+            return Lerp(p1, p2, (float)t);
         float[] p0 = Closed || s > 0 ? Point(s - 1) : Mirror(p1, p2);
         float[] p3 = Closed || s + 2 < _p.Count ? Point(s + 2) : Mirror(p2, p1);
 
-        // Barry-Goldman pyramid with knot spacing |dP|^0.5 (centripetal).
+        // Barry-Goldman pyramid with knot spacing |dP|^alpha.
         double t0 = 0;
         double t1 = t0 + Knot(p0, p1);
         double t2 = t1 + Knot(p1, p2);
@@ -57,7 +64,8 @@ public sealed class Spline
         return _p[Closed ? ((i % n) + n) % n : Math.Clamp(i, 0, n - 1)];
     }
 
-    private static double Knot(float[] a, float[] b) => Math.Sqrt(Distance(a, b)) + 1e-6;
+    private double Knot(float[] a, float[] b)
+        => (_alpha == 0.5 ? Math.Sqrt(Distance(a, b)) : Math.Pow(Distance(a, b), _alpha)) + 1e-6;
 
     private static float[] Mirror(float[] about, float[] other)
     {

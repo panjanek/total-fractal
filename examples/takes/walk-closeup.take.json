@@ -1,0 +1,40 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "walk-closeup",
+  "description": "Orbit view: a random walk around one strange attractor. The camera follows the auto framing, glides into a close-up from 2 to 4 s, holds it until 5 s and returns to following by 7 s.",
+  "mode": "orbits",
+  "duration": 8,
+  "seed": 2,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-1-161672",
+      "coeffs": [-0.8325505657273115, 0.9357943015805419, 0.3404657639285856, 0.8989176927595017, 0.9666604376242778, 0.7043106635586873, -0.7915245180910101, 0.4099629472987553, 0.18120782551411913, -0.7078607974144914, 0.547086482191033, 1.0090050793294818]
+    },
+    "speed": 0.15
+  },
+  "camera": {
+    "type": "keys",
+    "keys": [
+      {
+        "t": 2,
+        "view": "auto"
+      },
+      {
+        "t": 4,
+        "view": [-0.35, -0.75, 0.3]
+      },
+      {
+        "t": 5,
+        "view": [-0.35, -0.75, 0.3]
+      },
+      {
+        "t": 7,
+        "view": "auto"
+      }
+    ]
+  },
+  "look": {
+    "palette": "ember"
+  }
+}

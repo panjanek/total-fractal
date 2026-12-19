@@ -1,0 +1,298 @@
+using System.Reflection;
+using OpenTK.Mathematics;
+using TotalFractal.Cli.Output;
+using TotalFractal.Cli.Paths;
+using TotalFractal.Cli.Search;
+using TotalFractal.Model;
+
+namespace TotalFractal.Cli.Recipes;
+
+public sealed record BakeResult(BakeSpec Spec, PathFile Path, List<DenseSample>? Dense);
+
+/// <summary>
+/// Turns a resolved recipe into a bake (per-frame coefficients, camera and exposure), with the same
+/// builders the 'path' command uses: the escape keyframe spline (repair, pacing, auto camera) and the
+/// orbit walk / loop / tour. The look settings of the recipe are stored too, so 'frames' can render a
+/// bake on its own.
+/// </summary>
+public static class Baker
+{
+    public static BakeResult Bake(BakeSpec spec, TakeRecipe recipe, Action<string> log)
+    {
+        BakeResult b = spec.IsOrbits ? BakeOrbits(spec, log) : BakeEscape(spec, log);
+        b.Path.Render = TakeResolver.EscapeRender(recipe);
+        if (spec.IsOrbits)
+        {
+            b.Path.Panel = PathFile.PanelOrbits;
+            b.Path.Orbits = TakeResolver.OrbitRender(recipe, 64f);
+            b.Path.Render.MaxIterations = new RenderSettings().MaxIterations;
+        }
+        return b;
+    }
+
+    /// <summary>Write the bake, its thumbnail strip and (escape) its dense-sample diagnostics next to it.</summary>
+    public static void Save(BakeResult b, string outPath, Action<string> log)
+    {
+        b.Path.Save(outPath);
+        string stem = OutputStem(outPath);
+        if (b.Spec.IsOrbits)
+        {
+            PathStrips.Orbits(b.Path, stem + "_strip.png");
+            log($"wrote {outPath}, {stem}_strip.png");
+            return;
+        }
+        using var scorer = new Scorer(b.Spec.Aspect, maxIterations: b.Spec.ScoreMaxIter);
+        PathStrips.Escape(scorer, b.Path, stem + "_strip.png");
+        if (b.Dense != null)
+        {
+            PathBuilder.WriteDenseCsv(stem + "_dense.csv", b.Dense);
+            log($"wrote {outPath}, {stem}_strip.png, {stem}_dense.csv");
+        }
+        else
+            log($"wrote {outPath}, {stem}_strip.png");
+    }
+
+    /// <summary>"dir/x.bake.json" or "dir/x.json" -> "dir/x".</summary>
+    public static string OutputStem(string outPath)
+    {
+        string full = Path.GetFullPath(outPath);
+        string name = Path.GetFileName(full);
+        foreach (string ext in new[] { ".bake.json", ".json" })
+            if (name.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+            {
+                name = name[..^ext.Length];
+                break;
+            }
+        return Path.Combine(Path.GetDirectoryName(full) ?? ".", name);
+    }
+
+    public static BakeSource Source(string recipe, BakeSpec spec) => new()
+    {
+        Recipe = recipe,
+        Hash = spec.Hash(),
+        Tool = ToolVersion(),
+        Baked = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+    };
+
+    /// <summary>"tfractal 1.0.0+abcdef123456" (the SDK embeds the git commit in the informational version).</summary>
+    public static string ToolVersion()
+    {
+        string v = typeof(Baker).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
+        int plus = v.IndexOf('+');
+        if (plus >= 0 && v.Length > plus + 13)
+            v = v[..(plus + 13)];
+        return "tfractal " + v;
+    }
+
+    private static List<(string id, QuadraticMap map)> Maps(BakeSpec spec)
+        => spec.Keys.Select(k => (k.Id, QuadraticMap.FromArray(k.Coeffs.Select(v => (float)v).ToArray()))).ToList();
+
+    private static BakeResult BakeEscape(BakeSpec spec, Action<string> log)
+    {
+        var keys = Maps(spec);
+        log("keyframes: " + string.Join(" ", keys.Select(x => x.id)));
+        CameraPlan plan = spec.CameraPlan();
+        using var scorer = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
+        if (spec.Motion == "static")
+            return new BakeResult(spec, EscapeStatic(spec, keys[0], scorer, plan, log), null);
+
+        var o = new PathOptions
+        {
+            Frames = spec.Frames,
+            Fps = spec.Fps,
+            Loop = spec.Closed,
+            Dead = (float)spec.Dead,
+            RepairPasses = spec.RepairPasses,
+            Pace = (float)spec.Pace,
+            CameraSmoothSeconds = (float)spec.CamSmooth,
+            Seed = spec.Seed,
+            Alpha = spec.Alpha,
+            Linear = spec.Spline == "linear",
+            PinFrames = spec.Keys.Any(k => k.T != null) ? spec.Keys.Select(k => k.T is { } t ? spec.FrameOf(t) : double.NaN).ToArray() : null,
+            Camera = plan.IsIdentity ? null : plan,
+        };
+        var (path, dense) = new PathBuilder(scorer, o, log).Build(keys);
+        return new BakeResult(spec, path, dense);
+    }
+
+    private static PathFile EscapeStatic(BakeSpec spec, (string id, QuadraticMap map) key, Scorer scorer, CameraPlan plan, Action<string> log)
+    {
+        ScoredView auto = scorer.Evaluate(new[] { key.map })[0];
+        CameraTrack track = plan.Build(new[] { 0.0 });
+        float[] c = key.map.ToArray();
+        var path = new PathFile
+        {
+            Fps = spec.Fps,
+            Aspect = spec.Aspect,
+            Keyframes = new() { new PathKeyframe { Id = key.id, Coeffs = c, Frame = 0 } },
+            ControlPoints = new() { c },
+        };
+        var views = new List<(Vector2, float)>(spec.Frames);
+        for (int f = 0; f < spec.Frames; f++)
+        {
+            CamView v = track.Evaluate(f, new CamView(auto.Center.X, auto.Center.Y, auto.HalfHeight));
+            path.Frames.Add(new PathFrame { U = 0, Coeffs = (float[])c.Clone(), View = new[] { (float)v.Cx, (float)v.Cy, (float)v.Hh } });
+            views.Add((new Vector2((float)v.Cx, (float)v.Cy), (float)v.Hh));
+        }
+        var inView = scorer.EvaluateInViews(path.Frames.Select(_ => key.map).ToList(), views);
+        for (int f = 0; f < spec.Frames; f++)
+            path.Frames[f].Score = (float)Math.Round(inView[f].metrics.Score, 3);
+        log($"static: {spec.Frames} frames of {key.id}, score {auto.Score:F2} auto-framed");
+        return path;
+    }
+
+    private static AttractorStats StartStats(double[] c, double aspect, string id)
+    {
+        AttractorStats s = AttractorAnalysis.Quick(c, aspect);
+        if (!s.Chaotic)
+            throw new CliException($"{id}: {OrbitOutput.Describe(s)} - not a strange attractor to start from.");
+        return s;
+    }
+
+    private static BakeResult BakeOrbits(BakeSpec spec, Action<string> log)
+    {
+        double aspect = spec.Aspect, fps = spec.Fps;
+        int frames = spec.Frames;
+        double step = spec.Speed / fps;
+        var os = new OrbitSettings { Transient = spec.Transient, Plotted = spec.Plotted, RngSeed = spec.RngSeed };
+        CameraPlan plan = spec.CameraPlan();
+        if (spec.Motion != "static")
+            log($"{spec.Motion}: " + string.Join(" ", spec.Keys.Select(k => k.Id)));
+
+        var path = new PathFile
+        {
+            Fps = fps,
+            Aspect = (float)aspect,
+            Panel = PathFile.PanelOrbits,
+            Keyframes = spec.Keys.Select(k => new PathKeyframe { Id = k.Id, Coeffs = k.Coeffs.Select(v => (float)v).ToArray(), Frame = 0 }).ToList(),
+        };
+
+        int unusable;
+        CameraTrack? Track(IReadOnlyList<double> keyFrames) => plan.IsIdentity ? null : plan.Build(keyFrames);
+        double[] c0 = spec.Keys[0].Coeffs;
+        switch (spec.Motion)
+        {
+            case "walk":
+            {
+                var rule = OrbitPaths.DefaultRule(StartStats(c0, aspect, spec.Keys[0].Id), spec.MinFill, spec.MinLyapunov);
+                var walk = OrbitPaths.Walk(c0, frames, step, spec.Jitter, rule, aspect, new Random(spec.Seed));
+                log($"walk: {frames} frames, length {walk.Length:F2}, net displacement {walk.Displacement:F2} " +
+                    $"(coefficient units), {walk.Turns} turns away from the edge, {walk.DeadEnds} dead ends");
+                path.Frames = OrbitPaths.Finish(walk.Frames, fps, false, aspect, spec.CamSmooth, rule, os, out unusable, Track(new[] { 0.0 }));
+                break;
+            }
+            case "loop":
+            {
+                var rule = OrbitPaths.DefaultRule(StartStats(c0, aspect, spec.Keys[0].Id), spec.MinFill, spec.MinLyapunov);
+                var (r, u, v) = OrbitPaths.BestLoop(c0, spec.Planes, rule, aspect, new Random(spec.Seed));
+                r *= spec.Scale;
+                while (r > 0.005 && !OrbitPaths.LoopUsable(c0, u, v, r, 600, rule, aspect))
+                    r *= 0.9;
+                if (r <= 0.005)
+                    throw new CliException("No usable loop around this attractor (it sits right next to a periodic window or escape); try a walk or another seed.");
+                log($"loop: radius {r:F3} (coefficient units, best of {spec.Planes} planes, checked at 600 points)");
+                var coeffs = Enumerable.Range(0, frames).Select(f => OrbitPaths.OnCircle(c0, u, v, r, 2 * Math.PI * f / frames)).ToList();
+                path.Loop = true;
+                path.Frames = OrbitPaths.Finish(coeffs, fps, true, aspect, spec.CamSmooth, rule, os, out unusable, Track(new[] { 0.0 }));
+                break;
+            }
+            case "static":
+            {
+                AttractorStats st = AttractorAnalysis.Quick(c0, aspect);
+                log($"static: {spec.Keys[0].Id} - {OrbitOutput.Describe(st)}");
+                var rule = OrbitPaths.DefaultRule(st);
+                var coeffs = Enumerable.Range(0, frames).Select(_ => (double[])c0.Clone()).ToList();
+                path.Frames = OrbitPaths.Finish(coeffs, fps, false, aspect, spec.CamSmooth, rule, os, out unusable, Track(new[] { 0.0 }));
+                break;
+            }
+            default:
+                path.Frames = Tour(spec, step, os, plan, path, log, out unusable);
+                break;
+        }
+        log(unusable == 0
+            ? "every frame has a usable attractor"
+            : $"{unusable} of {path.Frames.Count} frames are not usable by the orbit test (most still render fine; rendering dissolves over any that pop)");
+        return new BakeResult(spec, path, null);
+    }
+
+    /// <summary>
+    /// Segment start frame of every tour key: pinned keys at their time, the others evenly between
+    /// pinned neighbours (without pins: i x (frames / keys), as the 'path' command always did).
+    /// </summary>
+    private static int[] TourStarts(BakeSpec spec)
+    {
+        int k = spec.Keys.Count;
+        var starts = new int[k + 1];
+        starts[k] = spec.Frames;
+        var anchors = new List<int> { 0 };
+        for (int i = 1; i < k; i++)
+            if (spec.Keys[i].T is { } t)
+            {
+                starts[i] = (int)Math.Round(spec.FrameOf(t));
+                anchors.Add(i);
+            }
+        anchors.Add(k);
+        for (int a = 0; a < anchors.Count - 1; a++)
+        {
+            int ia = anchors[a], ib = anchors[a + 1], fa = starts[ia], fb = starts[ib];
+            for (int i = ia + 1; i < ib; i++)
+                starts[i] = fa + (i - ia) * ((fb - fa) / (ib - ia));
+        }
+        return starts;
+    }
+
+    /// <summary>
+    /// One walk per key, laid end to end. The first xfade seconds of each segment after the first
+    /// cross-dissolve from the previous walk (which runs on for those frames) into the new one.
+    /// </summary>
+    private static List<PathFrame> Tour(BakeSpec spec, double step, OrbitSettings os, CameraPlan plan, PathFile path,
+                                        Action<string> log, out int unusable)
+    {
+        double aspect = spec.Aspect, fps = spec.Fps;
+        int k = spec.Keys.Count, frames = spec.Frames;
+        int[] starts = TourStarts(spec);
+        var lens = Enumerable.Range(0, k).Select(i => starts[i + 1] - starts[i]).ToArray();
+        int minSeg = lens.Min();
+        if (minSeg < 4)
+            throw new CliException($"{frames} frames are too few for {k} keys (or two pinned keys are too close).");
+        int x = Math.Clamp((int)Math.Round(spec.Xfade * fps), 0, minSeg / 2);
+        CameraTrack? track = plan.IsIdentity ? null : plan.Build(starts.Take(k).Select(s => (double)s).ToArray());
+        for (int i = 0; i < k; i++)
+            path.Keyframes[i].Frame = starts[i];
+
+        var walks = new List<List<PathFrame>>();
+        unusable = 0;
+        for (int i = 0; i < k; i++)
+        {
+            double[] c = spec.Keys[i].Coeffs;
+            var rule = OrbitPaths.DefaultRule(StartStats(c, aspect, spec.Keys[i].Id), spec.MinFill, spec.MinLyapunov);
+            int len = lens[i] + (i < k - 1 ? x : 0);
+            var walk = OrbitPaths.Walk(c, len, step, spec.Jitter, rule, aspect, new Random(spec.Seed + 7919 * i));
+            log($"  {spec.Keys[i].Id}: {len} frames, length {walk.Length:F2}, {walk.Turns} turns");
+            walks.Add(OrbitPaths.Finish(walk.Frames, fps, false, aspect, spec.CamSmooth, rule, os, out int bad, track, starts[i]));
+            unusable += bad;
+        }
+
+        var result = new List<PathFrame>(frames);
+        for (int i = 0; i < k; i++)
+            for (int j = 0; j < lens[i]; j++)
+            {
+                PathFrame f;
+                if (i > 0 && j < x)
+                {
+                    f = walks[i - 1][lens[i - 1] + j];
+                    PathFrame g = walks[i][j];
+                    float t = (j + 0.5f) / x;
+                    f.Mix = new PathMix { Coeffs = g.Coeffs, View = g.View, Exposure = g.Exposure, W = t * t * (3f - 2f * t) };
+                }
+                else
+                    f = walks[i][j];
+                f.U = i + (double)j / lens[i];
+                result.Add(f);
+            }
+        log(spec.Keys.Any(q => q.T != null)
+            ? $"tour: {k} segments of {string.Join(", ", lens.Select(l => $"{l / fps:F1}"))} s with {x}-frame cross-dissolves"
+            : $"tour: {k} segments of ~{frames / k / fps:F1}s with {x}-frame cross-dissolves");
+        return result;
+    }
+}

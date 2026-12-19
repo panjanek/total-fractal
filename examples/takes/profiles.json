@@ -1,0 +1,11 @@
+{
+  "$schema": "./tfractal.profiles.schema.json",
+  "proof": {
+    "width": 960,
+    "ppp": 32,
+    "every": 2
+  },
+  "final": {
+    "crf": 16
+  }
+}

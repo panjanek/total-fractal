@@ -39,7 +39,8 @@ tfractal frames --path runs/p1/path.json --width 1920 --height 1080 --ss 3 --vid
 tfractal frames --path runs/p1/path.json --width 3840 --height 2160 --ss 3 --out runs/p1/frames_4k
 ```
 
-`tfractal help` lists every command and option. Other commands: `render` (one still of any panel,
+`tfractal help` lists every command and option. For a final video made of several scenes, describe
+each scene as a recipe instead (see [Recipes](#recipes-one-file-per-camera-take) below). Other commands: `render` (one still of any panel,
 auto-framed by default), `score` (rate coefficient sets you found in the GUI and get a `--view` for
 them), `bench` (render timings).
 
@@ -146,3 +147,112 @@ tfractal render --panel orbits --coeffs a1,...,a12 --width 1920 --height 1080 --
   render fine, because the many seeds show the long chaotic transient.
 - **Speed** (Arc 140T, 64 points per pixel): 720p ~50 ms per frame (a 20 s video renders in ~40 s
   including encoding), 1080p ~110 ms, 4K ~560 ms (`tfractal bench`).
+
+## Recipes: one file per camera take
+
+A recipe (`*.take.json`) holds everything that defines one take: mode, keyframes or motion, camera,
+colours and timing. It holds only what you ask for, never per-frame data. Rendering quality lives in
+profiles, so the same take renders the same picture at 720p preview and at 4K.
+
+```powershell
+tfractal recipe check examples/takes/walk-closeup.take.json   # validate, rate the keys, print the timeline
+tfractal take examples/takes/walk-closeup.take.json            # bake if needed, render walk-closeup_preview.mp4
+tfractal take examples/takes/walk-closeup.take.json --profile final
+```
+
+| File | Written by | Holds |
+|---|---|---|
+| `x.take.json` | you (or `path ... --save-recipe`) | what the take should be |
+| `x.bake.json` (+ `x_strip.png`) | `tfractal bake` / `take` | every frame's coefficients, camera and exposure, plus the recipe hash and tool version |
+| `profiles.json` (optional) | you | quality: `draft` 640, `preview` 1280, `final` 1920 and `4k` 3840 wide are built in |
+
+- **Rebuilding.** `take` re-bakes only when something that shapes the bake changed (keys, motion,
+  camera, timing, orbit sampling). It compares a hash of the resolved recipe, with every default
+  filled in, so reformatting, spelling out defaults or changing the look (palette, exposure scale)
+  never re-bakes. A key whose candidate file was regenerated with different coefficients does.
+  `--frozen` renders the existing bake whatever the recipe says; `--rebake` forces a rebuild.
+- **Units.** Times are in seconds and walk speeds in coefficient units per second. Views are centre +
+  half-height in world units. Changing fps or the output size does not change the look.
+- **Checks.** Unknown or misspelled fields, and fields that the chosen mode or motion does not use,
+  are errors. `tfractal recipe schema --out DIR` writes a JSON schema; with `"$schema"` pointing at it,
+  editors such as VS Code complete and check recipes as you type.
+- The `path` commands are front ends for recipes: they build one in memory and bake it, and
+  `--save-recipe` writes it out.
+
+A minimal recipe:
+
+```json
+{
+  "mode": "orbits",
+  "duration": 20,
+  "motion": { "type": "walk", "start": "runs/a1/attractors.csv#att-1-161672" },
+  "look": { "palette": "ember" }
+}
+```
+
+### Recipe reference
+
+Top level: `mode` (`escape` | `orbits`), `duration` (s, 30), `fps` (30), `aspect` (`"16:9"`), `seed`
+(motion seed), `motion`, `camera`, `look`, `render`, `post`, and optional `name`, `description`, `$schema`.
+
+**Keys** (in `motion.keys` or `motion.start`) are one of:
+- `"file.csv#id"`: a candidate from `search` (escape) or `search --mode attractor` (orbits), relative to the recipe;
+- a bare id, with `motion.candidates` naming the file(s);
+- a preset (`"z2"`) or 12 comma-separated numbers;
+- an object `{ "id", "ref" or "coeffs", "t", "view" }`, where `t` pins the time and `view` adds a camera key.
+
+**Motions:**
+
+| Mode | `type` | Fields (defaults) |
+|---|---|---|
+| escape | `keyframes` | `keys` (>= 2), `closed` (false), `spline` {`type`: `catmull-rom` / `linear`, `alpha` 0.5}, `pace` 0.75, `dead` 0.2, `repairPasses` 6, `scoreMaxIter` 2000 |
+| escape | `static` | `start`, `scoreMaxIter` |
+| orbits | `walk` | `start`, `speed` 0.15/s, `jitter` 0.08, `minFill` / `minLyapunov` (auto from the start) |
+| orbits | `loop` | `start`, `planes` 12, `scale` 0.9, `minFill`, `minLyapunov` |
+| orbits | `tour` | `keys` (>= 2), `speed`, `jitter`, `xfade` 1 s, `minFill`, `minLyapunov` |
+| orbits | `static` | `start` |
+
+Pinned times: in `keyframes`, a key's `t` is when it is reached, and pacing by visual change
+distributes the time between pinned keys. The first key is at 0 and the last at the end, unless the
+spline is closed. In a `tour`, `t` is when that attractor's segment starts. Frame f shows time f / fps.
+
+**Camera:**
+- `type`: `auto` (default), `keys` or `fixed`.
+- `smooth` (0.5 s): smoothing of the auto camera.
+- `zoom` (1): makes the auto camera closer (> 1) or wider (< 1).
+- `keys`: `[{ "t": 2, "view": ... }]`, for type `keys`.
+- `view`: the single view, for type `fixed`.
+- `interp`: `smooth` (eased; stops at each key), `linear`, or `zoom`. `zoom` uses the van Wijk-Nuij
+  pan-and-zoom path between explicit views, which zooms out on long pans so the apparent speed stays even.
+
+A view is one of:
+- `"auto"`: follow the auto camera;
+- `[cx, cy, halfHeight]` or `{ "cx", "cy", "hh" }`;
+- `{ "rect": [x0, y0, x1, y1], "fit": "contain" | "cover" }`: `contain` shows the whole rectangle, `cover` fills the frame with it.
+
+Between an `auto` key and an explicit one, the camera blends from following to the fixed view. With
+camera type `auto`, motion keys that have a view become camera keys, and the keys without one follow
+the auto camera. In the orbit view, exposure is measured in the final camera, so close-ups are not
+too dark.
+
+**Look** (render-time; never re-bakes):
+- `palette`: magma for escape, ice for orbits;
+- escape: `colorScale` (0.12);
+- orbits: `gamma` (1), `knee` (0.6), `exposureScale` (1).
+
+**Render:**
+- escape: `maxIter` (5000);
+- orbits: `transient` (60), `plotted` (100), `rngSeed` (12345), `cycles` (`hide`).
+
+**Post:** `dissolve` (0.5 s): cross-dissolves over flashes.
+
+**Profiles** (`profiles.json` next to the recipe, or `--profiles`): `{ "name": { "width", "height",
+"ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
+built-in's name changes only the fields it gives.
+
+`examples/takes/` has four recipes with their coefficients inline:
+- `julia-pinned`: escape keyframes with a pinned, framed key;
+- `walk-closeup`: a walk with camera keys;
+- `static-pan-zoom`: one attractor, zoom path;
+- `tour-pinned`: a tour with pinned segments.
+

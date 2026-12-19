@@ -31,6 +31,9 @@ public sealed class PathFile
 
     /// <summary>Sampling and tone map of the orbit view (orbit paths only).</summary>
     public OrbitSettings? Orbits { get; set; }
+    /// <summary>Where this file came from when it is a bake of a recipe (null for hand-made paths).</summary>
+    public BakeSource? Source { get; set; }
+
     public List<PathKeyframe> Keyframes { get; set; } = new();
     public List<float[]> ControlPoints { get; set; } = new();
     public List<PathFrame> Frames { get; set; } = new();
@@ -85,6 +88,23 @@ public sealed class PathKeyframe
 {
     public string Id { get; set; } = "";
     public float[] Coeffs { get; set; } = Array.Empty<float>();
+
+    /// <summary>Frame position where the path reaches this keyframe (escape: after pacing; tour: segment start).</summary>
+    public double? Frame { get; set; }
+}
+
+/// <summary>Provenance of a bake: the recipe, a hash of everything in it that shapes the bake, and the tool.</summary>
+public sealed class BakeSource
+{
+    public string Recipe { get; set; } = "";
+
+    /// <summary>Hash of the resolved, defaulted bake inputs; 'take' re-bakes when the recipe's hash differs.</summary>
+    public string Hash { get; set; } = "";
+
+    /// <summary>tfractal version and git commit that made the bake.</summary>
+    public string Tool { get; set; } = "";
+
+    public string Baked { get; set; } = "";
 }
 
 public sealed class PathFrame

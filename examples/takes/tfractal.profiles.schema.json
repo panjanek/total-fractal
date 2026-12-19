@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "tfractal render profiles",
+  "description": "Profile name -\u003E settings. Built-ins (draft, preview, final, 4k) can be overridden field by field.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "width": {
+        "type": "integer",
+        "description": "Output width in pixels.",
+        "default": 1920
+      },
+      "height": {
+        "type": "integer",
+        "description": "Output height; default width / take aspect."
+      },
+      "ss": {
+        "type": "integer",
+        "description": "escape: supersampling per axis (1..8).",
+        "default": 2
+      },
+      "ppp": {
+        "type": "number",
+        "description": "orbits: plotted points per output pixel (grain).",
+        "default": 64
+      },
+      "codec": {
+        "type": "string",
+        "description": "Video encoder: libx264 or libx265.",
+        "default": "libx264"
+      },
+      "crf": {
+        "type": "integer",
+        "description": "Video quality (lower = better, larger).",
+        "default": 18
+      },
+      "every": {
+        "type": "integer",
+        "description": "Render every Nth frame (the video keeps the take\u0027s duration).",
+        "default": 1
+      }
+    },
+    "additionalProperties": false
+  }
+}

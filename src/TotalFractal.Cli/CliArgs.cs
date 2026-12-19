@@ -14,6 +14,8 @@ public sealed class CliArgs
 {
     private readonly Dictionary<string, string?> _options = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _used = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _positionals = new();
+    private int _positionalsUsed;
 
     public string Command { get; }
 
@@ -22,7 +24,11 @@ public sealed class CliArgs
     public static CliArgs Parse(string[] argv)
     {
         var a = new CliArgs(argv[0].ToLowerInvariant());
-        for (int i = 1; i < argv.Length; i++)
+        int first = 1;
+        // Positional arguments (a subcommand, a recipe file) come before the first option.
+        while (first < argv.Length && !argv[first].StartsWith("--", StringComparison.Ordinal))
+            a._positionals.Add(argv[first++]);
+        for (int i = first; i < argv.Length; i++)
         {
             string tok = argv[i];
             if (!tok.StartsWith("--", StringComparison.Ordinal) || tok.Length < 3)
@@ -47,6 +53,13 @@ public sealed class CliArgs
         }
         return a;
     }
+
+    /// <summary>The next positional argument (before any option), or null if there is none.</summary>
+    public string? Positional()
+        => _positionalsUsed < _positionals.Count ? _positionals[_positionalsUsed++] : null;
+
+    public string RequiredPositional(string what)
+        => Positional() ?? throw new CliException($"Missing {what}.");
 
     public bool Has(string name)
     {
@@ -156,6 +169,8 @@ public sealed class CliArgs
     /// <summary>Throw if the user passed an option this command never read (typo or wrong command).</summary>
     public void EnsureAllUsed()
     {
+        if (_positionalsUsed < _positionals.Count)
+            throw new CliException($"Unexpected argument '{_positionals[_positionalsUsed]}'. Options look like --name value.");
         var unknown = _options.Keys.Where(k => !_used.Contains(k)).ToList();
         if (unknown.Count > 0)
             throw new CliException($"Unknown option(s) for '{Command}': " + string.Join(", ", unknown.Select(k => "--" + k)));

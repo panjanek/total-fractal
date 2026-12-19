@@ -1,0 +1,33 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "julia-pinned",
+  "description": "Escape view: a spline through three keyframes. Key 2 is pinned at 3 s and has its own (closer) view; the other keys follow the auto camera, so the camera eases into the close-up and back out.",
+  "mode": "escape",
+  "duration": 6,
+  "seed": 3,
+  "motion": {
+    "type": "keyframes",
+    "keys": [
+      {
+        "id": "sprott-1-2552",
+        "coeffs": [-0.08357167, -0.2835326, -0.8209663, 0.1914051, 0.2850122, 0.653541, -0.8273819, -0.2165818, -1.073168, 0.2024436, 0.9288502, 0.7747707]
+      },
+      {
+        "id": "nearz2-1-299",
+        "coeffs": [-0.1779252, 0.2343781, -0.6044703, 0.1738545, 0.02172886, -0.5941807, -1.092404, 0.0256521, -0.2053874, -0.03095249, 1.837525, 0.4351631],
+        "t": 3,
+        "view": {
+          "rect": [-2.2, -1.5, 1.8, 0.75],
+          "fit": "contain"
+        }
+      },
+      {
+        "id": "nearz2-1-599",
+        "coeffs": [0.1291714, -0.3872328, -0.1303561, 0.1110627, 0.193934, -1.222091, -0.8382891, 0.3805214, -0.08129118, -0.03819587, 1.2435, -0.1003267]
+      }
+    ]
+  },
+  "look": {
+    "palette": "inferno"
+  }
+}

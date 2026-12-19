@@ -1,0 +1,577 @@
+{
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional path or URL of the JSON schema, for editor completion (\u0027tfractal recipe schema\u0027)."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Recipe format version. Currently 1.",
+      "default": 1
+    },
+    "name": {
+      "type": "string",
+      "description": "Optional label, printed in logs."
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free text."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "escape",
+        "orbits"
+      ],
+      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like) or \u0027orbits\u0027 (point cloud of many orbits, strange attractors)."
+    },
+    "duration": {
+      "type": "number",
+      "description": "Length of the take in seconds.",
+      "default": 30
+    },
+    "fps": {
+      "type": "number",
+      "description": "Frames per second of the bake and the video.",
+      "default": 30
+    },
+    "aspect": {
+      "type": [
+        "string",
+        "number"
+      ],
+      "examples": [
+        "16:9",
+        "4:3",
+        "1:1",
+        "21:9"
+      ],
+      "description": "Aspect ratio the camera frames for: \u002216:9\u0022 or a number such as 1.7778. Profiles derive the height from it.",
+      "default": "16:9"
+    },
+    "seed": {
+      "type": "integer",
+      "description": "Motion seed: waypoint search (escape keyframes) or random walks (orbits). The orbit sampling seed is render.rngSeed.",
+      "default": 1
+    },
+    "motion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "keyframes",
+            "static",
+            "walk",
+            "loop",
+            "tour"
+          ],
+          "description": "escape: \u0027keyframes\u0027 (spline through keys) or \u0027static\u0027. orbits: \u0027walk\u0027 (random walk around one attractor), \u0027loop\u0027 (seamless circle), \u0027tour\u0027 (one walk per key joined by cross-dissolves) or \u0027static\u0027."
+        },
+        "candidates": {
+          "type": "string",
+          "description": "Candidate file(s) for bare key IDs (comma-separated; candidates.csv or attractors.csv, relative to the recipe)."
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "description": "A key: \u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022), 12 comma-separated numbers, or an object.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Label for logs and the bake (default: the candidate id)."
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 comma-separated numbers."
+                  },
+                  "coeffs": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "The 12 coefficients a1..a12 (instead of ref)."
+                  },
+                  "t": {
+                    "type": "number",
+                    "description": "Pinned time in seconds (keyframes: when the key is reached; tour: when its segment starts). Unpinned keys are paced automatically between pinned ones."
+                  },
+                  "view": {
+                    "description": "Camera view when this key is reached (adds a camera key): \u0022auto\u0022, [cx, cy, halfHeight], or {cx, cy, hh} / {rect: [x0, y0, x1, y1], fit}.",
+                    "anyOf": [
+                      {
+                        "const": "auto"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "cx": {
+                            "type": "number",
+                            "description": "Centre x."
+                          },
+                          "cy": {
+                            "type": "number",
+                            "description": "Centre y."
+                          },
+                          "hh": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Half-height in world units."
+                          },
+                          "rect": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 4,
+                            "maxItems": 4,
+                            "description": "[x0, y0, x1, y1] to show; the aspect ratio is kept with fit."
+                          },
+                          "fit": {
+                            "type": "string",
+                            "enum": [
+                              "contain",
+                              "cover"
+                            ],
+                            "description": "contain: the whole rect is visible (default); cover: the rect fills the frame."
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 numbers) or an object."
+              }
+            ]
+          },
+          "description": "keyframes, tour: the keys in order. A key is \u0022file.csv#id\u0022, a bare id (with candidates), a preset (\u0022z2\u0022), 12 comma-separated numbers, or an object {id, ref, coeffs, t, view}."
+        },
+        "start": {
+          "description": "static, walk, loop: the single key (same forms as keys).",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Label for logs and the bake (default: the candidate id)."
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 comma-separated numbers."
+                },
+                "coeffs": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "The 12 coefficients a1..a12 (instead of ref)."
+                },
+                "t": {
+                  "type": "number",
+                  "description": "Pinned time in seconds (keyframes: when the key is reached; tour: when its segment starts). Unpinned keys are paced automatically between pinned ones."
+                },
+                "view": {
+                  "description": "Camera view when this key is reached (adds a camera key): \u0022auto\u0022, [cx, cy, halfHeight], or {cx, cy, hh} / {rect: [x0, y0, x1, y1], fit}.",
+                  "anyOf": [
+                    {
+                      "const": "auto"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "cx": {
+                          "type": "number",
+                          "description": "Centre x."
+                        },
+                        "cy": {
+                          "type": "number",
+                          "description": "Centre y."
+                        },
+                        "hh": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "description": "Half-height in world units."
+                        },
+                        "rect": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 4,
+                          "maxItems": 4,
+                          "description": "[x0, y0, x1, y1] to show; the aspect ratio is kept with fit."
+                        },
+                        "fit": {
+                          "type": "string",
+                          "enum": [
+                            "contain",
+                            "cover"
+                          ],
+                          "description": "contain: the whole rect is visible (default); cover: the rect fills the frame."
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 numbers) or an object."
+            }
+          ]
+        },
+        "closed": {
+          "type": "boolean",
+          "description": "keyframes: close the spline back to the first key (seamless loop). Default false."
+        },
+        "spline": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "catmull-rom",
+                "linear"
+              ],
+              "description": "\u0027catmull-rom\u0027 (smooth, passes through every key) or \u0027linear\u0027 (straight segments).",
+              "default": "catmull-rom"
+            },
+            "alpha": {
+              "type": "number",
+              "description": "catmull-rom knot exponent: 0 uniform, 0.5 centripetal (no overshoot or self-loops), 1 chordal.",
+              "default": 0.5
+            }
+          },
+          "additionalProperties": false,
+          "description": "keyframes: spline through the keys. Default catmull-rom, alpha 0.5."
+        },
+        "pace": {
+          "type": "number",
+          "description": "keyframes: share of visual change (vs. coefficient distance) that sets the speed, 0..1. Default 0.75."
+        },
+        "dead": {
+          "type": "number",
+          "description": "keyframes: score below which a stretch counts as dead and gets waypoint repair. Default 0.2."
+        },
+        "repairPasses": {
+          "type": "integer",
+          "description": "keyframes: maximum waypoint-repair passes, 0 = plain spline. Default 6."
+        },
+        "scoreMaxIter": {
+          "type": "integer",
+          "description": "escape: iteration limit of the scoring/auto-framing renders. Default 2000."
+        },
+        "speed": {
+          "type": "number",
+          "description": "walk, tour: speed in coefficient units per second. Default 0.15."
+        },
+        "jitter": {
+          "type": "number",
+          "description": "walk, tour: random change of direction per frame. Default 0.08."
+        },
+        "minFill": {
+          "type": "number",
+          "description": "walk, loop, tour: minimum frame fill of every frame. Default: half the start\u0027s, at least 0.08."
+        },
+        "minLyapunov": {
+          "type": "number",
+          "description": "walk, loop, tour: minimum Lyapunov exponent of every frame. Default: half the start\u0027s, at most 0.05."
+        },
+        "planes": {
+          "type": "integer",
+          "description": "loop: random planes tried for the circle. Default 12."
+        },
+        "scale": {
+          "type": "number",
+          "description": "loop: share of the largest usable radius. Default 0.9."
+        },
+        "xfade": {
+          "type": "number",
+          "description": "tour: cross-dissolve between attractors, seconds. Default 1."
+        }
+      },
+      "additionalProperties": false,
+      "description": "How the 12 coefficients move.",
+      "required": [
+        "type"
+      ]
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "keys",
+            "fixed"
+          ],
+          "description": "\u0027auto\u0027 (default), \u0027keys\u0027 or \u0027fixed\u0027. Views on keyframes add camera keys in any type; with \u0027auto\u0027, keys without a view follow the auto camera.",
+          "default": "auto"
+        },
+        "smooth": {
+          "type": "number",
+          "description": "Smoothing of the auto camera (Gaussian sigma), seconds. Default 0.5.",
+          "default": 0.5
+        },
+        "zoom": {
+          "type": "number",
+          "description": "Zoom of the auto camera: 1 = auto-framed, 1.5 = 1.5x closer.",
+          "default": 1
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "number",
+                "description": "Time in seconds.",
+                "default": 0
+              },
+              "view": {
+                "description": "\u0022auto\u0022, [cx, cy, halfHeight], {cx, cy, hh} or {rect: [x0, y0, x1, y1], fit}.",
+                "anyOf": [
+                  {
+                    "const": "auto"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "cx": {
+                        "type": "number",
+                        "description": "Centre x."
+                      },
+                      "cy": {
+                        "type": "number",
+                        "description": "Centre y."
+                      },
+                      "hh": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "description": "Half-height in world units."
+                      },
+                      "rect": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "description": "[x0, y0, x1, y1] to show; the aspect ratio is kept with fit."
+                      },
+                      "fit": {
+                        "type": "string",
+                        "enum": [
+                          "contain",
+                          "cover"
+                        ],
+                        "description": "contain: the whole rect is visible (default); cover: the rect fills the frame."
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "description": "A camera key: a time and a view."
+          },
+          "description": "keys: camera keys in time order."
+        },
+        "view": {
+          "description": "fixed: the view.",
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cx": {
+                  "type": "number",
+                  "description": "Centre x."
+                },
+                "cy": {
+                  "type": "number",
+                  "description": "Centre y."
+                },
+                "hh": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Half-height in world units."
+                },
+                "rect": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "description": "[x0, y0, x1, y1] to show; the aspect ratio is kept with fit."
+                },
+                "fit": {
+                  "type": "string",
+                  "enum": [
+                    "contain",
+                    "cover"
+                  ],
+                  "description": "contain: the whole rect is visible (default); cover: the rect fills the frame."
+                }
+              }
+            }
+          ]
+        },
+        "interp": {
+          "type": "string",
+          "enum": [
+            "smooth",
+            "linear",
+            "zoom"
+          ],
+          "description": "Between two keys: \u0027smooth\u0027 (eased: stops at each key), \u0027linear\u0027, or \u0027zoom\u0027 (van Wijk-Nuij pan-and-zoom path between explicit views, eased).",
+          "default": "smooth"
+        }
+      },
+      "additionalProperties": false,
+      "description": "How the camera moves. Default: auto-framing, smoothed."
+    },
+    "look": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "type": "string",
+          "enum": [
+            "magma",
+            "inferno",
+            "ice",
+            "ember",
+            "neon",
+            "ink",
+            "viridis",
+            "gradient",
+            "monochrome",
+            "classic"
+          ],
+          "description": "Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic."
+        },
+        "colorScale": {
+          "type": "number",
+          "description": "escape: how fast the colour ramp reaches its near-set end. Default 0.12."
+        },
+        "gamma": {
+          "type": "number",
+          "description": "orbits: gamma of the tone map. Default 1."
+        },
+        "knee": {
+          "type": "number",
+          "description": "orbits: log tone-map knee. Default 0.6."
+        },
+        "exposureScale": {
+          "type": "number",
+          "description": "orbits: multiplies the baked exposure (\u003E 1 darker, \u003C 1 brighter). Default 1."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Colours and tone. Changing these never re-bakes."
+    },
+    "render": {
+      "type": "object",
+      "properties": {
+        "maxIter": {
+          "type": "integer",
+          "description": "escape: iteration limit. Default 5000."
+        },
+        "transient": {
+          "type": "integer",
+          "description": "orbits: unplotted steps per seed. Default 60. Affects the bake (exposure)."
+        },
+        "plotted": {
+          "type": "integer",
+          "description": "orbits: plotted steps per seed. Default 100. Affects the bake (exposure)."
+        },
+        "rngSeed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "orbits: sampling seed (grain pattern). Default 12345. Affects the bake (exposure)."
+        },
+        "cycles": {
+          "type": "string",
+          "enum": [
+            "hide",
+            "show"
+          ],
+          "description": "orbits: \u0027hide\u0027 drops seeds caught by an attracting cycle (default), \u0027show\u0027 keeps them as bright dots."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Mode settings that are not quality: iterations (escape), orbit sampling (orbits). Resolution, supersampling and points per pixel come from the profile."
+    },
+    "post": {
+      "type": "object",
+      "properties": {
+        "dissolve": {
+          "type": "number",
+          "description": "Cross-dissolve over flashes (bifurcations, orbits escaping for a frame), seconds; 0 = off. Default 0.5.",
+          "default": 0.5
+        }
+      },
+      "additionalProperties": false,
+      "description": "Post-processing applied while rendering."
+    }
+  },
+  "additionalProperties": false,
+  "description": "tfractal take recipe: one camera take (mode, motion, camera, look). Times in seconds.",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "tfractal take recipe",
+  "required": [
+    "mode",
+    "motion"
+  ]
+}

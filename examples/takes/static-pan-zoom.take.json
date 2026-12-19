@@ -1,0 +1,31 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "static-pan-zoom",
+  "description": "Orbit view: one attractor, no motion. A van Wijk-Nuij pan-and-zoom from the whole shape to its densest detail.",
+  "mode": "orbits",
+  "duration": 6,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-1-87739",
+      "coeffs": [0.43763996587956316, 0.17102401543921975, -0.3293741859166762, -0.2439310441929526, -0.7018149518881994, 0.9766111525598035, 1.1865007471230349, 0.3308749902671552, 0.788859714376209, -0.40762555748579354, -1.1284070312643455, -0.33757604357673604]
+    }
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0.5,
+        "view": [0.53, 0.47, 1.25]
+      },
+      {
+        "t": 5.5,
+        "view": [0.715, 1.155, 0.3]
+      }
+    ]
+  },
+  "look": {
+    "palette": "ice"
+  }
+}

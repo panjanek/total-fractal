@@ -168,7 +168,7 @@ public static class OrbitPaths
     /// <paramref name="camSmooth"/> seconds so the camera glides and the brightness does not pump.
     /// </summary>
     public static List<PathFrame> Finish(List<double[]> coeffs, double fps, bool loop, double aspect, double camSmooth,
-                                         FrameRule rule, OrbitSettings os, out int unusable)
+                                         FrameRule rule, OrbitSettings os, out int unusable, CameraTrack? camera = null, int frameOffset = 0)
     {
         int n = coeffs.Count;
         var stats = coeffs.AsParallel().AsOrdered().Select(c => AttractorAnalysis.Analyze(c, aspect, 1000, 20000, false, 6000)).ToArray();
@@ -176,8 +176,22 @@ public static class OrbitPaths
         var frames = stats.Select(s => s.Bounded && s.Frame.HalfHeight > 0 ? (OrbitView?)s.Frame : null).ToArray();
         FillGaps(frames, loop);
 
+        double sigma = Math.Max(0.0, camSmooth * fps);
+        double[] cx = Smooth(frames.Select(f => f!.Value.Cx).ToArray(), sigma, loop);
+        double[] cy = Smooth(frames.Select(f => f!.Value.Cy).ToArray(), sigma, loop);
+        double[] lh = Smooth(frames.Select(f => Math.Log(f!.Value.HalfHeight)).ToArray(), sigma, loop);
+        var views = new OrbitView[n];
+        for (int i = 0; i < n; i++)
+        {
+            var v = new CamView(cx[i], cy[i], Math.Exp(lh[i]));
+            if (camera != null)
+                v = camera.Evaluate(frameOffset + i, v);
+            views[i] = new OrbitView(v.Cx, v.Cy, v.Hh);
+        }
+
         // Exposure from a 320-wide render with the path's own transient/plotted (normalised per mean point
-        // per pixel, so it carries over to any output size and point budget).
+        // per pixel, so it carries over to any output size and point budget) - in the auto frame, or in the
+        // final view when a camera track moves away from it (zooming in spreads the points thinner).
         int ew = 320, eh = Math.Max(16, (int)Math.Round(ew / aspect));
         var exposure = new double?[n];
         using (var r = new OrbitDensityRenderer(ew, eh))
@@ -185,17 +199,12 @@ public static class OrbitPaths
             var s = new OrbitSampling { Seeds = 20_000, Transient = os.Transient, Plotted = os.Plotted, RngSeed = os.RngSeed };
             for (int i = 0; i < n; i++)
             {
-                r.Accumulate(OrbitOutput.Map(coeffs[i]), frames[i]!.Value, s);
+                r.Accumulate(OrbitOutput.Map(coeffs[i]), camera == null ? frames[i]!.Value : views[i], s);
                 double e = r.MeasureExposure();
                 exposure[i] = double.IsNaN(e) ? null : e;
             }
         }
         FillGaps(exposure, loop);
-
-        double sigma = Math.Max(0.0, camSmooth * fps);
-        double[] cx = Smooth(frames.Select(f => f!.Value.Cx).ToArray(), sigma, loop);
-        double[] cy = Smooth(frames.Select(f => f!.Value.Cy).ToArray(), sigma, loop);
-        double[] lh = Smooth(frames.Select(f => Math.Log(f!.Value.HalfHeight)).ToArray(), sigma, loop);
         double[] le = Smooth(exposure.Select(e => Math.Log(e!.Value)).ToArray(), sigma, loop);
 
         var result = new List<PathFrame>(n);
@@ -204,7 +213,7 @@ public static class OrbitPaths
             {
                 U = i,
                 Coeffs = coeffs[i].Select(v => (float)v).ToArray(),
-                View = new[] { (float)cx[i], (float)cy[i], (float)Math.Exp(lh[i]) },
+                View = new[] { (float)views[i].Cx, (float)views[i].Cy, (float)views[i].HalfHeight },
                 Exposure = (float)Math.Exp(le[i]),
                 Lyapunov = double.IsFinite(stats[i].Lyapunov) ? (float)stats[i].Lyapunov : null,
                 Fill = (float)stats[i].Fill,
