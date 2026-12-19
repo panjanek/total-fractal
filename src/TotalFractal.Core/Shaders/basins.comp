@@ -1,0 +1,190 @@
+#version 430 core
+
+// Basins of attraction: every pixel is a start point of one map, coloured by the attractor its orbit
+// settles on. The census of the map's attractors comes from the CPU (BasinCensus):
+//   - attracting cycles: their points (with a capture radius eps and the cycle's contraction rate) and a
+//     grid over their bounding box that names the point whose eps disc touches each cell. An orbit that
+//     comes within eps of a cycle point is captured: it settles on that cycle.
+//   - the set (strange attractor, invariant circles): a distance field to sample orbits on it; within
+//     MaskOn cells is its neighbourhood. Bounded orbits that no cycle captures belong to it; the step
+//     they first come that close shades them, and an orbit that stays close for 'settle' steps in a row
+//     stops there.
+// Colours: each cycle's basin takes its slot's palette, bright where orbits settle fast (dark seams at the
+// basin boundaries); a cycle of period p splits its basin into p shades by the cycle point the orbit
+// lands on (phaseShade; a cycle just born by period doubling, whose points are still close, fades its
+// phases in as they part). The set's basin takes setPalette, escaping points a dim escapePalette ramp.
+// Writes packed BGRA (bytes B, G, R, A), row 0 = bottom.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std430, binding = 6) writeonly buffer Pixels { uint P[]; };
+layout(std430, binding = 7) readonly buffer CyclePoints { vec4 CP[]; };   // x, y, eps, 1 / log(1 / rate)
+layout(std430, binding = 8) readonly buffer CycleInfo { ivec4 CI[]; };    // slot, index in cycle, period, phase weight x 1000
+layout(std430, binding = 9) readonly buffer CaptureGrid { int G[]; };     // point index + 1, 0 = none
+layout(std430, binding = 10) readonly buffer SetMask { float M[]; };      // distance to the set's orbits (cells), row-major
+
+uniform ivec2 res;          // output size in pixels
+uniform ivec2 tileOffset;   // pixel offset of this dispatch (the image is rendered in tiles)
+uniform vec4 view;          // world rectangle: x0 y0 x1 y1
+uniform float a[12];
+uniform int maxIter;
+uniform int ss;             // samples per axis per pixel
+uniform vec4 gridBox;       // capture grid rectangle
+uniform int gridN;          // capture grid cells per side (0 = no cycles)
+uniform int cycleCount;     // cycle points in CP / CI
+uniform vec4 maskBox;       // set mask rectangle
+uniform int maskN;          // mask cells per side (0 = no set)
+uniform int settle;         // steps in a row on the set mask that end an orbit (0 = never)
+uniform int slotPalette[16];
+uniform int setPalette;
+uniform int escapePalette;  // -1 = black
+uniform float colorScale;   // how fast the basin shading fades with the settling time
+uniform float phaseShade;   // 0..1: how far a cycle's phases split its basin
+
+const float R2 = 1.0e6;
+const float MaskOn = 2.5;   // cells: on the set within this distance of its orbits
+const float MaskCap = 8.0;  // the distance field's cap (Basins.MaskCap)
+
+#include "palette.glsl"
+
+// -log of a contraction rate at which settling times count in full; slower cycles count them shorter.
+const float RefLog = 0.3567; // -log(0.7)
+
+vec3 cycleColor(int k, float t, int steps)
+{
+    vec4 p = CP[k];
+    ivec4 info = CI[k];
+    // Settling time in units of a cycle attracting at rate 0.7: a weakly attracting cycle (near a
+    // bifurcation) settles slowly everywhere, which would otherwise darken its whole basin.
+    t *= min(1.0, (1.0 / p.w) / RefLog);
+    float b = exp(-t * colorScale);
+    if (info.z > 1)
+    {
+        // The cycle point the orbit started out at (counting back from where it was caught), and its
+        // shade: .w packs the phase's shade (per mille) and the cycle's largest one (times 1001).
+        int phase = ((info.y - steps) % info.z + info.z) % info.z;
+        int pw = CI[k - info.y + phase].w;
+        float v = float(pw % 1001) / 1000.0, total = float(pw / 1001) / 1000.0;
+        b = (1.0 - phaseShade * total) * b + phaseShade * v;
+    }
+    return paletteRamp(0.12 + 0.62 * b, slotPalette[clamp(info.x, 0, 15)]);
+}
+
+// The set's distance field at (x, y), interpolated between cell centres.
+float maskDist(float x, float y)
+{
+    vec2 m = (vec2(x, y) - maskBox.xy) / (maskBox.zw - maskBox.xy) * float(maskN) - 0.5;
+    if (!(m.x > -1.0 && m.y > -1.0 && m.x < float(maskN) && m.y < float(maskN)))
+        return MaskCap;
+    vec2 f = clamp(m, vec2(0.0), vec2(float(maskN - 1)));
+    ivec2 i0 = ivec2(f);
+    ivec2 i1 = min(i0 + 1, ivec2(maskN - 1));
+    vec2 w = f - vec2(i0);
+    float d00 = M[i0.y * maskN + i0.x], d10 = M[i0.y * maskN + i1.x];
+    float d01 = M[i1.y * maskN + i0.x], d11 = M[i1.y * maskN + i1.x];
+    return mix(mix(d00, d10, w.x), mix(d01, d11, w.x), w.y);
+}
+
+vec3 shade(float x, float y)
+{
+    int entry = -1, run = 0;
+    float entryT = 0.0;
+    float dPrev = maskN > 0 ? maskDist(x, y) : MaskCap;
+    for (int n = 0; n < maxIter; ++n)
+    {
+        float nx = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
+        float ny = a[6] + a[7] * x + a[8] * y + a[9] * x * x + a[10] * x * y + a[11] * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2))
+        {
+            if (escapePalette < 0)
+                return vec3(0.0);
+            float sn = float(n) + 1.0 - log(0.5 * log(max(x * x + y * y, R2)) / log(1000.0)) / log(2.0);
+            return paletteRamp(0.04 + 0.22 * (1.0 - exp(-0.08 * max(sn, 0.0))), escapePalette);
+        }
+        if (gridN > 0)
+        {
+            vec2 g = (vec2(x, y) - gridBox.xy) / (gridBox.zw - gridBox.xy) * float(gridN);
+            if (g.x >= 0.0 && g.y >= 0.0 && g.x < float(gridN) && g.y < float(gridN))
+            {
+                int k = G[int(g.y) * gridN + int(g.x)] - 1;
+                if (k >= 0)
+                {
+                    vec4 p = CP[k];
+                    float d = length(vec2(x, y) - p.xy);
+                    if (d < p.z)
+                    {
+                        // Captured after n + 1 steps; the fraction of a step since it crossed eps (the
+                        // distance shrinks by the rate per step) keeps the shading free of bands.
+                        float t = float(n + 1) - clamp(log(p.z / max(d, 1.0e-30)) * p.w, 0.0, 1.0);
+                        return cycleColor(k, t, n + 1);
+                    }
+                }
+            }
+        }
+        if (maskN > 0)
+        {
+            float d = maskDist(x, y);
+            if (d < MaskOn)
+            {
+                if (entry < 0)
+                {
+                    // Reached the set after n + 1 steps; the fraction of the last step at which the distance
+                    // crossed MaskOn keeps the shading free of bands.
+                    entry = n + 1;
+                    entryT = float(n) + clamp((dPrev - MaskOn) / max(dPrev - d, 1.0e-6), 0.0, 1.0);
+                }
+                if (++run >= settle && settle > 0)
+                    break;
+            }
+            else
+                run = 0;
+            dPrev = d;
+        }
+    }
+    // Bounded after maxIter steps and never on the set: still settling onto a weakly attracting cycle
+    // (near a bifurcation). The nearest cycle point, captured when the remaining distance has shrunk to eps
+    // at the cycle's rate - which keeps the shading continuous as the rate approaches 1. (An orbit that
+    // visited the set and wandered off - the mask only samples it - stays the set's.)
+    if (cycleCount > 0 && entry < 0)
+    {
+        int best = 0;
+        float bd = 1.0e30;
+        for (int k = 0; k < cycleCount; ++k)
+        {
+            float d = length(vec2(x, y) - CP[k].xy);
+            if (d < bd)
+            {
+                bd = d;
+                best = k;
+            }
+        }
+        vec4 p = CP[best];
+        return cycleColor(best, float(maxIter) + max(0.0, log(bd / p.z)) * p.w, maxIter);
+    }
+    if (maskN == 0)
+        return vec3(0.02);   // bounded, but on no attractor the census found
+    float t = entry < 0 ? float(maxIter) : entryT;
+    return paletteRamp(0.12 + 0.5 * exp(-t * 3.0 * colorScale), setPalette);
+}
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy) + tileOffset;
+    if (px.x >= res.x || px.y >= res.y)
+        return;
+
+    int s = max(ss, 1);
+    vec3 acc = vec3(0.0);
+    for (int sy = 0; sy < s; ++sy)
+    for (int sx = 0; sx < s; ++sx)
+    {
+        float fu = (float(px.x) + (float(sx) + 0.5) / float(s)) / float(res.x);
+        float fv = (float(px.y) + (float(sy) + 0.5) / float(s)) / float(res.y);
+        acc += shade(mix(view.x, view.z, fu), mix(view.y, view.w, fv));
+    }
+    vec3 rgb = clamp(acc / float(s * s), 0.0, 1.0);
+    uvec3 c = uvec3(rgb * 255.0 + 0.5);
+    P[px.y * res.x + px.x] = c.b | (c.g << 8) | (c.r << 16) | (255u << 24);
+}

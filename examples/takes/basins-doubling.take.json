@@ -1,0 +1,35 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "basins-doubling",
+  "description": "z^2 + c with c sliding along the real axis from -0.6 to -1.3: the fixed point doubles to a 2-cycle and then a 4-cycle, keeping its colour; the phases appear as stripes that fade in.",
+  "mode": "basins",
+  "duration": 8,
+  "motion": {
+    "type": "keyframes",
+    "base": "z2",
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "keys": [
+      {
+        "set": {
+          "a1": -0.6,
+          "a7": 0.0
+        }
+      },
+      {
+        "set": {
+          "a1": -1.0,
+          "a7": 0.0
+        }
+      },
+      {
+        "set": {
+          "a1": -1.3,
+          "a7": 0.0
+        }
+      }
+    ]
+  }
+}

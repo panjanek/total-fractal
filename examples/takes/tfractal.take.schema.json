@@ -25,9 +25,10 @@
         "orbits",
         "slice",
         "lyapunov",
-        "ghost"
+        "ghost",
+        "basins"
       ],
-      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set) or \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), \u0027ghost\u0027 (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape)."
+      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set) or \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), \u0027ghost\u0027 (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape), \u0027basins\u0027 (every start point coloured by the attractor its orbit settles on: attracting cycles, the strange attractor, or escape)."
     },
     "duration": {
       "type": "number",
@@ -866,7 +867,7 @@
               }
             }
           ],
-          "description": "Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
+          "description": "Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon (basins default: the strange attractor\u0027s basin), ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
         },
         "colorScale": {
           "anyOf": [
@@ -906,7 +907,7 @@
               }
             }
           ],
-          "description": "escape and slice: how fast the colour ramp reaches its near-set end (default 0.12). lyapunov: the exponent at which chaotic colours saturate; the stable side saturates at minus twice it (default 0.5). A number or a curve."
+          "description": "escape and slice: how fast the colour ramp reaches its near-set end (default 0.12). lyapunov: the exponent at which chaotic colours saturate; the stable side saturates at minus twice it (default 0.5). basins: how fast a basin\u0027s shade fades with the steps its orbits take to settle (default 0.035; the strange attractor\u0027s basin fades three times as fast). A number or a curve."
         },
         "gamma": {
           "anyOf": [
@@ -1046,6 +1047,49 @@
           ],
           "description": "slice: palette of the set\u0027s interior, shaded by stability (default ice). lyapunov: palette of the stable side, brightest at the edge of chaos (default inferno). \u0027none\u0027: black."
         },
+        "cyclePalettes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "magma",
+              "inferno",
+              "ice",
+              "ember",
+              "neon",
+              "ink",
+              "viridis",
+              "gradient",
+              "monochrome",
+              "classic",
+              "spectral"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "basins: palettes of the cycles\u0027 basins, one per colour slot in the order cycles appear (the largest basin first); slots past the end of the list reuse it. Default [\u0022ember\u0022, \u0022ice\u0022, \u0022viridis\u0022, \u0022inferno\u0022]."
+        },
+        "escapePalette": {
+          "type": "string",
+          "enum": [
+            "none",
+            "magma",
+            "inferno",
+            "ice",
+            "ember",
+            "neon",
+            "ink",
+            "viridis",
+            "gradient",
+            "monochrome",
+            "classic",
+            "spectral"
+          ],
+          "description": "basins: palette of start points that escape, as a dim ramp (default magma); \u0027none\u0027: black."
+        },
+        "phaseShade": {
+          "type": "number",
+          "description": "basins: how far an attracting cycle of period p splits its basin into p shades, by the cycle point an orbit lands on (0 = not at all, 1 = strongest). The first split (e.g. mod 2) takes half of it, each finer one half of the rest; splits fade in as the cycle\u0027s points part. Default 0.7."
+        },
         "marker": {
           "type": "boolean",
           "description": "slice and lyapunov: draw a cross where the frame\u0027s own coefficients sit in the plane (the centre, unless the camera is fixed). Default false."
@@ -1105,7 +1149,7 @@
               }
             }
           ],
-          "description": "escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there."
+          "description": "escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there. basins: steps an orbit may take to settle (default 1000; a number or a curve)."
         },
         "minEscape": {
           "type": "integer",

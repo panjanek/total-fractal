@@ -79,7 +79,7 @@ or the preset "z2" (z^2 + c with c = 0).
 
 Commands:
   render   One still image.
-           --coeffs LIST|z2  --panel escape|coeffs|grid|orbits|ghost|slice|lyapunov  --width 1920 --height 1080  --ss 1
+           --coeffs LIST|z2  --panel escape|coeffs|grid|orbits|ghost|slice|lyapunov|basins  --width 1920 --height 1080  --ss 1
            --view cx,cy,halfHeight (default: auto-framed for escape, 0,0,2.5 otherwise)
            --maxiter 5000  --colormap magma|inferno|ice|ember|neon|ink|viridis|gradient|monochrome|classic|spectral  --color-scale 0.12  --pair 1,7 (coeffs panel)
            --thumbnails  grid: --axis 20 --points 1000 --iterations 1 --plotall --splat 1 --intensity 0.5
@@ -97,6 +97,12 @@ Commands:
              --span 1.2 (slice) / 0.3 (lyapunov) (half-height)  --start x,y (default: each map's critical point)
              --maxiter 600 / 900  --colormap magma / ice  --inside-palette ice / inferno (or none)  --marker
              --color-scale 0.12 (slice: escape ramp) / 0.5 (lyapunov: exponent at which colours saturate)
+           basins (each start point coloured by the attractor it ends on; auto-framed on the points that stay
+             bounded; prints the census of attractors):
+             --maxiter 1000  --colormap neon (the strange set)  --cycle-palettes ember,ice,viridis,inferno (one per cycle)
+             --escape-palette magma|none  --color-scale 0.035 (how fast shading fades with settling time)
+             --phase-shade 0.7 (0..1: a cycle's basin split by the point orbits settle at)
+             --settle 128 (steps in a row on the strange set that end an orbit; 0 = run to maxiter)  --census-seeds 4096
            --out render.png
 
   score    Metrics + auto-framed --view for given coefficient sets.
@@ -143,6 +149,7 @@ Commands:
              --exposure-scale 1 (> 1 darker, < 1 brighter); --ss/--maxiter are not used
            ghost paths: --ppp/--seeds/--gamma/--knee/--rng/--min-escape/--color-by/--exposure-scale/--maxiter
            slice / lyapunov paths: --inside-palette NAME|none  --marker on|off
+           basins paths: --cycle-palettes LIST --escape-palette NAME|none --phase-shade --settle
 
   take     Render a recipe: bake it when it is missing or stale, then render with a quality profile.
            tfractal take FILE.take.json  --profile draft|preview|final|4k (default preview; profiles.json next
@@ -161,8 +168,9 @@ Commands:
            maxIter, plane turn), cross-fade palettes, hold and ease at keyframes, move only some coefficients
            ("dims"), trace a shape in two coefficients (motion "curve") and fade in/out - see README.
            Modes: escape, orbits, ghost (dying attractors: "ghost": {"along", "escape" or "push"}), slice and
-           lyapunov (the last two show a "plane" of maps through each frame).
+           lyapunov (the last two show a "plane" of maps through each frame), basins (where start points end
+           up: cycles, the strange set, escape; cycles are tracked so each keeps its colour along the take).
 
-  bench    Render timings at 1080p and 4K (escape view), 720p/1080p/4K (orbit and ghost views) and 1080p/4K (slice, lyapunov).
+  bench    Render timings at 1080p and 4K (escape view), 720p/1080p/4K (orbit and ghost views) and 1080p/4K (slice, lyapunov, basins).
 """;
 }

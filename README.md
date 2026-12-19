@@ -15,12 +15,12 @@ set in the a1-a7 coefficients panel).
 
 | Project | What it is |
 |---|---|
-| `TotalFractal.Core` | Model, OpenGL pipeline (`Renderer`, `OrbitDensityRenderer`, `PlaneRenderer`), shaders, offscreen context, batched GPU evaluator, attractor analysis, coefficient planes. |
+| `TotalFractal.Core` | Model, OpenGL pipeline (`Renderer`, `OrbitDensityRenderer`, `PlaneRenderer`, `BasinsRenderer`), shaders, offscreen context, batched GPU evaluator, attractor analysis, coefficient planes, basin census. |
 | `TotalFractal` | WPF explorer (sliders, pan/zoom). Still supports `--screenshot` for single headless stills. |
 | `TotalFractal.Cli` | `tfractal.exe`: parameter search, trajectory building, frame/video rendering. |
 
 In the CLI, each kind of picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
-`ghost`, `slice` and `lyapunov`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
+`ghost`, `slice`, `lyapunov` and `basins`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
 budget), which recipe look and render fields it takes, its default palette, how to auto-frame a set
 of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
 bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
@@ -269,6 +269,76 @@ tfractal render --panel lyapunov --coeffs a1,...,a12 --axes a4,a10 --span 0.6 --
 
   Chaotic regions alias into stripes and speckle at ss 1; the final profiles use ss 3.
 
+## Basins of attraction: where each start point ends up
+
+The orbit view draws one attractor, but a map often has several at once: a fixed point, a cycle and
+a strange attractor side by side, each pulling in its own region of start points, its basin. The
+`basins` mode colours the phase plane (the orbit view's x, y) by where the orbit from each point ends up:
+
+- **Cycles** (attracting fixed points and cycles, period up to 256) take a palette each
+  (`cyclePalettes`: ember, ice, viridis, inferno, then round again). A point is brighter the sooner
+  its orbit settles (`colorScale` 0.035 per step). Settling time is counted at the cycle's own rate, so a
+  weakly attracting cycle near a bifurcation does not go dark.
+- **Phases.** A cycle of period p splits its basin into p shades by the point an orbit settles at
+  (`phaseShade` 0.7): the split mod 2 (or the period's smallest factor) first, each finer split half
+  as strong. Splits fade in as the points of a cycle born by period doubling move apart, so a doubling
+  cascade keeps its colours and only adds finer stripes.
+- **The strange set** (`palette`, neon): orbits that stay bounded on no cycle. It is one class: strange
+  attractors, invariant circles, and cycles too long to detect. Points are brighter the sooner they reach it.
+- **Escaping** points: a dim ramp of `escapePalette` by escape time (magma; `none` = black).
+
+How a frame is made:
+
+- **Census (CPU, 5-25 ms).** 2048 start points spread over the view run 1500 steps and are tested for
+  a return within 256 steps. Returning orbits are refined to their cycle, which is kept only if it
+  attracts (Jacobian test). The other bounded orbits are the set. Their orbits, sampled from early on,
+  give a distance field (512 x 512 over the set's box, ~25 ms) whose interpolated 2.5-cell contour is
+  the set's neighbourhood, with smooth edges at any zoom.
+- **Pixels (GPU).** Each pixel's orbit runs until one of these, at most `maxIter` (1000) steps:
+  - it comes within a capture radius of a cycle point (looked up in a grid);
+  - it escapes;
+  - it stays 128 steps in a row within the set's neighbourhood (`--settle`).
+
+  An orbit that is still settling at `maxIter` takes the nearest cycle's colour, with the rest of its
+  settling time extrapolated at that cycle's rate. The early exit saves about 40% and changes well
+  under 1% of pixels, mostly a one-pixel seam where a cycle's basin meets the set (orbits that linger by
+  the set before falling into the cycle). `--settle 0` runs every orbit to `maxIter`.
+- **Framing.** The auto camera frames the start points that stay bounded (a coarse grid, widened until
+  no bounded point touches its edge).
+- **Tracking (bake).**
+  - Each frame's census also starts from the previous frame's attractors.
+  - Cycles are matched from frame to frame, period doubling and halving included, so a cycle keeps its
+    palette through a take. A new cycle takes the lowest free palette.
+  - Cycles that live under 0.2 s (periodic windows inside a strange attractor) fold into the set
+    instead of blinking.
+
+  The bake log lists the periods, palettes used, births and deaths.
+- **Motions:**
+  - `keyframes` run at constant parameter speed. For example, z2 with keys in a1/a7 moves c through the
+    Mandelbrot set's bulbs, and every frame is a Julia interior split by its period.
+  - `walk`, `loop` and `tour` move around strange attractors (keys must be attractors, as in the orbit view).
+  - `curve` and `static` are exact.
+
+  `recipe check` prints each key's census.
+- **Flashes.** A cycle that loses stability hands its basin to the set at once. That is a real
+  bifurcation; the rendered flash detection dissolves over it.
+
+```powershell
+# A still, auto-framed (prints the bounded region, the census and each cycle):
+tfractal render --panel basins --coeffs a1,...,a12 --ss 2 --out basins.png
+# z^2 + c at c = -1.3: one 4-cycle, whose basin is the Julia set's interior, in four phases:
+tfractal render --panel basins --coeffs=-1.3,0,0,1,0,-1,0,0,0,0,2,0 --ss 2 --out julia-4.png
+```
+
+- **Speed** (Arc 140T; a fixed point, a 2-cycle and a strange set, `tfractal bench`):
+
+  | 1080p ss 1 | 1080p ss 3 | 4K ss 3 |
+  |---|---|---|
+  | 60-70 ms (150 ms without the early exit) | 200 ms | 0.65 s |
+
+  Each frame's set field adds ~25 ms on the CPU. A 240-frame take bakes in 1-4 s. Basin edges are fractal more often than not, so the final profiles'
+  ss 3 matters.
+
 ## Recipes: one file per camera take
 
 A recipe (`*.take.json`) holds everything that defines one take: mode, keyframes or motion, camera,
@@ -313,7 +383,7 @@ A minimal recipe:
 
 ### Recipe reference
 
-Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov`), `duration` (s, 30), `fps` (30),
+Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov` | `basins`), `duration` (s, 30), `fps` (30),
 `aspect` (`"16:9"`), `seed` (motion seed), `motion`, `camera`, `look`, `render`, `post`, `ghost` (ghost),
 `plane` (slice and lyapunov), and optional `name`, `description`, `$schema`.
 
@@ -346,6 +416,10 @@ Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov`), `durat
 | slice, lyapunov | `walk`, `loop`, `tour` | as orbits |
 | slice, lyapunov | `curve` | `shape`, `base` (z2), `dims` (a1, a7) (exact at every frame) |
 | slice, lyapunov | `static` | `start` |
+| basins | `keyframes` | `keys`, `closed`, `spline`, `ease`, `easeTime`, `dims`, `base` (constant parameter speed) |
+| basins | `walk`, `loop`, `tour` | as orbits |
+| basins | `curve` | `shape`, `base` (z2), `dims` (a1, a7) (exact at every frame) |
+| basins | `static` | `start` |
 
 - **`dims`** (e.g. `["a1", "a7"]`): only these coefficients move. Walk, loop and tour directions stay
   in them, and so do the keyframe waypoints that repair adds (the keys themselves are where you put them).
@@ -416,7 +490,10 @@ too dark.
 - ghost: `gamma` (1), `knee` (0.6), `exposureScale` (1), `colorBy` (`density` or `direction`);
 - slice: `colorScale` (0.12), `insidePalette` (ice), `marker` (false);
 - lyapunov: `colorScale` (0.5, the exponent at which colours saturate), `insidePalette` (inferno),
-  `marker` (false).
+  `marker` (false);
+- basins: `palette` (neon, the strange set), `colorScale` (0.035), `cyclePalettes` (ember, ice, viridis,
+  inferno: one per tracked cycle, round again after the last), `escapePalette` (magma, or `none`),
+  `phaseShade` (0.7, 0..1).
 
 `tfractal take` applies animated looks and fades. `frames --path x.bake.json` renders a bake with
 the look at t = 0.
@@ -431,6 +508,7 @@ curve), `span` (1.2 / 0.3), `start` (each map's critical point).
 **Render:**
 - escape: `maxIter` (5000; number or curve);
 - slice, lyapunov: `maxIter` (600 / 900; number or curve);
+- basins: `maxIter` (1000; number or curve);
 - orbits: `transient` (60), `plotted` (100), `rngSeed` (12345), `cycles` (`hide`);
 - ghost: `maxIter` (3000, a number: the bake's push search uses the same orbit length), `minEscape`
   (20), `rngSeed` (12345).
@@ -443,7 +521,7 @@ curve), `span` (1.2 / 0.3), `start` (each map's critical point).
 "ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives.
 
-`examples/takes/` has fourteen recipes with their coefficients inline:
+`examples/takes/` has eighteen recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
 - `julia-holds`: c-plane keys given by `set` on z2, waypoints kept in a1/a7, holds with eased stops, fades;
 - `julia-cardioid`: a curve motion around the main cardioid, with a palette cross-fade, an animated colour scale and fades;
@@ -457,7 +535,11 @@ built-in's name changes only the fields it gives.
 - `slice-turn`: a slice through one attractor's map, turning from a1/a7 to a4/a10;
 - `ghost-walk`: the ghost of an attractor following a walk, pushed towards its nearest crisis;
 - `ghost-dying`: one attractor dying, its median escape falling from 2000 steps to 60;
-- `ghost-tour`: a tour of three ghosts coloured by direction, each pushed its own way.
+- `ghost-tour`: a tour of three ghosts coloured by direction, each pushed its own way;
+- `basins-walk`: the basins around an attractor with a fixed point and a 2-cycle beside it, following a walk;
+- `basins-doubling`: z^2 + c with c sliding along the real axis: fixed point, 2-cycle, 4-cycle, one colour throughout;
+- `basins-zoom`: one map with a 13-cycle inside its strange set, zooming in;
+- `basins-tour`: a tour of three attractors' basins.
 
 An orbit curve, for example a small circle in a1/a7 around an attractor:
 

@@ -7,7 +7,7 @@ using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Commands;
 
-/// <summary>tfractal bench: GPU render, readback and PNG-encode timings at 1080p and 4K (escape, orbit, ghost and plane views).</summary>
+/// <summary>tfractal bench: GPU render, readback and PNG-encode timings at 1080p and 4K (escape, orbit, ghost, plane and basins views).</summary>
 public static class BenchCommand
 {
     public static int Run(CliArgs a)
@@ -137,6 +137,33 @@ public static class BenchCommand
                     pr.Render(b, e1, e2, u - hw, v - hh + 0.001 * i, u + hw, v + hh + 0.001 * i, null, buf);
                 Console.WriteLine($"{w}x{h} ss {ss} {kind.ToString().ToLowerInvariant(),-8} maxiter {iters}: {sw.Elapsed.TotalMilliseconds / n,7:F1} ms/frame");
             }
+
+        // Basins: a map with a fixed point, a 2-cycle and a strange attractor side by side, at the mode's
+        // defaults (maxiter 1000, settling on the set ends an orbit after 128 steps).
+        double[] mb = { -0.5206676800365874, 0.5097819190983575, -1.0101584906737127, -0.04728948457505999, -1.0637906871101774, 0.7184154005341303,
+                        -0.911375259473629, 0.2287662725098274, 0.03432504070658462, 0.9276607419027298, 0.10613599703932923, 0.9358314758799184 };
+        {
+            var sw = Stopwatch.StartNew();
+            OrbitView bv = Basins.BoundedFrame(mb, new OrbitView(0, 0, 2), 16.0 / 9) ?? new OrbitView(0, 0, 2);
+            double frame = sw.Elapsed.TotalMilliseconds;
+            sw.Restart();
+            BasinCensus census = Basins.Census(mb, bv.Rect(16.0 / 9));
+            double took = sw.Elapsed.TotalMilliseconds;
+            sw.Restart();
+            Basins.SetMask(mb, census.Set!.X, census.Set.Y);
+            Console.WriteLine($"basins: {census.Describe()}; bounded-region framing {frame:F0} ms, census {took:F0} ms, set mask {sw.Elapsed.TotalMilliseconds:F0} ms (a bake does each once per frame)");
+            foreach (var (w, h, ss, settle) in new[] { (1920, 1080, 1, 128), (1920, 1080, 1, 0), (1920, 1080, 3, 128), (3840, 2160, 3, 128) })
+            {
+                using var br = new BasinsRenderer(w, h) { Supersample = ss, Settle = settle };
+                var buf = new byte[br.FrameBytes];
+                br.Render(mb, census, bv, buf); // warm-up (and the set mask, kept while the census is the same)
+                int n = Math.Max(1, frames / (ss * ss * (w / 1920) * (w / 1920)));
+                sw.Restart();
+                for (int i = 0; i < n; i++)
+                    br.Render(mb, census, bv with { Cy = bv.Cy + 1e-4 * i }, buf);
+                Console.WriteLine($"{w}x{h} ss {ss} basins maxiter {br.MaxIterations}{(settle == 0 ? ", no early exit" : "")}: {sw.Elapsed.TotalMilliseconds / n,7:F1} ms/frame");
+            }
+        }
         return 0;
     }
 }

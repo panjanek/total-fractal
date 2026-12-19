@@ -1,0 +1,52 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "basins-zoom",
+  "description": "One map with an attracting 13-cycle inside its strange set (the cycle's basin in 13 phases), zooming in on the boundary between them.",
+  "mode": "basins",
+  "duration": 6,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-1-88921",
+      "coeffs": [
+        -0.7462287423881835,
+        -0.2590416050791003,
+        0.15975720088917633,
+        0.4509744405983828,
+        0.8729316147383916,
+        0.8499091496923515,
+        0.23374046601063592,
+        0.3091888956302726,
+        -1.051604551007787,
+        -0.7345117659934385,
+        0.8287546331196812,
+        -0.8068379579143775
+      ]
+    }
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": "auto"
+      },
+      {
+        "t": 5,
+        "view": [
+          -0.2,
+          -0.52,
+          0.3
+        ]
+      }
+    ]
+  },
+  "look": {
+    "cyclePalettes": [
+      "viridis"
+    ],
+    "escapePalette": "none",
+    "phaseShade": 0.9
+  }
+}

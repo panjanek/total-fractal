@@ -24,6 +24,8 @@ public static class RenderCommand
             return RunPlane(a, map, plane);
         if (panelName.Equals(PathFile.PanelGhost, StringComparison.OrdinalIgnoreCase))
             return RunGhost(a, map);
+        if (panelName.Equals(PathFile.PanelBasins, StringComparison.OrdinalIgnoreCase))
+            return RunBasins(a, map);
         Panel panel = ParsePanel(panelName);
         int w = a.Int("width", 1920), h = a.Int("height", 1080);
         int ss = a.Int("ss", 1);
@@ -300,6 +302,65 @@ public static class RenderCommand
         return 0;
     }
 
+    /// <summary>
+    /// Basins view: a census of the map's attractors in the view (auto: the region of start points that stay
+    /// bounded), then every start point coloured by the one its orbit settles on.
+    /// </summary>
+    private static int RunBasins(CliArgs a, QuadraticMap map)
+    {
+        int w = a.Int("width", 1920), h = a.Int("height", 1080), ss = a.Int("ss", 1);
+        double aspect = (double)w / h;
+        BasinsMode mode = ViewModes.Basins;
+        var settings = new RenderSettings
+        {
+            MaxIterations = a.Int("maxiter", mode.DefaultMaxIter),
+            ColorMap = a.ColorMap("colormap", mode.DefaultPalette(new Recipes.TakeRecipe())),
+            ColorScale = a.Float("color-scale", (float)mode.DefaultColorScale),
+        };
+        var bs = new BasinsSettings
+        {
+            CyclePalettes = a.Str("cycle-palettes") is { } cp
+                ? cp.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(n => BasinsMode.PaletteId(n, "--cycle-palettes")).ToArray()
+                : BasinsMode.DefaultCyclePalettes,
+            EscapePalette = a.Str("escape-palette") is { } ep ? PlaneMode.InsideId(ep, "unknown escape palette") : BasinsMode.DefaultEscapePalette,
+            PhaseShade = a.Float("phase-shade", BasinsRenderer.DefaultPhaseShade),
+            Settle = a.Int("settle", BasinsRenderer.DefaultSettle),
+        };
+        int censusSeeds = a.Int("census-seeds", 4096);
+        float[]? view = a.Floats("view", 3);
+        string outPath = a.Str("out", "render.png");
+        a.EnsureAllUsed();
+        if (bs.CyclePalettes.Length == 0 || bs.PhaseShade is < 0 or > 1 || bs.Settle < 0 || censusSeeds < 16)
+            throw new CliException("--cycle-palettes needs a palette, --phase-shade 0..1, --settle >= 0, --census-seeds >= 16.");
+
+        double[] c = Coeffs64(map);
+        var sw = Stopwatch.StartNew();
+        OrbitView vw;
+        if (view != null)
+            vw = OrbitOutput.View(view);
+        else
+        {
+            vw = Basins.BoundedFrame(c, BasinsMode.StartBox(c, aspect), aspect)
+                 ?? throw new CliException("every start point escapes (no bounded attractor); give --view to look anyway.");
+            Console.WriteLine($"bounded region: --view {F((float)vw.Cx)},{F((float)vw.Cy)},{F((float)vw.HalfHeight)}");
+        }
+        BasinCensus census = Basins.Census(c, vw.Rect(aspect), censusSeeds);
+        BasinsBake.Track(null, census, vw.HalfHeight);
+        Console.WriteLine($"attractors ({sw.ElapsedMilliseconds} ms): {census.Describe()}");
+        foreach (BasinCycle cy in census.Cycles.OrderBy(x => x.Slot))
+            Console.WriteLine($"  slot {cy.Slot}: period {cy.Period}, at ({F((float)cy.X[0])}, {F((float)cy.Y[0])}), contraction {cy.Rate:F3} per step, basin {cy.Share:P0}");
+
+        sw.Restart();
+        var path = new PathFile { Panel = PathFile.PanelBasins, Aspect = (float)aspect, Render = settings, Basins = bs };
+        using IModeRenderer r = mode.CreateRenderer(path, new FrameJob { Width = w, Height = h, Ss = ss });
+        var px = new byte[w * h * 4];
+        r.Render(new FrameState(map.ToArray(), OrbitOutput.ViewArray(vw), Attractors: FrameAttractors.From(census, 256)), null, px);
+        long ms = sw.ElapsedMilliseconds;
+        ScreenshotWriter.Save(px, w, h, outPath);
+        Console.WriteLine($"wrote {outPath} ({w}x{h}, {r.Describe()}, {ms} ms)");
+        return 0;
+    }
+
     /// <summary>"a1,a7" or "1,7" -> ["a1", "a7"].</summary>
     private static List<string>? Names(string? list)
         => list?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -310,7 +371,7 @@ public static class RenderCommand
         "escape" or "julia" => Panel.Escape,
         "coeffs" or "mandelbrot" => Panel.Coeffs,
         "grid" => Panel.Grid,
-        _ => throw new CliException($"--panel must be escape, coeffs, grid, orbits, slice, lyapunov or ghost (got '{s}')."),
+        _ => throw new CliException($"--panel must be escape, coeffs, grid, orbits, slice, lyapunov, ghost or basins (got '{s}')."),
     };
 
     private static double[] Coeffs64(QuadraticMap map) => map.ToArray().Select(c => (double)c).ToArray();

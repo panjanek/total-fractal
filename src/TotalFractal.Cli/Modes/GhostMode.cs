@@ -313,27 +313,8 @@ public static class GhostBake
         double sigma = Math.Max(0, spec.CamSmooth * fps);
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        // Walks, as chains of (frame, mix) slots: a tour's cross-fade starts the next walk in the mixes,
-        // and the main frames carry on with it once the fade is over. Each walk is searched and smoothed
-        // on its own, so nothing blurs across the cut between two attractors.
-        var chains = new List<List<Slot>> { new() };
-        int mainChain = 0, mixChain = -1;
-        for (int f = 0; f < n; f++)
-        {
-            PathFrame fr = path.Frames[f];
-            chains[mainChain].Add(new Slot(f, null));
-            if (fr.Mix is { } m)
-            {
-                if (mixChain < 0)
-                {
-                    chains.Add(new List<Slot>());
-                    mixChain = chains.Count - 1;
-                }
-                chains[mixChain].Add(new Slot(f, m));
-                if (f + 1 == n || path.Frames[f + 1].Mix is null)
-                    (mainChain, mixChain) = (mixChain, -1);
-            }
-        }
+        // Each walk is searched and smoothed on its own, so nothing blurs across the cut between two attractors.
+        var chains = WalkChains.Of(path).Select(c => c.Select(w => new Slot(w.F, w.Mix)).ToList()).ToList();
         bool wrap = loop && chains.Count == 1;
         foreach (var chain in chains)
             foreach (var sl in chain)

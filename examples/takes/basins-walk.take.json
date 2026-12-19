@@ -1,0 +1,29 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "basins-walk",
+  "description": "The basins around an attractor that has a fixed point and a 2-cycle beside it, following a walk: cycles are born and die as the map moves, each tracked cycle keeps its palette.",
+  "mode": "basins",
+  "duration": 8,
+  "seed": 3,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-1-167564",
+      "coeffs": [
+        -0.5206676800365874,
+        0.5097819190983575,
+        -1.0101584906737127,
+        -0.04728948457505999,
+        -1.0637906871101774,
+        0.7184154005341303,
+        -0.911375259473629,
+        0.2287662725098274,
+        0.03432504070658462,
+        0.9276607419027298,
+        0.10613599703932923,
+        0.9358314758799184
+      ]
+    },
+    "speed": 0.12
+  }
+}

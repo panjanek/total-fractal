@@ -29,8 +29,8 @@ public sealed class TakeRecipe
     [Description("Optional free text.")]
     public string? Description { get; set; }
 
-    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like), 'orbits' (point cloud of many orbits, strange attractors), 'slice' (a plane of maps through the frame's coefficients: escape time outside, stability inside, like the Mandelbrot set) or 'lyapunov' (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), 'ghost' (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape).")]
-    [SchemaEnum("escape", "orbits", "slice", "lyapunov", "ghost")] // the registered view modes (Modes.ViewModes)
+    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like), 'orbits' (point cloud of many orbits, strange attractors), 'slice' (a plane of maps through the frame's coefficients: escape time outside, stability inside, like the Mandelbrot set) or 'lyapunov' (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), 'ghost' (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape), 'basins' (every start point coloured by the attractor its orbit settles on: attracting cycles, the strange attractor, or escape).")]
+    [SchemaEnum("escape", "orbits", "slice", "lyapunov", "ghost", "basins")] // the registered view modes (Modes.ViewModes)
     public string Mode { get; set; } = "";
 
     [Description("Length of the take in seconds.")]
@@ -262,11 +262,11 @@ public sealed class CameraKey
 [Description("Colours and tone (render-time only).")]
 public sealed class LookSpec
 {
-    [Description("Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon, ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
+    [Description("Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon (basins default: the strange attractor's basin), ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
     [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
     public PaletteSpec? Palette { get; set; }
 
-    [Description("escape and slice: how fast the colour ramp reaches its near-set end (default 0.12). lyapunov: the exponent at which chaotic colours saturate; the stable side saturates at minus twice it (default 0.5). A number or a curve.")]
+    [Description("escape and slice: how fast the colour ramp reaches its near-set end (default 0.12). lyapunov: the exponent at which chaotic colours saturate; the stable side saturates at minus twice it (default 0.5). basins: how fast a basin's shade fades with the steps its orbits take to settle (default 0.035; the strange attractor's basin fades three times as fast). A number or a curve.")]
     public ValueCurve? ColorScale { get; set; }
 
     [Description("orbits, ghost: gamma of the tone map. Default 1. A number or a curve.")]
@@ -282,6 +282,17 @@ public sealed class LookSpec
     [SchemaEnum("none", "magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
     public string? InsidePalette { get; set; }
 
+    [Description("basins: palettes of the cycles' basins, one per colour slot in the order cycles appear (the largest basin first); slots past the end of the list reuse it. Default [\"ember\", \"ice\", \"viridis\", \"inferno\"].")]
+    [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
+    public List<string>? CyclePalettes { get; set; }
+
+    [Description("basins: palette of start points that escape, as a dim ramp (default magma); 'none': black.")]
+    [SchemaEnum("none", "magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
+    public string? EscapePalette { get; set; }
+
+    [Description("basins: how far an attracting cycle of period p splits its basin into p shades, by the cycle point an orbit lands on (0 = not at all, 1 = strongest). The first split (e.g. mod 2) takes half of it, each finer one half of the rest; splits fade in as the cycle's points part. Default 0.7.")]
+    public double? PhaseShade { get; set; }
+
     [Description("slice and lyapunov: draw a cross where the frame's own coefficients sit in the plane (the centre, unless the camera is fixed). Default false.")]
     public bool? Marker { get; set; }
 
@@ -293,7 +304,7 @@ public sealed class LookSpec
 [Description("Mode settings that are not quality.")]
 public sealed class RenderSpec
 {
-    [Description("escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there.")]
+    [Description("escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there. basins: steps an orbit may take to settle (default 1000; a number or a curve).")]
     public ValueCurve? MaxIter { get; set; }
 
     [Description("ghost: orbits that escape in fewer steps are not drawn (they only add haze). Default 20. Affects the bake (exposure).")]

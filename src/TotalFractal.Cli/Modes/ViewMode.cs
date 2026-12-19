@@ -22,13 +22,14 @@ public readonly record struct KeyRating(bool Usable, double Score, string Verdic
 /// One path state to draw: coefficients, camera view, and the per-frame extras some modes need (the
 /// orbit exposure, the turn of a parameter plane).
 /// </summary>
-public readonly record struct FrameState(float[] Coeffs, float[] View, float? Exposure = null, float Turn = 0f, float[]? Seeds = null)
+public readonly record struct FrameState(float[] Coeffs, float[] View, float? Exposure = null, float Turn = 0f, float[]? Seeds = null,
+                                        FrameAttractors? Attractors = null)
 {
     /// <summary>A path frame's own state.</summary>
-    public static FrameState Of(PathFrame f) => new(f.Coeffs, f.View, f.Exposure, f.Turn ?? 0f, f.Seeds);
+    public static FrameState Of(PathFrame f) => new(f.Coeffs, f.View, f.Exposure, f.Turn ?? 0f, f.Seeds, f.Attractors);
 
     /// <summary>The state a path frame cross-dissolves towards (its mix must be set).</summary>
-    public static FrameState MixOf(PathFrame f) => new(f.Mix!.Coeffs, f.Mix.View, f.Mix.Exposure, f.Turn ?? 0f, f.Mix.Seeds);
+    public static FrameState MixOf(PathFrame f) => new(f.Mix!.Coeffs, f.Mix.View, f.Mix.Exposure, f.Turn ?? 0f, f.Mix.Seeds, f.Mix.Attractors);
 }
 
 /// <summary>
@@ -124,8 +125,9 @@ public static class ViewModes
     public static readonly LyapunovMode Lyapunov = new();
 
     public static readonly GhostMode Ghost = new();
+    public static readonly BasinsMode Basins = new();
 
-    public static readonly IReadOnlyList<ViewMode> All = new ViewMode[] { Escape, Orbits, Slice, Lyapunov, Ghost };
+    public static readonly IReadOnlyList<ViewMode> All = new ViewMode[] { Escape, Orbits, Slice, Lyapunov, Ghost, Basins };
 
     public static IEnumerable<string> Names => All.Select(m => m.Name);
 

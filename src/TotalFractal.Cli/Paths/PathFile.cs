@@ -20,10 +20,11 @@ public sealed class PathFile
     /// <summary>Aspect ratio the camera framing was computed for (width / height).</summary>
     public float Aspect { get; set; } = 16f / 9f;
 
-    /// <summary>The view mode that draws the frames: "escape" (default; the Julia-like escape-time view), "orbits" (point-cloud density view), "slice" or "lyapunov" (parameter planes), "ghost" (escaping orbits).</summary>
+    /// <summary>The view mode that draws the frames: "escape" (default; the Julia-like escape-time view), "orbits" (point-cloud density view), "slice" or "lyapunov" (parameter planes), "ghost" (escaping orbits), "basins" (basins of attraction).</summary>
     public string Panel { get; set; } = PanelEscape;
 
-    public const string PanelEscape = "escape", PanelOrbits = "orbits", PanelSlice = "slice", PanelLyapunov = "lyapunov", PanelGhost = "ghost";
+    public const string PanelEscape = "escape", PanelOrbits = "orbits", PanelSlice = "slice", PanelLyapunov = "lyapunov", PanelGhost = "ghost",
+                        PanelBasins = "basins";
 
     [JsonIgnore]
     public ViewMode Mode => ViewModes.Get(Panel);
@@ -38,6 +39,9 @@ public sealed class PathFile
 
     /// <summary>Sampling and tone map of the ghost view (ghost paths only).</summary>
     public GhostSettings? Ghost { get; set; }
+
+    /// <summary>The look of the basins view (basins paths only).</summary>
+    public BasinsSettings? Basins { get; set; }
 
     /// <summary>Where this file came from when it is a bake of a recipe (null for hand-made paths).</summary>
     public BakeSource? Source { get; set; }
@@ -142,6 +146,9 @@ public sealed class PathFrame
     /// <summary>Ghost view: the area seeds are drawn from (the living attractor's frame: x, y, half-height), apart from the camera.</summary>
     public float[]? Seeds { get; set; }
 
+    /// <summary>Basins view: the map's attractors in this frame's view, with their tracked colour slots.</summary>
+    public FrameAttractors? Attractors { get; set; }
+
     /// <summary>Optional second state this frame cross-dissolves towards (tours between attractors).</summary>
     public PathMix? Mix { get; set; }
 }
@@ -154,7 +161,106 @@ public sealed class PathMix
     public float? Exposure { get; set; }
     public float? Push { get; set; }
     public float[]? Seeds { get; set; }
+    public FrameAttractors? Attractors { get; set; }
     public float W { get; set; }
+}
+
+/// <summary>
+/// A basins frame's attractors (see <see cref="TotalFractal.Model.BasinCensus"/>): its attracting cycles
+/// with their colour slots (kept from frame to frame by the bake), points on its strange set, and the
+/// shares of the start points in view that settle on each or escape.
+/// </summary>
+public sealed class FrameAttractors
+{
+    public List<FrameCycle> Cycles { get; set; } = new();
+
+    /// <summary>Points on the strange set (x0, y0, x1, y1, ...), or null when there is none.</summary>
+    public float[]? Set { get; set; }
+    public float SetShare { get; set; }
+    public float Escape { get; set; }
+
+    public TotalFractal.Model.BasinCensus ToCensus()
+    {
+        var c = new TotalFractal.Model.BasinCensus { Escape = Escape };
+        foreach (FrameCycle fc in Cycles)
+            c.Cycles.Add(new TotalFractal.Model.BasinCycle
+            {
+                Period = fc.Period,
+                X = Enumerable.Range(0, fc.Period).Select(i => (double)fc.Pts[2 * i]).ToArray(),
+                Y = Enumerable.Range(0, fc.Period).Select(i => (double)fc.Pts[2 * i + 1]).ToArray(),
+                Rate = fc.Rate,
+                Share = fc.Share,
+                Slot = fc.Slot,
+            });
+        if (Set is { Length: >= 2 } s)
+            c.Set = new TotalFractal.Model.BasinSet
+            {
+                Share = SetShare,
+                X = Enumerable.Range(0, s.Length / 2).Select(i => (double)s[2 * i]).ToArray(),
+                Y = Enumerable.Range(0, s.Length / 2).Select(i => (double)s[2 * i + 1]).ToArray(),
+            };
+        return c;
+    }
+
+    /// <summary>A census as stored in a frame (at most <paramref name="setPoints"/> points of the set).</summary>
+    public static FrameAttractors From(TotalFractal.Model.BasinCensus c, int setPoints = 64)
+    {
+        var f = new FrameAttractors { Escape = (float)c.Escape };
+        foreach (var cy in c.Cycles)
+            f.Cycles.Add(new FrameCycle
+            {
+                Slot = cy.Slot,
+                Period = cy.Period,
+                Pts = Enumerable.Range(0, cy.Period).SelectMany(i => new[] { (float)cy.X[i], (float)cy.Y[i] }).ToArray(),
+                Rate = (float)cy.Rate,
+                Share = (float)cy.Share,
+            });
+        if (c.Set is { } s)
+        {
+            int n = s.X.Length, k = Math.Min(n, setPoints);
+            f.Set = Enumerable.Range(0, k).SelectMany(i => new[] { (float)s.X[i * n / k], (float)s.Y[i * n / k] }).ToArray();
+            f.SetShare = (float)s.Share;
+        }
+        return f;
+    }
+
+    /// <summary>"2 cycles + set" for strips and logs.</summary>
+    public string Short()
+    {
+        var parts = new List<string>();
+        if (Cycles.Count > 0)
+            parts.Add(string.Join("+", Cycles.OrderBy(c => c.Slot).Select(c => c.Period == 1 ? "fp" : $"c{c.Period}")));
+        if (Set != null)
+            parts.Add("set");
+        return parts.Count == 0 ? "escape" : string.Join(" ", parts);
+    }
+}
+
+/// <summary>One attracting cycle of a basins frame: colour slot, period, points in orbit order, contraction per step.</summary>
+public sealed class FrameCycle
+{
+    public int Slot { get; set; }
+    public int Period { get; set; }
+    public float[] Pts { get; set; } = Array.Empty<float>();
+    public float Rate { get; set; }
+    public float Share { get; set; }
+}
+
+/// <summary>
+/// Basins view settings stored in a path file (overridable on the frames command line). The strange set's
+/// palette is the path's colour map, the shading rate its colour scale.
+/// </summary>
+public sealed class BasinsSettings
+{
+    /// <summary>Palettes of the cycle colour slots.</summary>
+    public int[] CyclePalettes { get; set; } = { 7, 6, 2, 5 };
+
+    /// <summary>Palette of escaping start points; -1 = black.</summary>
+    public int EscapePalette { get; set; } = 3;
+    public float PhaseShade { get; set; } = TotalFractal.Rendering.BasinsRenderer.DefaultPhaseShade;
+
+    /// <summary>Steps in a row on the set's mask that settle an orbit there (0 = run to maxiter).</summary>
+    public int Settle { get; set; } = TotalFractal.Rendering.BasinsRenderer.DefaultSettle;
 }
 
 /// <summary>

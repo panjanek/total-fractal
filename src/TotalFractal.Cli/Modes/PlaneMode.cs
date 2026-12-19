@@ -96,11 +96,11 @@ public abstract class PlaneMode : ViewMode
         }
     }
 
-    /// <summary>A palette name or "none" (-1, black).</summary>
-    public static int InsideId(string name)
+    /// <summary>A palette name or "none" (-1, black); <paramref name="unknown"/> starts the error.</summary>
+    public static int InsideId(string name, string unknown = "unknown inside palette")
         => name.Equals("none", StringComparison.OrdinalIgnoreCase) ? -1
             : Palettes.TryParse(name, out int id) ? id
-            : throw new CliException($"unknown inside palette '{name}' (none, {string.Join(", ", Palettes.All.Select(p => p.Name))}).");
+            : throw new CliException($"{unknown} '{name}' (none, {string.Join(", ", Palettes.All.Select(p => p.Name))}).");
 
     public static string InsideName(int id) => id < 0 ? "none" : Palettes.NameOf(id);
 
