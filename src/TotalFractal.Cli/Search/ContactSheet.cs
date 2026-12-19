@@ -7,15 +7,31 @@ using TotalFractal.Rendering;
 namespace TotalFractal.Cli.Search;
 
 /// <summary>
-/// Writes a grid of labelled thumbnails (escape-count images coloured with the same magma ramp as the
-/// renderer's colour map 3) - the human-in-the-loop step: scan the sheet, pick keyframe IDs.
+/// Writes a grid of labelled thumbnails - escape-count images coloured with the same magma ramp as the
+/// renderer's colour map 3, or ready-made BGRA renders (orbit view) - the human-in-the-loop step: scan
+/// the sheet, pick keyframe IDs.
 /// </summary>
 public static class ContactSheet
 {
     public static void Save(string path, IReadOnlyList<float[]> images, IReadOnlyList<string> labels,
                             int w, int h, int columns = 8, float colorScale = Renderer.DefaultColorScale)
+        => SaveCore(path, images.Count, labels, w, h, columns, (k, y, row) =>
+        {
+            float[] img = images[k];
+            for (int x = 0; x < w; x++)
+                row[x] = Colour(img[y * w + x], colorScale);
+        });
+
+    /// <summary>Contact sheet of ready-made BGRA thumbnails (bottom-up rows, e.g. orbit-view renders).</summary>
+    public static void SaveBgra(string path, IReadOnlyList<byte[]> images, IReadOnlyList<string> labels,
+                                int w, int h, int columns = 8)
+        => SaveCore(path, images.Count, labels, w, h, columns, (k, y, row) =>
+            Buffer.BlockCopy(images[k], y * w * 4, row, 0, w * 4));
+
+    // fillRow(k, y, row): ARGB of image k's row y (row 0 = bottom of the view).
+    private static void SaveCore(string path, int count, IReadOnlyList<string> labels, int w, int h, int columns,
+                                 Action<int, int, int[]> fillRow)
     {
-        int count = images.Count;
         if (count == 0)
             return;
         columns = Math.Min(columns, count);
@@ -27,7 +43,7 @@ public static class ContactSheet
         using (var g = Graphics.FromImage(bmp))
             g.Clear(Color.FromArgb(28, 28, 28));
 
-        // Thumbnails via LockBits (row 0 of an escape image is the bottom of its view -> flip).
+        // Thumbnails via LockBits (row 0 of an image is the bottom of its view -> flip).
         BitmapData data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
         try
         {
@@ -35,11 +51,9 @@ public static class ContactSheet
             for (int k = 0; k < count; k++)
             {
                 int ox = (k % columns) * cellW + pad / 2, oy = (k / columns) * cellH + pad / 2;
-                float[] img = images[k];
                 for (int y = 0; y < h; y++)
                 {
-                    for (int x = 0; x < w; x++)
-                        row[x] = Colour(img[y * w + x], colorScale);
+                    fillRow(k, y, row);
                     IntPtr dst = data.Scan0 + (oy + h - 1 - y) * data.Stride + ox * 4;
                     Marshal.Copy(row, 0, dst, w);
                 }

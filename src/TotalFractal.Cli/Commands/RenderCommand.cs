@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using OpenTK.Mathematics;
 using TotalFractal.Cli.Output;
+using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Search;
 using TotalFractal.Infrastructure;
 using TotalFractal.Model;
@@ -14,7 +15,10 @@ public static class RenderCommand
     public static int Run(CliArgs a)
     {
         QuadraticMap map = Coeffs.Parse(a.Str("coeffs", "z2"));
-        Panel panel = ParsePanel(a.Str("panel", "escape"));
+        string panelName = a.Str("panel", "escape");
+        if (panelName.Equals(PathFile.PanelOrbits, StringComparison.OrdinalIgnoreCase))
+            return RunOrbits(a, map);
+        Panel panel = ParsePanel(panelName);
         int w = a.Int("width", 1920), h = a.Int("height", 1080);
         int ss = a.Int("ss", 1);
         var settings = new RenderSettings
@@ -79,12 +83,55 @@ public static class RenderCommand
         return 0;
     }
 
+    /// <summary>
+    /// Orbit (point-cloud) view: random seeds over the view, iterated through the map, accumulated as a
+    /// density and log tone-mapped. Auto-framed from one long orbit unless --view is given.
+    /// </summary>
+    private static int RunOrbits(CliArgs a, QuadraticMap map)
+    {
+        int w = a.Int("width", 1920), h = a.Int("height", 1080);
+        int colorMap = a.ColorMap("colormap", 6);
+        float[]? view = a.Floats("view", 3);
+        OrbitSettings os = OrbitOutput.ReadOverrides(a, new OrbitSettings());
+        int? seeds = OrbitOutput.SeedsOverride(a);
+        float exposure = a.Float("exposure", float.NaN);
+        string outPath = a.Str("out", "render.png");
+        a.EnsureAllUsed();
+
+        double aspect = (double)w / h;
+        AttractorStats st = AttractorAnalysis.Analyze(map.ToArray().Select(v => (double)v).ToArray(), aspect, 1000, 20000, true, 4000);
+        Console.WriteLine("orbit from (0.05, 0.05): " + OrbitOutput.Describe(st));
+        OrbitView v;
+        if (view != null)
+            v = OrbitOutput.View(view);
+        else if (st.Bounded && st.Frame.HalfHeight > 0)
+        {
+            v = st.Frame;
+            Console.WriteLine($"auto-framed view: --view {F((float)v.Cx)},{F((float)v.Cy)},{F((float)v.HalfHeight)}");
+        }
+        else
+        {
+            v = new OrbitView(0, 0, 2.5);
+            Console.WriteLine("nothing to frame; using --view 0,0,2.5");
+        }
+
+        var sw = Stopwatch.StartNew();
+        using var r = new TotalFractal.Rendering.OrbitDensityRenderer(w, h);
+        TotalFractal.Rendering.OrbitSampling s = os.Sampling(w, h, seeds);
+        var px = new byte[r.FrameBytes];
+        double used = r.Render(map, v, s, exposure, colorMap, os.Gamma, os.Knee, px);
+        ScreenshotWriter.Save(px, w, h, outPath);
+        Console.WriteLine($"wrote {outPath} ({w}x{h}, {s.Seeds} seeds x {s.Plotted} = {s.PlottedTotal / 1e6:F0}M points, " +
+                          $"exposure {used:F1}, {sw.ElapsedMilliseconds} ms)");
+        return 0;
+    }
+
     public static Panel ParsePanel(string s) => s.ToLowerInvariant() switch
     {
         "escape" or "julia" => Panel.Escape,
         "coeffs" or "mandelbrot" => Panel.Coeffs,
         "grid" => Panel.Grid,
-        _ => throw new CliException($"--panel must be escape, coeffs or grid (got '{s}')."),
+        _ => throw new CliException($"--panel must be escape, coeffs, grid or orbits (got '{s}')."),
     };
 
     private static string F(float v) => v.ToString("G6", CultureInfo.InvariantCulture);

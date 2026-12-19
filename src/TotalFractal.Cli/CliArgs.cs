@@ -93,6 +93,16 @@ public sealed class CliArgs
             : throw new CliException($"--{name} expects a number, got '{s}'.");
     }
 
+    public double Double(string name, double fallback)
+    {
+        string? s = Str(name);
+        if (s is null)
+            return fallback;
+        return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)
+            ? v
+            : throw new CliException($"--{name} expects a number, got '{s}'.");
+    }
+
     /// <summary>Colour map as a name (magma, ice, ...) or a numeric id; see <see cref="TotalFractal.Rendering.Palettes"/>.</summary>
     public int ColorMap(string name, int fallback)
     {

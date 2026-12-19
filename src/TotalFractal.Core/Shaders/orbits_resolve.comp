@@ -1,0 +1,35 @@
+#version 430 core
+
+// Orbit (point-cloud) view, pass 2 of 2: tone mapping. Density d is the pixel's count divided by the mean
+// count per pixel (points plotted / pixels), so the picture does not depend on resolution or point
+// count. Log tone map with a knee k and an exposure q (the density that maps to full brightness):
+//   v = log(1 + d/k) / log(1 + q/k),  then gamma, then the palette.
+// Writes packed BGRA (bytes B, G, R, A in memory), row 0 = bottom.
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, binding = 5) readonly buffer Density { uint D[]; };
+layout(std430, binding = 6) writeonly buffer Pixels { uint P[]; };
+
+uniform ivec2 res;
+uniform float invMean;    // 1 / mean count per pixel (in SPLAT units)
+uniform float knee;
+uniform float exposure;
+uniform float gamma;
+uniform int colorMode;
+uniform float colorScale; // declared for palette.glsl's colormap(); unused here
+
+#include "palette.glsl"
+
+void main()
+{
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= res.x || p.y >= res.y)
+        return;
+    int i = p.y * res.x + p.x;
+    float d = float(D[i]) * invMean;
+    float v = min(1.0, log(1.0 + d / knee) / log(1.0 + exposure / knee));
+    v = pow(max(v, 0.0), gamma);
+    uvec3 c = uvec3(clamp(paletteRamp(v, colorMode), 0.0, 1.0) * 255.0 + 0.5);
+    P[i] = c.b | (c.g << 8) | (c.r << 16) | (255u << 24);
+}

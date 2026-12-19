@@ -1,0 +1,100 @@
+#version 430 core
+
+// Orbit (point-cloud) view, pass 1 of 2: density accumulation. One invocation per seed. Seeds are drawn
+// uniformly from seedBox by a hash of (rngSeed, seed index), so every frame of a video uses the same
+// random numbers: the sampling noise then moves with the picture instead of boiling. Each seed is
+// iterated `transient` steps without plotting (it settles onto the attractor), seeds caught by an
+// attracting cycle are dropped, then the next `plotted` positions are splatted bilinearly into a fixed-point counter per pixel (row 0 = bottom of the view).
+// Escaping seeds stop and contribute nothing. orbits_resolve.comp turns the counts into colour.
+
+layout(local_size_x = 256) in;
+
+layout(std430, binding = 5) buffer Density { uint D[]; }; // res.x * res.y counters, SPLAT units per point
+
+uniform float a[12];      // a1..a12
+uniform vec4 view;        // xmin ymin xmax ymax of the picture
+uniform vec4 seedBox;     // xmin ymin xmax ymax the seeds are drawn from
+uniform ivec2 res;
+uniform int seedCount;    // seeds in this dispatch
+uniform uint seedOffset;  // index of this dispatch's first seed
+uniform uint rngSeed;
+uniform int transient;
+uniform int plotted;
+uniform int cycleCheck;   // steps after the transient in which a return to the same point marks a cycle (0 = off)
+uniform float cycleEps;   // return distance for that test (map units)
+
+// Fixed-point weight of one plotted point (shared out over 4 pixels). MUST match OrbitDensityRenderer.SplatScale.
+const float SPLAT = 256.0;
+const float R2 = 1.0e8;
+
+uint pcg(uint v)
+{
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+void main()
+{
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(seedCount))
+        return;
+
+    uint h1 = pcg((seedOffset + i) ^ pcg(rngSeed));
+    uint h2 = pcg(h1 ^ 0x9E3779B9u);
+    float x = mix(seedBox.x, seedBox.z, float(h1 >> 8) * (1.0 / 16777216.0));
+    float y = mix(seedBox.y, seedBox.w, float(h2 >> 8) * (1.0 / 16777216.0));
+
+    float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
+    float a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11];
+
+    for (int n = 0; n < transient; ++n)
+    {
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2)) // escaped (also catches NaN / Inf)
+            return;
+    }
+
+    // Seeds that settled on an attracting cycle coexisting with the strange attractor would pile up into
+    // isolated bright dots: drop them. A chaotic orbit returns this close within a few steps with
+    // negligible probability (~1e-6 per seed).
+    vec2 p0 = vec2(x, y);
+    for (int n = 1; n <= cycleCheck; ++n)
+    {
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2) || distance(vec2(x, y), p0) < cycleEps)
+            return;
+    }
+
+    vec2 scale = vec2(res) / (view.zw - view.xy);
+    for (int n = 0; n < plotted; ++n)
+    {
+        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
+        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2))
+            return;
+
+        vec2 f = (vec2(x, y) - view.xy) * scale - 0.5; // pixel centres at integer + 0.5
+        if (f.x < 0.0 || f.y < 0.0 || f.x >= float(res.x - 1) || f.y >= float(res.y - 1))
+            continue;
+        ivec2 q = ivec2(f);
+        vec2 t = f - vec2(q);
+        int o = q.y * res.x + q.x;
+        uint w00 = uint((1.0 - t.x) * (1.0 - t.y) * SPLAT + 0.5);
+        uint w10 = uint(t.x * (1.0 - t.y) * SPLAT + 0.5);
+        uint w01 = uint((1.0 - t.x) * t.y * SPLAT + 0.5);
+        uint w11 = uint(t.x * t.y * SPLAT + 0.5);
+        if (w00 != 0u) atomicAdd(D[o], w00);
+        if (w10 != 0u) atomicAdd(D[o + 1], w10);
+        if (w01 != 0u) atomicAdd(D[o + res.x], w01);
+        if (w11 != 0u) atomicAdd(D[o + res.x + 1], w11);
+    }
+}

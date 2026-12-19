@@ -19,7 +19,18 @@ public sealed class PathFile
     /// <summary>Aspect ratio the camera framing was computed for (width / height).</summary>
     public float Aspect { get; set; } = 16f / 9f;
 
+    /// <summary>"escape" (default; the Julia-like escape-time view) or "orbits" (point-cloud density view).</summary>
+    public string Panel { get; set; } = PanelEscape;
+
+    public const string PanelEscape = "escape", PanelOrbits = "orbits";
+
+    [JsonIgnore]
+    public bool IsOrbits => string.Equals(Panel, PanelOrbits, StringComparison.OrdinalIgnoreCase);
+
     public RenderSettings Render { get; set; } = new();
+
+    /// <summary>Sampling and tone map of the orbit view (orbit paths only).</summary>
+    public OrbitSettings? Orbits { get; set; }
     public List<PathKeyframe> Keyframes { get; set; } = new();
     public List<float[]> ControlPoints { get; set; } = new();
     public List<PathFrame> Frames { get; set; } = new();
@@ -54,11 +65,17 @@ public sealed class PathFile
         }
         if (p is null || p.Frames.Count == 0)
             throw new CliException($"{path}: no frames.");
+        if (!p.IsOrbits && !string.Equals(p.Panel, PanelEscape, StringComparison.OrdinalIgnoreCase))
+            throw new CliException($"{path}: unknown panel '{p.Panel}' (escape or orbits).");
+        if (p.IsOrbits)
+            p.Orbits ??= new OrbitSettings();
         for (int i = 0; i < p.Frames.Count; i++)
         {
             PathFrame f = p.Frames[i];
             if (f.Coeffs is not { Length: 12 } || f.View is not { Length: 3 })
                 throw new CliException($"{path}: frame {i} needs 12 coeffs and a 3-number view.");
+            if (f.Mix != null && (f.Mix.Coeffs is not { Length: 12 } || f.Mix.View is not { Length: 3 }))
+                throw new CliException($"{path}: frame {i}'s mix needs 12 coeffs and a 3-number view.");
         }
         return p;
     }
@@ -81,4 +98,51 @@ public sealed class PathFrame
 
     /// <summary>Interestingness score of this frame in its camera view (diagnostic only).</summary>
     public float Score { get; set; }
+
+    /// <summary>Orbit view: density that maps to full brightness, smoothed along the path (null = measure per frame).</summary>
+    public float? Exposure { get; set; }
+
+    /// <summary>Orbit view diagnostics: Lyapunov exponent and frame fill of this frame's orbit.</summary>
+    public float? Lyapunov { get; set; }
+    public float? Fill { get; set; }
+
+    /// <summary>Optional second state this frame cross-dissolves towards (tours between attractors).</summary>
+    public PathMix? Mix { get; set; }
+}
+
+/// <summary>A second state blended over a frame: output = (1 - W) frame + W mix.</summary>
+public sealed class PathMix
+{
+    public float[] Coeffs { get; set; } = Array.Empty<float>();
+    public float[] View { get; set; } = Array.Empty<float>();
+    public float? Exposure { get; set; }
+    public float W { get; set; }
+}
+
+/// <summary>
+/// Orbit view settings stored in a path file (and overridable on the frames command line). The point
+/// budget is given per output pixel so that the grain stays the same at any resolution.
+/// </summary>
+public sealed class OrbitSettings
+{
+    /// <summary>Plotted points per output pixel (seeds = this x pixels / plotted). 64 = fine grain.</summary>
+    public float PointsPerPixel { get; set; } = 64f;
+
+    public int Transient { get; set; } = 60;
+    public int Plotted { get; set; } = 100;
+    public float Gamma { get; set; } = 1f;
+    public float Knee { get; set; } = TotalFractal.Rendering.OrbitDensityRenderer.DefaultKnee;
+    public uint RngSeed { get; set; } = 12345;
+
+    /// <summary>Drop seeds caught by an attracting cycle (isolated bright dots next to the attractor).</summary>
+    public bool HideCycles { get; set; } = true;
+
+    public TotalFractal.Rendering.OrbitSampling Sampling(int width, int height, int? seedsOverride = null) => new()
+    {
+        Seeds = seedsOverride ?? (int)Math.Clamp(Math.Round(PointsPerPixel * (double)width * height / Math.Max(1, Plotted)), 1000, int.MaxValue),
+        Transient = Transient,
+        Plotted = Plotted,
+        RngSeed = RngSeed,
+        HideCycles = HideCycles,
+    };
 }

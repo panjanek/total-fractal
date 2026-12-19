@@ -6,7 +6,7 @@ using TotalFractal.Model;
 
 namespace TotalFractal.Cli.Commands;
 
-/// <summary>tfractal bench: GPU render, readback and PNG-encode timings at 1080p and 4K.</summary>
+/// <summary>tfractal bench: GPU render, readback and PNG-encode timings at 1080p and 4K (escape and orbit views).</summary>
 public static class BenchCommand
 {
     public static int Run(CliArgs a)
@@ -36,6 +36,23 @@ public static class BenchCommand
                 Console.WriteLine($"{w}x{h} ss {ss}: render+readback {render,6:F1} ms/frame, PNG encode {png,5:F0} ms (single thread)");
             }
         File.Delete(tmp);
+
+        // Orbit view: a robust strange attractor at the default point budget (64 points per pixel).
+        var att = QuadraticMap.FromArray(new[] { -0.8325506f, 0.9357943f, 0.3404658f, 0.8989177f, 0.9666604f, 0.7043107f,
+                                                 -0.7915245f, 0.4099629f, 0.1812078f, -0.7078608f, 0.5470865f, 1.009005f });
+        var view = new OrbitView(-0.0287, -0.505, 0.813);
+        foreach (var (w, h) in new[] { (1280, 720), (1920, 1080), (3840, 2160) })
+        {
+            using var r = new TotalFractal.Rendering.OrbitDensityRenderer(w, h);
+            var s = new Paths.OrbitSettings().Sampling(w, h);
+            var buf = new byte[r.FrameBytes];
+            r.Render(att, view, s, 20, 6, 1f, 0.6f, buf); // warm-up
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < frames; i++)
+                r.Render(att, view, s, 20, 6, 1f, 0.6f, buf);
+            double render = sw.Elapsed.TotalMilliseconds / frames;
+            Console.WriteLine($"{w}x{h} orbits: {s.PlottedTotal / 1e6,4:F0}M points, accumulate+tone map+readback {render,6:F1} ms/frame");
+        }
         return 0;
     }
 }

@@ -107,6 +107,81 @@ public static class Dissolves
         return jumps;
     }
 
+    private const int OrbitDetectWidth = 192;
+    private const float OrbitSpikeFactor = 4f;   // no bisection for orbit frames, so a stricter factor
+    private const float OrbitMinStep = 0.02f;    // mean tone difference (0..1) of pooled density images
+
+    /// <summary>
+    /// Flashes in an orbit-view path: frames whose small density render (tone-mapped with the path's
+    /// exposure, pooled 4x4) differs from the next far more than the local median step - an orbit that
+    /// escapes for a frame, or a periodic window that collapses the cloud. Frames with a mix are compared
+    /// as blended, so planned cross-dissolves are not flagged.
+    /// </summary>
+    public static List<Jump> DetectOrbits(PathFile path, OrbitSettings os, out int candidates)
+    {
+        int n = path.Frames.Count, w = OrbitDetectWidth;
+        int h = Math.Max(4, (int)MathF.Round(w / path.Aspect / Pool)) * Pool;
+        using var r = new OrbitDensityRenderer(w, h);
+        var s = new OrbitSampling
+        {
+            Seeds = 40_000, Transient = os.Transient, Plotted = os.Plotted, RngSeed = os.RngSeed, HideCycles = os.HideCycles,
+        };
+
+        float[] Tone(float[] coeffs, float[] view, float? exposure)
+        {
+            r.Accumulate(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), s);
+            uint[] c = r.ReadDensity();
+            double q = exposure ?? OrbitDensityRenderer.Exposure(c, r.PlottedTotal);
+            if (double.IsNaN(q))
+                q = 20;
+            double invMean = c.Length / (r.PlottedTotal * (double)OrbitDensityRenderer.SplatScale), k = os.Knee;
+            double norm = 1.0 / Math.Log(1 + q / k);
+            int pw = w / Pool, ph = h / Pool;
+            var pooled = new float[pw * ph];
+            for (int y = 0; y < ph * Pool; y++)
+                for (int x = 0; x < pw * Pool; x++)
+                {
+                    double v = Math.Min(1.0, Math.Log(1 + c[y * w + x] * invMean / k) * norm);
+                    pooled[(y / Pool) * pw + x / Pool] += (float)v;
+                }
+            for (int i = 0; i < pooled.Length; i++)
+                pooled[i] /= Pool * Pool;
+            return pooled;
+        }
+
+        var img = new float[n][];
+        for (int i = 0; i < n; i++)
+        {
+            PathFrame f = path.Frames[i];
+            img[i] = Tone(f.Coeffs, f.View, f.Exposure);
+            if (f.Mix is { W: > 0f } m)
+            {
+                float[] b = Tone(m.Coeffs, m.View, m.Exposure);
+                for (int k = 0; k < b.Length; k++)
+                    img[i][k] += m.W * (b[k] - img[i][k]);
+            }
+        }
+
+        int steps = path.Loop ? n : n - 1;
+        var step = new float[Math.Max(steps, 0)];
+        for (int j = 0; j < steps; j++)
+            step[j] = Diff(img[j], img[(j + 1) % n]);
+        string? dump = Environment.GetEnvironmentVariable("TFRACTAL_DISSOLVE_CSV");
+        if (dump != null)
+            File.WriteAllLines(dump, new[] { "frame,step,baseline" }.Concat(Enumerable.Range(0, steps).Select(j =>
+                FormattableString.Invariant($"{j},{step[j]:F5},{LocalMedian(step, j, path.Loop):F5}"))));
+
+        var jumps = new List<Jump>();
+        for (int j = 0; j < steps; j++)
+        {
+            float baseline = LocalMedian(step, j, path.Loop);
+            if (step[j] > OrbitMinStep && step[j] > OrbitSpikeFactor * baseline)
+                jumps.Add(new Jump(j, step[j], baseline, 1f));
+        }
+        candidates = jumps.Count;
+        return jumps;
+    }
+
     /// <summary>
     /// Per-frame blend plan. Each jump (or cluster of jumps closer than one window) gets a window of
     /// 2 x <paramref name="half"/> frames centred on it. Inside it, stream A continues up to the last

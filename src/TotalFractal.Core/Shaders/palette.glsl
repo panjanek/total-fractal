@@ -87,13 +87,11 @@ vec3 interiorColor(int mode)
     return vec3(0.0);
 }
 
-// Map a smooth escape count to colour via the palette selected in flags.y.
-vec3 colormap(float sn, int mode)
+// A palette as a function of a [0,1] value (escape ramp, or tone-mapped density in orbits_resolve.comp).
+// Classic cycles once over the range here; colormap() below keeps its own escape-count cycling.
+vec3 paletteRamp(float f, int mode)
 {
-    if (mode == 4) // classic cycling rainbow (now fed the smooth count); colorScale/3 = 0.04 by default
-        return 0.5 + 0.5 * cos(6.28318 * (vec3(0.00, 0.33, 0.67) + sn * colorScale / 3.0));
-
-    float f = 1.0 - exp(-max(sn, 0.0) * colorScale); // non-cycling ramp -> [0,1)
+    if (mode == 4) return 0.5 + 0.5 * cos(6.28318 * (vec3(0.00, 0.33, 0.67) + f));
     if (mode == 1) return mix(vec3(0.0), vec3(1.00, 0.66, 0.18), f);   // monochrome (amber)
     if (mode == 2) return clamp(viridis(f), 0.0, 1.0);
     if (mode == 3) return clamp(magma(f), 0.0, 1.0);
@@ -103,4 +101,14 @@ vec3 colormap(float sn, int mode)
     if (mode == 8) return neon(f);
     if (mode == 9) return ink(f);
     return mix(vec3(0.10, 0.06, 0.30), vec3(1.00, 0.80, 0.30), f);     // 0 = indigo -> gold
+}
+
+// Map a smooth escape count to colour via the palette selected in flags.y.
+vec3 colormap(float sn, int mode)
+{
+    if (mode == 4) // classic cycling rainbow (now fed the smooth count); colorScale/3 = 0.04 by default
+        return 0.5 + 0.5 * cos(6.28318 * (vec3(0.00, 0.33, 0.67) + sn * colorScale / 3.0));
+
+    float f = 1.0 - exp(-max(sn, 0.0) * colorScale); // non-cycling ramp -> [0,1)
+    return paletteRamp(f, mode);
 }

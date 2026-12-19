@@ -15,6 +15,11 @@ public static class PathCommand
 {
     public static int Run(CliArgs a)
     {
+        string mode = a.Str("mode", "escape").ToLowerInvariant();
+        if (mode is "walk" or "loop" or "tour")
+            return OrbitPathCommand.Run(a, mode);
+        if (mode != "escape")
+            throw new CliException("--mode must be escape (default), or walk, loop or tour for the orbit view.");
         string? keysArg = a.Str("keys");
         string? keyfile = a.Str("keyfile");
         bool auto = a.Flag("auto");

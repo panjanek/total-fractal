@@ -13,6 +13,11 @@ public static class SearchCommand
 {
     public static int Run(CliArgs a)
     {
+        string mode = a.Str("mode", "escape").ToLowerInvariant();
+        if (mode == "attractor")
+            return AttractorSearchCommand.Run(a);
+        if (mode != "escape")
+            throw new CliException("--mode must be escape (default) or attractor.");
         string[] priors = a.Str("prior", "sprott").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (string p in priors)
             Priors.Validate(p);

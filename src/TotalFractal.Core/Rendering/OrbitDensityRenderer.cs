@@ -1,0 +1,192 @@
+using OpenTK.Graphics.OpenGL4;
+using TotalFractal.Infrastructure;
+using TotalFractal.Model;
+
+namespace TotalFractal.Rendering;
+
+/// <summary>Sampling settings of the orbit (point-cloud) view.</summary>
+public sealed class OrbitSampling
+{
+    /// <summary>Random seeds per frame. Grain falls with points per pixel = Seeds * Plotted / pixels.</summary>
+    public int Seeds { get; set; } = 600_000;
+
+    /// <summary>Steps each seed is iterated before plotting starts (lets it settle onto the attractor).</summary>
+    public int Transient { get; set; } = 60;
+
+    /// <summary>Positions plotted per seed after the transient.</summary>
+    public int Plotted { get; set; } = 100;
+
+    /// <summary>Seed of the random seed positions; keep it fixed across a video's frames.</summary>
+    public uint RngSeed { get; set; } = 12345;
+
+    /// <summary>Seed box size relative to the view (1 = the visible area).</summary>
+    public float Spread { get; set; } = 1f;
+
+    /// <summary>
+    /// Drop seeds that settled on an attracting cycle (period up to 16) instead of the strange attractor;
+    /// they would otherwise show as isolated bright dots.
+    /// </summary>
+    public bool HideCycles { get; set; } = true;
+
+    public long PlottedTotal => (long)Seeds * Plotted;
+}
+
+/// <summary>
+/// GPU renderer of the orbit (point-cloud) view: many random seeds per frame, each iterated through the map
+/// and its positions accumulated into a per-pixel density (orbits.comp), then log tone-mapped and coloured
+/// with one of the shared palettes (orbits_resolve.comp). Output rows are bottom-up, like
+/// <see cref="Renderer.ReadPixels(byte[])"/>. Needs a current GL 4.3+ context.
+/// </summary>
+public sealed class OrbitDensityRenderer : IDisposable
+{
+    /// <summary>Fixed-point weight of one plotted point. MUST match SPLAT in orbits.comp.</summary>
+    public const float SplatScale = 256f;
+
+    /// <summary>Default knee of the log tone map: lower gives faint structure more weight.</summary>
+    public const float DefaultKnee = 0.6f;
+
+    /// <summary>Map steps per dispatch, so one dispatch stays far below the Windows GPU watchdog.</summary>
+    private const long StepsPerDispatch = 64_000_000;
+
+    public int Width { get; }
+    public int Height { get; }
+    public int FrameBytes => Width * Height * 4;
+    public double Aspect => (double)Width / Height;
+
+    /// <summary>Nominal number of points plotted by the last <see cref="Accumulate"/> (seeds x plotted).</summary>
+    public long PlottedTotal { get; private set; }
+
+    private readonly ComputeProgram _accumulate;
+    private readonly ComputeProgram _resolve;
+    private readonly int _density;
+    private readonly int _pixels;
+    private uint[]? _countReadback;
+
+    public OrbitDensityRenderer(int width, int height)
+    {
+        if (width < 8 || height < 8 || width > 16384 || height > 16384)
+            throw new ArgumentOutOfRangeException(nameof(width), $"Unsupported size {width}x{height}.");
+        Width = width;
+        Height = height;
+        _accumulate = new ComputeProgram(EmbeddedShaderSource.Load("orbits.comp"), "orbits");
+        _resolve = new ComputeProgram(EmbeddedShaderSource.Load("orbits_resolve.comp"), "orbits_resolve");
+
+        long bytes = (long)width * height * 4;
+        _density = GL.GenBuffer();
+        GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _density);
+        GL.BufferData(BufferTarget.ShaderStorageBuffer, (int)bytes, IntPtr.Zero, BufferUsageHint.DynamicCopy);
+        _pixels = GL.GenBuffer();
+        GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _pixels);
+        GL.BufferData(BufferTarget.ShaderStorageBuffer, (int)bytes, IntPtr.Zero, BufferUsageHint.DynamicRead);
+        GL.BindBuffer(BufferTarget.ShaderStorageBuffer, 0);
+    }
+
+    /// <summary>Clear the density and accumulate the orbits of <paramref name="s"/>.Seeds random seeds.</summary>
+    public void Accumulate(QuadraticMap map, OrbitView view, OrbitSampling s)
+    {
+        GL.ClearNamedBufferData(_density, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
+
+        var (x0, y0, x1, y1) = view.Rect(Aspect);
+        double sw = view.HalfHeight * Aspect * s.Spread, sh = view.HalfHeight * s.Spread;
+        _accumulate.Use();
+        GL.Uniform1(_accumulate.GetUniformLocation("a[0]"), 12, map.ToArray());
+        GL.Uniform4(_accumulate.GetUniformLocation("view"), (float)x0, (float)y0, (float)x1, (float)y1);
+        GL.Uniform4(_accumulate.GetUniformLocation("seedBox"), (float)(view.Cx - sw), (float)(view.Cy - sh), (float)(view.Cx + sw), (float)(view.Cy + sh));
+        GL.Uniform2(_accumulate.GetUniformLocation("res"), Width, Height);
+        GL.Uniform1(_accumulate.GetUniformLocation("rngSeed"), s.RngSeed);
+        _accumulate.SetInt("transient", Math.Max(0, s.Transient));
+        _accumulate.SetInt("plotted", Math.Max(0, s.Plotted));
+        _accumulate.SetInt("cycleCheck", s.HideCycles ? 16 : 0);
+        _accumulate.SetFloat("cycleEps", (float)(1e-4 * view.HalfHeight));
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 5, _density);
+
+        int perDispatch = (int)Math.Clamp(StepsPerDispatch / Math.Max(1, s.Transient + s.Plotted), 4096, 1 << 20);
+        for (int start = 0; start < s.Seeds; start += perDispatch)
+        {
+            int n = Math.Min(perDispatch, s.Seeds - start);
+            _accumulate.SetInt("seedCount", n);
+            GL.Uniform1(_accumulate.GetUniformLocation("seedOffset"), (uint)start);
+            _accumulate.Dispatch((n + 255) / 256, 1, 1);
+        }
+        GL.MemoryBarrier(MemoryBarrierFlags.ShaderStorageBarrierBit | MemoryBarrierFlags.BufferUpdateBarrierBit);
+        PlottedTotal = s.PlottedTotal;
+    }
+
+    /// <summary>Raw fixed-point counts of the last accumulation (<see cref="SplatScale"/> per point), row 0 = bottom.</summary>
+    public uint[] ReadDensity()
+    {
+        _countReadback ??= new uint[Width * Height];
+        GL.GetNamedBufferSubData(_density, IntPtr.Zero, _countReadback.Length * sizeof(uint), _countReadback);
+        return _countReadback;
+    }
+
+    /// <summary>
+    /// Exposure for the tone map: the <paramref name="quantile"/> of density (per mean point per pixel) over
+    /// the pixels the attractor covers. NaN when almost nothing was plotted (orbits escaped).
+    /// </summary>
+    public double MeasureExposure(double quantile = 0.995) => Exposure(ReadDensity(), PlottedTotal, quantile);
+
+    public static double Exposure(uint[] counts, long plottedTotal, double quantile = 0.995)
+    {
+        uint floor = (uint)(0.05f * SplatScale);
+        int n = 0;
+        foreach (uint c in counts)
+            if (c > floor)
+                n++;
+        if (n < 50 || plottedTotal <= 0)
+            return double.NaN;
+        var nz = new uint[n];
+        int k = 0;
+        foreach (uint c in counts)
+            if (c > floor)
+                nz[k++] = c;
+        Array.Sort(nz);
+        double mean = plottedTotal * (double)SplatScale / counts.Length;
+        return nz[(int)(quantile * (n - 1))] / mean;
+    }
+
+    /// <summary>Tone-map the last accumulation into <paramref name="bgra"/> (bottom-up rows).</summary>
+    public void Resolve(double exposure, int colorMap, float gamma, float knee, byte[] bgra)
+    {
+        double mean = Math.Max(PlottedTotal, 1) * (double)SplatScale / (Width * Height);
+        _resolve.Use();
+        GL.Uniform2(_resolve.GetUniformLocation("res"), Width, Height);
+        _resolve.SetFloat("invMean", (float)(1.0 / mean));
+        _resolve.SetFloat("knee", knee);
+        _resolve.SetFloat("exposure", (float)Math.Max(exposure, 1e-3));
+        _resolve.SetFloat("gamma", gamma);
+        _resolve.SetInt("colorMode", colorMap);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 5, _density);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 6, _pixels);
+        _resolve.Dispatch((Width + 15) / 16, (Height + 15) / 16, 1);
+        GL.MemoryBarrier(MemoryBarrierFlags.BufferUpdateBarrierBit);
+        GL.GetNamedBufferSubData(_pixels, IntPtr.Zero, FrameBytes, bgra);
+    }
+
+    /// <summary>
+    /// Accumulate and tone-map one frame. A NaN <paramref name="exposure"/> measures it from this frame
+    /// (stills); videos pass a per-frame exposure smoothed along the path to avoid brightness pumping.
+    /// Returns the exposure used.
+    /// </summary>
+    public double Render(QuadraticMap map, OrbitView view, OrbitSampling s, double exposure, int colorMap,
+                         float gamma, float knee, byte[] bgra)
+    {
+        Accumulate(map, view, s);
+        if (double.IsNaN(exposure))
+        {
+            exposure = MeasureExposure();
+            if (double.IsNaN(exposure))
+                exposure = 20;
+        }
+        Resolve(exposure, colorMap, gamma, knee, bgra);
+        return exposure;
+    }
+
+    public void Dispose()
+    {
+        GL.DeleteBuffer(_density);
+        GL.DeleteBuffer(_pixels);
+        _accumulate.Dispose();
+        _resolve.Dispose();
+    }
+}
