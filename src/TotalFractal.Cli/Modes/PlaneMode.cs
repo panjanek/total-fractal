@@ -10,7 +10,7 @@ using TotalFractal.Rendering;
 namespace TotalFractal.Cli.Modes;
 
 /// <summary>
-/// Parameter-plane views: every pixel is a map, the frame's map moved within a plane of the 12-D
+/// Parameter-plane views: every pixel is a map, the frame's map moved within a plane of the
 /// coefficient space (<see cref="CoefficientPlane"/>), iterated from its critical point. Gather style.
 /// The camera works in plane coordinates (coefficient units); the auto camera centres on the frame's own
 /// map, so as the take moves the plane slides and morphs around it. Any motion of the escape or
@@ -56,44 +56,51 @@ public abstract class PlaneMode : ViewMode
             InsideId(ip);
     }
 
-    /// <summary>The recipe's plane with defaults, for the bake.</summary>
-    public ResolvedPlane ResolvePlane(TakeRecipe r)
+    /// <summary>The recipe's plane with defaults, for the bake, through the space of maps with <paramref name="count"/> coefficients.</summary>
+    public ResolvedPlane ResolvePlane(TakeRecipe r, int count)
     {
         PlaneSpec p = r.Plane ?? new PlaneSpec();
-        int[] ax = Axes(p.Axes, "plane.axes");
+        int[] ax = Axes(p.Axes, "plane.axes", count);
         string label = $"a{ax[0] + 1}/a{ax[1] + 1}";
         CoefficientPlane g;
         if (p.Toward is null)
-            g = CoefficientPlane.Axes(ax[0], ax[1]);
+            g = CoefficientPlane.Axes(count, ax[0], ax[1]);
         else if (p.Toward is ["random"])
         {
-            g = CoefficientPlane.TowardRandom(ax[0], ax[1], r.Seed);
+            g = CoefficientPlane.TowardRandom(count, ax[0], ax[1], r.Seed);
             label += " -> random";
         }
         else
         {
-            int[] to = Axes(p.Toward, "plane.toward");
-            g = CoefficientPlane.Axes(ax[0], ax[1], to[0], to[1]);
+            int[] to = Axes(p.Toward, "plane.toward", count);
+            g = CoefficientPlane.Axes(count, ax[0], ax[1], to[0], to[1]);
             label += $" -> a{to[0] + 1}/a{to[1] + 1}";
         }
         return new ResolvedPlane(label, g.U, g.V, g.TowardU, g.TowardV, p.Turn ?? 0.0, p.Span ?? DefaultSpan, p.Start);
     }
 
-    /// <summary>Two different coefficient names -> indices (default a1, a7).</summary>
-    public static int[] Axes(List<string>? names, string what)
+    /// <summary>
+    /// Two different coefficient names -> indices (default a1, a7), of maps with at most <paramref name="count"/>
+    /// coefficients (null = any family's).
+    /// </summary>
+    public static int[] Axes(List<string>? names, string what, int? count = null)
     {
         if (names is null)
             return new[] { 0, 6 };
         if (names.Count != 2)
             throw new CliException($"{what}: name two coefficients, e.g. [\"a1\", \"a7\"].");
+        int[] ax;
         try
         {
-            return TakeResolver.Dims(names);
+            ax = TakeResolver.Dims(names);
         }
         catch (CliException e)
         {
             throw new CliException(e.Message.Replace("motion.dims", what));
         }
+        if (count is { } n && ax.Max() >= n)
+            throw new CliException($"{what}: a{ax.Max() + 1}, but the maps have only {n} coefficients (a1..a{n}).");
+        return ax;
     }
 
     /// <summary>A palette name or "none" (-1, black); <paramref name="unknown"/> starts the error.</summary>

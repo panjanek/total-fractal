@@ -17,7 +17,7 @@ public static class BenchCommand
         a.EnsureAllUsed();
 
         // A connected Julia-like set with plenty of interior (worst case: interior pixels run maxIter).
-        var map = new QuadraticMap { A1 = -0.12f, A4 = 1, A6 = -1, A7 = 0.75f, A11 = 2 };
+        var map = PolyMap.FromArray(new[] { -0.12f, 0, 0, 1, 0, -1, 0.75f, 0, 0, 0, 2, 0 });
         string tmp = Path.Combine(Path.GetTempPath(), "tfractal_bench.png");
         foreach (var (w, h) in new[] { (1920, 1080), (3840, 2160) })
             foreach (int ss in new[] { 1, 2, 3 })
@@ -39,7 +39,7 @@ public static class BenchCommand
         File.Delete(tmp);
 
         // Orbit view: a robust strange attractor at the default point budget (64 points per pixel).
-        var att = QuadraticMap.FromArray(new[] { -0.8325506f, 0.9357943f, 0.3404658f, 0.8989177f, 0.9666604f, 0.7043107f,
+        var att = PolyMap.FromArray(new[] { -0.8325506f, 0.9357943f, 0.3404658f, 0.8989177f, 0.9666604f, 0.7043107f,
                                                  -0.7915245f, 0.4099629f, 0.1812078f, -0.7078608f, 0.5470865f, 1.009005f });
         var view = new OrbitView(-0.0287, -0.505, 0.813);
         foreach (var (w, h) in new[] { (1280, 720), (1920, 1080), (3840, 2160) })
@@ -79,9 +79,9 @@ public static class BenchCommand
             double search = sw.Elapsed.TotalMilliseconds;
             if (best is { } bx)
             {
-                double[] dir = Paths.GhostPush.Axis(bx.Index, bx.Sign);
+                double[] dir = Paths.GhostPush.Axis(ac.Length, bx.Index, bx.Sign);
                 float[] gc = ac.Select((x, i) => (float)(x + bx.Fit.Push * dir[i])).ToArray();
-                var ghost = QuadraticMap.FromArray(gc);
+                var ghost = PolyMap.FromArray(gc);
                 Console.WriteLine($"ghost: nearest crisis {Paths.GhostPush.AxisName(bx.Index, bx.Sign)} by {bx.Fit.Push:G3}, push search {search:F0} ms (4 directions)");
                 OrbitView gv;
                 using (var mr = new TotalFractal.Rendering.OrbitDensityRenderer(320, 180))
@@ -121,7 +121,7 @@ public static class BenchCommand
         // Parameter planes: the a4/a10 plane through the same attractor (about a third chaotic, the
         // worst case: chaotic maps run every iteration), at the modes' default iterations.
         double[] c = att.ToArray().Select(v => (double)v).ToArray();
-        var (e1, e2) = CoefficientPlane.Axes(3, 9).Basis(0);
+        var (e1, e2) = CoefficientPlane.Axes(c.Length, 3, 9).Basis(0);
         double[] b = CoefficientPlane.Base(c, e1, e2);
         var (u, v) = CoefficientPlane.Project(c, e1, e2);
         foreach (var (kind, iters) in new[] { (PlaneKind.Slice, 600), (PlaneKind.Lyapunov, 900) })

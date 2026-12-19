@@ -141,7 +141,7 @@ public static class RecipeSchema
         JsonObject obj = ObjectSchema(typeof(KeySpec));
         return new JsonObject
         {
-            ["description"] = "A key: \"file.csv#id\", a bare id (with motion.candidates), a preset (\"z2\"), 12 comma-separated numbers, or an object.",
+            ["description"] = "A key: \"file.csv#id\", a bare id (with motion.candidates), a preset (\"z2\"), 12 or 20 comma-separated numbers, or an object.",
             ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "string" }, obj),
         };
     }

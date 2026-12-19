@@ -67,8 +67,8 @@ public static class Baker
         return "tfractal " + v;
     }
 
-    private static List<(string id, QuadraticMap map)> Maps(BakeSpec spec)
-        => spec.Keys.Select(k => (k.Id, QuadraticMap.FromArray(k.Coeffs.Select(v => (float)v).ToArray()))).ToList();
+    private static List<(string id, PolyMap map)> Maps(BakeSpec spec)
+        => spec.Keys.Select(k => (k.Id, PolyMap.FromArray(k.Coeffs.Select(v => (float)v).ToArray()))).ToList();
 
     /// <param name="camera">false: auto-framed views only (a mode that frames its own camera space ignores the recipe camera here).</param>
     internal static BakeResult BakeEscape(BakeSpec spec, Action<string> log, bool camera = true)
@@ -115,7 +115,7 @@ public static class Baker
         bool closed = curve.Closed;
         int n = Math.Max(4, (int)Math.Round(curve.Samples * Math.Abs(curve.Turns)));
         var keys = Enumerable.Range(0, closed ? n : n + 1).Select(i =>
-            ($"s{i + 1}", QuadraticMap.FromArray(curve.Coeffs(dims, curve.Theta((double)i / n)).Select(v => (float)v).ToArray()))).ToList();
+            ($"s{i + 1}", PolyMap.FromArray(curve.Coeffs(dims, curve.Theta((double)i / n)).Select(v => (float)v).ToArray()))).ToList();
         log($"curve: {curve.Describe(dims)}, {keys.Count} spline points{(closed ? ", seamless loop" : "")}");
         var o = new PathOptions
         {
@@ -135,7 +135,7 @@ public static class Baker
         return new BakeResult(spec, path, dense);
     }
 
-    private static PathFile EscapeStatic(BakeSpec spec, (string id, QuadraticMap map) key, Scorer scorer, CameraPlan plan, Action<string> log)
+    private static PathFile EscapeStatic(BakeSpec spec, (string id, PolyMap map) key, Scorer scorer, CameraPlan plan, Action<string> log)
     {
         ScoredView auto = scorer.Evaluate(new[] { key.map })[0];
         CameraTrack track = plan.Build(new[] { 0.0 });

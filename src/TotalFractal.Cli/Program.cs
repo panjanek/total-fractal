@@ -72,10 +72,13 @@ Workflow with recipes (one *.take.json per camera take; see examples/takes and R
   tfractal take x.take.json --profile preview    bake if the recipe changed, then render x_preview.mp4
   (or: tfractal path ... --save-recipe x.take.json to turn a command-line experiment into a recipe)
 
-Coefficients are 12 comma-separated numbers a1..a12 for
+Coefficients are comma-separated numbers: 12 (a1..a12) for the quadratic map
   x' = a1 + a2 x + a3 y + a4 x^2 + a5 xy + a6 y^2
   y' = a7 + a8 x + a9 y + a10 x^2 + a11 xy + a12 y^2
-or the preset "z2" (z^2 + c with c = 0).
+or 20 (a1..a20) for a cubic map, which adds
+  x' += a13 x^3 + a14 x^2 y + a15 x y^2 + a16 y^3
+  y' += a17 x^3 + a18 x^2 y + a19 x y^2 + a20 y^3
+or the preset "z2" (z^2 + c with c = 0). Searches sample quadratic maps.
 
 Commands:
   render   One still image.

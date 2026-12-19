@@ -66,7 +66,7 @@ public sealed class EscapeMotions : MotionFamily
     public override IReadOnlyList<KeyRating> Rate(IReadOnlyList<double[]> coeffs, BakeSpec spec)
     {
         using var scorer = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
-        var ev = scorer.Evaluate(coeffs.Select(c => QuadraticMap.FromArray(c.Select(v => (float)v).ToArray())).ToList());
+        var ev = scorer.Evaluate(coeffs.Select(c => PolyMap.FromArray(c.Select(v => (float)v).ToArray())).ToList());
         return ev.Select(e => new KeyRating(e.Score >= spec.Dead, e.Score,
             $"score {e.Score:F2} ({e.Metrics.Family}){(e.Score < spec.Dead ? " - below the dead threshold" : "")}")).ToList();
     }

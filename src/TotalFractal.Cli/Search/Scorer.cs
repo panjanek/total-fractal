@@ -39,7 +39,7 @@ public sealed class Scorer : IDisposable
     public Vector4 ViewRect(Vector2 c, float halfHeight) => ViewRect(c, halfHeight, Aspect);
 
     /// <summary>Auto-frame and score every map. With keepImages the final escape images are returned too.</summary>
-    public ScoredView[] Evaluate(IReadOnlyList<QuadraticMap> maps, bool keepImages = false)
+    public ScoredView[] Evaluate(IReadOnlyList<PolyMap> maps, bool keepImages = false)
     {
         int n = maps.Count;
         Vector4 wide = ViewRect(Vector2.Zero, WideHalfHeight);
@@ -68,7 +68,7 @@ public sealed class Scorer : IDisposable
     }
 
     /// <summary>Score maps in given (not auto-framed) views - e.g. the smoothed camera of a path.</summary>
-    public (Metrics metrics, float[] image)[] EvaluateInViews(IReadOnlyList<QuadraticMap> maps, IReadOnlyList<(Vector2 c, float h)> views)
+    public (Metrics metrics, float[] image)[] EvaluateInViews(IReadOnlyList<PolyMap> maps, IReadOnlyList<(Vector2 c, float h)> views)
     {
         float[][] imgs = _eval.Evaluate(maps.Select((m, i) => (m, ViewRect(views[i].c, views[i].h))).ToList());
         var result = new (Metrics, float[])[maps.Count];

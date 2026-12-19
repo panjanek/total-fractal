@@ -118,13 +118,13 @@ public sealed class OrbitsMode : ViewMode
             // colours stay put from frame to frame. States are spread evenly over the path, mixes included.
             var sw = Stopwatch.StartNew();
             int n = path.Frames.Count, k = Math.Min(n, StatesForCalibration);
-            var states = new List<(QuadraticMap, OrbitView)>();
+            var states = new List<(PolyMap, OrbitView)>();
             for (int i = 0; i < k; i++)
             {
                 PathFrame f = path.Frames[(int)Math.Round(i * (n - 1) / (double)Math.Max(1, k - 1))];
-                states.Add((QuadraticMap.FromArray(f.Coeffs), OrbitOutput.View(f.View)));
+                states.Add((PolyMap.FromArray(f.Coeffs), OrbitOutput.View(f.View)));
                 if (f.Mix is { W: > 0f } m)
-                    states.Add((QuadraticMap.FromArray(m.Coeffs), OrbitOutput.View(m.View)));
+                    states.Add((PolyMap.FromArray(m.Coeffs), OrbitOutput.View(m.View)));
             }
             _r.Coloring = OrbitColoring.Calibrate(by, states, (double)job.Width / job.Height, _s);
             _coloring = _r.Coloring.Equalised
@@ -141,7 +141,7 @@ public sealed class OrbitsMode : ViewMode
         public void Render(FrameState state, FrameLook? look, byte[] bgra)
         {
             var (coeffs, view, exposure) = (state.Coeffs, state.View, state.Exposure);
-            var map = QuadraticMap.FromArray(coeffs);
+            var map = PolyMap.FromArray(coeffs);
             if (look is not { } l)
             {
                 _exposure = _r.Render(map, OrbitOutput.View(view), _s, (exposure ?? double.NaN) * _exposureScale, _colorMap, _os.Gamma, _os.Knee, bgra);

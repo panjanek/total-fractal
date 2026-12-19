@@ -47,7 +47,7 @@ public sealed class BasinsRenderer : IDisposable
     /// <summary>Capture radius of cycle points, relative to the view's half-height.</summary>
     public double CaptureRadius { get; set; } = 2e-3;
 
-    private readonly ComputeProgram _program;
+    private readonly FamilyPrograms _programs = new("basins.comp", "basins");
     private readonly int _pixels, _points, _info, _grid, _mask;
     private object? _maskFor;
     private (double X0, double Y0, double X1, double Y1, float[] Dist)? _maskData;
@@ -58,7 +58,6 @@ public sealed class BasinsRenderer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(width), $"Unsupported size {width}x{height}.");
         Width = width;
         Height = height;
-        _program = new ComputeProgram(EmbeddedShaderSource.Load("basins.comp"), "basins");
         _pixels = GL.GenBuffer();
         GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _pixels);
         GL.BufferData(BufferTarget.ShaderStorageBuffer, FrameBytes, IntPtr.Zero, BufferUsageHint.DynamicRead);
@@ -178,29 +177,30 @@ public sealed class BasinsRenderer : IDisposable
                 Upload(_mask, md.Dist);
         }
 
-        _program.Use();
-        GL.Uniform2(_program.GetUniformLocation("res"), Width, Height);
-        GL.Uniform4(_program.GetUniformLocation("view"), (float)x0, (float)y0, (float)x1, (float)y1);
-        GL.Uniform1(_program.GetUniformLocation("a[0]"), 12, a.Select(c => (float)c).ToArray());
-        _program.SetInt("maxIter", iters);
-        _program.SetInt("ss", ss);
-        GL.Uniform4(_program.GetUniformLocation("gridBox"), (float)gridBox.Item1, (float)gridBox.Item2, (float)gridBox.Item3, (float)gridBox.Item4);
-        _program.SetInt("gridN", gridN);
-        _program.SetInt("cycleCount", pts.Count / 4);
+        ComputeProgram program = _programs.For(MapFamily.Of(a));
+        program.Use();
+        GL.Uniform2(program.GetUniformLocation("res"), Width, Height);
+        GL.Uniform4(program.GetUniformLocation("view"), (float)x0, (float)y0, (float)x1, (float)y1);
+        FamilyPrograms.SetArray(program, "a", a.Select(c => (float)c).ToArray());
+        program.SetInt("maxIter", iters);
+        program.SetInt("ss", ss);
+        GL.Uniform4(program.GetUniformLocation("gridBox"), (float)gridBox.Item1, (float)gridBox.Item2, (float)gridBox.Item3, (float)gridBox.Item4);
+        program.SetInt("gridN", gridN);
+        program.SetInt("cycleCount", pts.Count / 4);
         if (_maskData is { } m)
         {
-            GL.Uniform4(_program.GetUniformLocation("maskBox"), (float)m.X0, (float)m.Y0, (float)m.X1, (float)m.Y1);
-            _program.SetInt("maskN", MaskSize);
+            GL.Uniform4(program.GetUniformLocation("maskBox"), (float)m.X0, (float)m.Y0, (float)m.X1, (float)m.Y1);
+            program.SetInt("maskN", MaskSize);
         }
         else
-            _program.SetInt("maskN", 0);
-        _program.SetInt("settle", Math.Max(0, Settle));
+            program.SetInt("maskN", 0);
+        program.SetInt("settle", Math.Max(0, Settle));
         var slots = Enumerable.Range(0, Slots).Select(i => SlotPalettes.Length == 0 ? 7 : SlotPalettes[i % SlotPalettes.Length]).ToArray();
-        GL.Uniform1(_program.GetUniformLocation("slotPalette[0]"), Slots, slots);
-        _program.SetInt("setPalette", SetPalette);
-        _program.SetInt("escapePalette", EscapePalette);
-        _program.SetFloat("colorScale", ColorScale);
-        _program.SetFloat("phaseShade", Math.Clamp(PhaseShade, 0f, 1f));
+        GL.Uniform1(program.GetUniformLocation("slotPalette[0]"), Slots, slots);
+        program.SetInt("setPalette", SetPalette);
+        program.SetInt("escapePalette", EscapePalette);
+        program.SetFloat("colorScale", ColorScale);
+        program.SetFloat("phaseShade", Math.Clamp(PhaseShade, 0f, 1f));
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 6, _pixels);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 7, _points);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 8, _info);
@@ -213,8 +213,8 @@ public sealed class BasinsRenderer : IDisposable
             for (int tx = 0; tx < Width; tx += tile)
             {
                 int tw = Math.Min(tile, Width - tx), th = Math.Min(tile, Height - ty);
-                _program.SetIVec2("tileOffset", tx, ty);
-                _program.Dispatch((tw + 7) / 8, (th + 7) / 8, 1);
+                program.SetIVec2("tileOffset", tx, ty);
+                program.Dispatch((tw + 7) / 8, (th + 7) / 8, 1);
                 GL.Flush();
             }
         GL.MemoryBarrier(MemoryBarrierFlags.BufferUpdateBarrierBit);
@@ -232,7 +232,7 @@ public sealed class BasinsRenderer : IDisposable
 
     public void Dispose()
     {
-        _program.Dispose();
+        _programs.Dispose();
         GL.DeleteBuffer(_pixels);
         GL.DeleteBuffer(_points);
         GL.DeleteBuffer(_info);

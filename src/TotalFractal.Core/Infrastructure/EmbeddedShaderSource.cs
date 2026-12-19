@@ -1,5 +1,6 @@
 using System.IO;
 using System.Reflection;
+using TotalFractal.Model;
 
 namespace TotalFractal.Infrastructure;
 
@@ -18,16 +19,33 @@ public static class EmbeddedShaderSource
     /// <summary>
     /// Load a shader by file name, e.g. <c>Load("display.vert")</c>. Lines of the form
     /// <c>#include "file.glsl"</c> are replaced by that file's text (GLSL has no include of its own),
-    /// so shaders can share code such as the colour maps.
+    /// so shaders can share code such as the colour maps. Each file is included once; later includes of
+    /// it are dropped. A shader that includes map.glsl (the map's step) needs the map
+    /// <paramref name="family"/> it is built for: its defines go in front of map.glsl.
     /// </summary>
-    public static string Load(string fileName) => ExpandIncludes(LoadRaw(fileName), fileName, 0);
+    public static string Load(string fileName, MapFamily? family = null)
+        => ExpandIncludes(LoadRaw(fileName), fileName, 0, family, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
-    private static string ExpandIncludes(string source, string fileName, int depth)
+    private static string ExpandIncludes(string source, string fileName, int depth, MapFamily? family, HashSet<string> included)
     {
         if (depth > 8)
             throw new InvalidOperationException($"Shader includes nested too deeply at '{fileName}'.");
-        return IncludeLine.Replace(source, m => ExpandIncludes(LoadRaw(m.Groups[1].Value), m.Groups[1].Value, depth + 1));
+        return IncludeLine.Replace(source, m =>
+        {
+            string name = m.Groups[1].Value;
+            if (!included.Add(name))
+                return "";
+            string text = ExpandIncludes(LoadRaw(name), name, depth + 1, family, included);
+            if (!name.Equals(MapInclude, StringComparison.OrdinalIgnoreCase))
+                return text;
+            if (family is null)
+                throw new InvalidOperationException($"Shader '{fileName}' includes {MapInclude}: load it for a map family.");
+            return family.GlslDefines + text;
+        });
     }
+
+    /// <summary>The include with the map's step and Jacobian (configured per family).</summary>
+    public const string MapInclude = "map.glsl";
 
     private static readonly System.Text.RegularExpressions.Regex IncludeLine =
         new(@"^[ \t]*#include[ \t]+""([^""]+)""[ \t]*\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);

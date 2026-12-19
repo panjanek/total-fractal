@@ -73,7 +73,7 @@ public static class Dissolves
         var imgHi = cand.Select(c => img[(c.j + 1) % n]).ToArray();
         for (int level = 0; level < BisectLevels; level++)
         {
-            var mids = new List<(QuadraticMap, Vector4)>(cand.Count);
+            var mids = new List<(PolyMap, Vector4)>(cand.Count);
             for (int i = 0; i < cand.Count; i++)
             {
                 PathFrame a = path.Frames[cand[i].j], b = path.Frames[(cand[i].j + 1) % n];
@@ -193,7 +193,7 @@ public static class Dissolves
 
         float[] Tone(float[] coeffs, float[] view, float? exposure)
         {
-            r.Accumulate(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), s);
+            r.Accumulate(PolyMap.FromArray(coeffs), OrbitOutput.View(view), s);
             uint[] c = r.ReadDensity();
             double q = exposure ?? OrbitDensityRenderer.Exposure(c, r.PlottedTotal);
             if (double.IsNaN(q))
@@ -293,7 +293,7 @@ public static class Dissolves
 
     // At render iteration limits (thousands) a full 64-map batch can run long enough to trip the Windows
     // GPU watchdog on slow-escape states, so dispatch at most 16 maps at a time.
-    private static float[][] EvaluateChunked(EscapeBatchEvaluator ev, List<(QuadraticMap, Vector4)> items)
+    private static float[][] EvaluateChunked(EscapeBatchEvaluator ev, List<(PolyMap, Vector4)> items)
     {
         var result = new List<float[]>(items.Count);
         for (int i = 0; i < items.Count; i += 16)
@@ -301,8 +301,8 @@ public static class Dissolves
         return result.ToArray();
     }
 
-    private static (QuadraticMap, Vector4) State(float[] coeffs, float[] view, float aspect)
-        => (QuadraticMap.FromArray(coeffs), Scorer.ViewRect(new Vector2(view[0], view[1]), view[2], aspect));
+    private static (PolyMap, Vector4) State(float[] coeffs, float[] view, float aspect)
+        => (PolyMap.FromArray(coeffs), Scorer.ViewRect(new Vector2(view[0], view[1]), view[2], aspect));
 
     private static float[] Lerp(float[] a, float[] b, float t)
     {

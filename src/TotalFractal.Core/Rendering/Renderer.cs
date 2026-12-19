@@ -18,9 +18,11 @@ namespace TotalFractal.Rendering;
 /// </summary>
 public sealed class Renderer : IDisposable
 {
-    private ComputeProgram _solve = null!;
-    private ComputeProgram _escape = null!;
-    private ComputeProgram _coeffProgram = null!;
+    // The passes that iterate the map, built per map family (map.glsl); they take the coefficients as the
+    // uniform array a[].
+    private FamilyPrograms _solve = null!;
+    private FamilyPrograms _escape = null!;
+    private FamilyPrograms _coeffProgram = null!;
     private ComputeProgram _resolve = null!;
     private ShaderProgram _display = null!;
     private Texture _scatterTex = null!;
@@ -36,9 +38,9 @@ public sealed class Renderer : IDisposable
     private int _height = 1;
     private bool _initialized;
 
-    // Current map state. Default is the complex squaring map z^2+c (QuadraticMap.Example), so the
+    // Current map state. Default is the complex squaring map z^2+c (PolyMap.Example), so the
     // escape panel is a Julia set and the a1-a7 coefficients panel is the classic Mandelbrot set.
-    private QuadraticMap _map = QuadraticMap.Example;
+    private PolyMap _map = PolyMap.Example;
     private int _splatRadius = 1;
     private int _iterations = 1;
     private int _pointCount;
@@ -129,9 +131,9 @@ public sealed class Renderer : IDisposable
         if (_initialized)
             return;
 
-        _solve = new ComputeProgram(EmbeddedShaderSource.Load("solve.comp"), "solve");
-        _escape = new ComputeProgram(EmbeddedShaderSource.Load("escape.comp"), "escape");
-        _coeffProgram = new ComputeProgram(EmbeddedShaderSource.Load("coeffs.comp"), "coeffs");
+        _solve = new FamilyPrograms("solve.comp", "solve");
+        _escape = new FamilyPrograms("escape.comp", "escape");
+        _coeffProgram = new FamilyPrograms("coeffs.comp", "coeffs");
         _resolve = new ComputeProgram(EmbeddedShaderSource.Load("resolve.comp"), "resolve");
         _display = new ShaderProgram(
             EmbeddedShaderSource.Load("display.vert"),
@@ -188,7 +190,7 @@ public sealed class Renderer : IDisposable
     private int ActivePanelCount => _coeffI >= 0 ? 3 : 2;
 
     /// <summary>Set the coefficients, splat radius, grid iterations, fractal max iterations, plot-all flag, colour map, and grid intensity.</summary>
-    public void SetMap(QuadraticMap map, int splatRadius, int iterations, int maxIterations, bool plotAll, int colorMap, float intensity)
+    public void SetMap(PolyMap map, int splatRadius, int iterations, int maxIterations, bool plotAll, int colorMap, float intensity)
     {
         _map = map;
         _splatRadius = Math.Max(0, splatRadius);
@@ -357,12 +359,9 @@ public sealed class Renderer : IDisposable
             _viewCenter.X - halfW, _viewCenter.Y - _viewHalfHeight,
             _viewCenter.X + halfW, _viewCenter.Y + _viewHalfHeight);
 
-        var (cA, cB, cC) = _map.ToVec4();
+        float[] coeffs = _map.ToArray();
         var cfg = new SolveConfig
         {
-            CA = cA,
-            CB = cB,
-            CC = cC,
             View = viewRect,
             Dims = new Vector4i(_pointCount, _width, _height, _splatRadius),
             Iter = new Vector4i(_iterations, _maxIterations, _coeffI, _coeffJ),
@@ -376,10 +375,12 @@ public sealed class Renderer : IDisposable
         if (gridNeeded)
         {
             GL.ClearTexImage(_accumTex.Handle, 0, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
-            _solve.Use();
+            ComputeProgram solve = _solve.For(_map.Family);
+            solve.Use();
+            FamilyPrograms.SetArray(solve, "a", coeffs);
             _accumTex.BindImage(0, TextureAccess.ReadWrite); // r32ui image for imageAtomicAdd
             _seeds.Bind(0);
-            _solve.Dispatch((_pointCount + 255) / 256, 1, 1);
+            solve.Dispatch((_pointCount + 255) / 256, 1, 1);
 
             GL.MemoryBarrier(MemoryBarrierFlags.ShaderImageAccessBarrierBit); // solve atomics visible to resolve
             _resolve.Use();
@@ -392,19 +393,23 @@ public sealed class Renderer : IDisposable
         // 3) Escape-time fractal pass (filled Julia set), one invocation per pixel. No clear needed.
         if (escapeNeeded)
         {
-            _escape.Use();
+            ComputeProgram escape = _escape.For(_map.Family);
+            escape.Use();
+            FamilyPrograms.SetArray(escape, "a", coeffs);
             _fractalTex.BindImage(1, TextureAccess.WriteOnly);
-            _escape.SetFloat("colorScale", _colorScale);
-            DispatchTiled(_escape, _fractalTex.Width, _fractalTex.Height);
+            escape.SetFloat("colorScale", _colorScale);
+            DispatchTiled(escape, _fractalTex.Width, _fractalTex.Height);
         }
 
         // 4) Coefficients (parameter-space) fractal pass - only when its panel is selected and visible.
         if (coeffNeeded)
         {
-            _coeffProgram.Use();
+            ComputeProgram coeff = _coeffProgram.For(_map.Family);
+            coeff.Use();
+            FamilyPrograms.SetArray(coeff, "a", coeffs);
             _coeffTex.BindImage(2, TextureAccess.WriteOnly);
-            _coeffProgram.SetFloat("colorScale", _colorScale);
-            DispatchTiled(_coeffProgram, _coeffTex.Width, _coeffTex.Height);
+            coeff.SetFloat("colorScale", _colorScale);
+            DispatchTiled(coeff, _coeffTex.Width, _coeffTex.Height);
         }
 
         // One barrier covers all image writes before the display pass samples the textures.

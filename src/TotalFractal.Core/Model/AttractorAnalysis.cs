@@ -25,7 +25,7 @@ public sealed record AttractorStats(bool Bounded, double Lyapunov, double Dimens
 /// <summary>
 /// CPU (double precision) diagnostics for the orbit view, the measuring instrument of the attractor
 /// search and path builders. Chaotic orbits of this map are rare (~2% of random coefficient sets in
-/// [-1.2, 1.2]^12) and sit next to escape and periodic windows, so every candidate and every path frame is
+/// [-1.2, 1.2]^12 for the quadratic map) and sit next to escape and periodic windows, so every candidate and every path frame is
 /// checked with one long orbit from a fixed start point.
 /// </summary>
 public static class AttractorAnalysis
@@ -33,14 +33,6 @@ public static class AttractorAnalysis
     public const double MinLyapunov = 0.005;
     public const double EscapeRadius2 = 1e8;
     public const double StartX = 0.05, StartY = 0.05;
-
-    public static void Step(double[] a, ref double x, ref double y)
-    {
-        double nx = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
-        double ny = a[6] + a[7] * x + a[8] * y + a[9] * x * x + a[10] * x * y + a[11] * y * y;
-        x = nx;
-        y = ny;
-    }
 
     private static bool Escaped(double x, double y) => !(x * x + y * y < EscapeRadius2);
 
@@ -56,7 +48,7 @@ public static class AttractorAnalysis
         double x = StartX, y = StartY;
         for (int i = 0; i < transient; i++)
         {
-            Step(a, ref x, ref y);
+            MapFamily.Step(a, ref x, ref y);
             if (Escaped(x, y))
                 return new AttractorStats(false, double.NegativeInfinity, 0, default, 0);
         }
@@ -69,8 +61,8 @@ public static class AttractorAnalysis
         int stride = Math.Max(1, measure / keep), k = 0;
         for (int i = 0; i < measure; i++)
         {
-            Step(a, ref x, ref y);
-            Step(a, ref xe, ref ye);
+            MapFamily.Step(a, ref x, ref y);
+            MapFamily.Step(a, ref xe, ref ye);
             if (Escaped(x, y))
                 return new AttractorStats(false, double.NegativeInfinity, 0, default, 0);
             double dx = xe - x, dy = ye - y, d = Math.Sqrt(dx * dx + dy * dy);

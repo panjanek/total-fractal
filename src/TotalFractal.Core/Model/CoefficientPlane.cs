@@ -1,14 +1,17 @@
 namespace TotalFractal.Model;
 
 /// <summary>
-/// A plane through the 12-D coefficient space, for parameter-plane views. Pixel (u, v) of the picture is
-/// the map base + u e1 + v e2, where e1, e2 are orthonormal and the base is the frame's coefficients
+/// A plane through the coefficient space (12-D for quadratic maps), for parameter-plane views. Pixel (u, v)
+/// of the picture is the map base + u e1 + v e2, where e1, e2 are orthonormal and the base is the frame's coefficients
 /// with their e1 and e2 components removed. So the plane passes through the frame's map, at (c . e1, c . e2),
 /// and for a plane spanned by two coefficients (a1/a7, say) u and v are simply those coefficients' values:
 /// the GUI's coefficients panel. The plane can turn from its axes towards a second pair of directions.
 /// </summary>
 public sealed class CoefficientPlane
 {
+    /// <summary>Coefficients of the maps in the plane: the directions' length.</summary>
+    public int Dimension => U.Length;
+
     /// <summary>Directions of u and v at turn 0.</summary>
     public double[] U { get; }
     public double[] V { get; }
@@ -19,8 +22,9 @@ public sealed class CoefficientPlane
 
     public CoefficientPlane(double[] u, double[] v, double[]? towardU = null, double[]? towardV = null)
     {
-        if (u.Length != 12 || v.Length != 12 || towardU is { Length: not 12 } || towardV is { Length: not 12 })
-            throw new ArgumentException("Plane directions need 12 components.");
+        MapFamily.ForCount(u.Length);
+        if (v.Length != u.Length || towardU is not null && towardU.Length != u.Length || towardV is not null && towardV.Length != u.Length)
+            throw new ArgumentException("Plane directions need as many components as the map has coefficients.");
         if ((towardU is null) != (towardV is null))
             throw new ArgumentException("Give both toward directions or neither.");
         U = u;
@@ -29,22 +33,25 @@ public sealed class CoefficientPlane
         TowardV = towardV;
     }
 
-    /// <summary>The plane spanned by two coefficients (0-based indices), optionally turning towards two others.</summary>
-    public static CoefficientPlane Axes(int i, int j, int? k = null, int? l = null)
-        => new(Unit(i), Unit(j), k is { } kk ? Unit(kk) : null, l is { } ll ? Unit(ll) : null);
+    /// <summary>
+    /// The plane spanned by two coefficients (0-based indices) of maps with <paramref name="dims"/>
+    /// coefficients, optionally turning towards two others.
+    /// </summary>
+    public static CoefficientPlane Axes(int dims, int i, int j, int? k = null, int? l = null)
+        => new(Unit(dims, i), Unit(dims, j), k is { } kk ? Unit(dims, kk) : null, l is { } ll ? Unit(dims, ll) : null);
 
     /// <summary>
     /// The plane of coefficients <paramref name="i"/> and <paramref name="j"/>, turning towards a random plane
     /// at right angles to it (seeded, so a recipe always gets the same one).
     /// </summary>
-    public static CoefficientPlane TowardRandom(int i, int j, int seed)
+    public static CoefficientPlane TowardRandom(int dims, int i, int j, int seed)
     {
         var rng = new Random(seed);
-        double[] u = Unit(i), v = Unit(j);
+        double[] u = Unit(dims, i), v = Unit(dims, j);
         double[] Gauss()
         {
-            var g = new double[12];
-            for (int k = 0; k < 12; k++)
+            var g = new double[dims];
+            for (int k = 0; k < dims; k++)
                 g[k] = Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());
             return g;
         }
@@ -57,9 +64,9 @@ public sealed class CoefficientPlane
     public (double[] e1, double[] e2) Basis(double degrees)
     {
         double th = degrees * Math.PI / 180, c = Math.Cos(th), s = Math.Sin(th);
-        var a = new double[12];
-        var b = new double[12];
-        for (int k = 0; k < 12; k++)
+        var a = new double[Dimension];
+        var b = new double[Dimension];
+        for (int k = 0; k < Dimension; k++)
         {
             a[k] = TowardU is null ? U[k] : c * U[k] + s * TowardU[k];
             b[k] = TowardV is null ? V[k] : c * V[k] + s * TowardV[k];
@@ -75,8 +82,8 @@ public sealed class CoefficientPlane
     public static double[] Base(IReadOnlyList<double> c, double[] e1, double[] e2)
     {
         double pu = Dot(c, e1), pv = Dot(c, e2);
-        var b = new double[12];
-        for (int k = 0; k < 12; k++)
+        var b = new double[c.Count];
+        for (int k = 0; k < b.Length; k++)
             b[k] = c[k] - pu * e1[k] - pv * e2[k];
         return b;
     }
@@ -84,15 +91,16 @@ public sealed class CoefficientPlane
     /// <summary>The map at plane coordinates (u, v).</summary>
     public static double[] At(double[] baseCoeffs, double[] e1, double[] e2, double u, double v)
     {
-        var a = new double[12];
-        for (int k = 0; k < 12; k++)
+        var a = new double[baseCoeffs.Length];
+        for (int k = 0; k < a.Length; k++)
             a[k] = baseCoeffs[k] + u * e1[k] + v * e2[k];
         return a;
     }
 
     /// <summary>
     /// Centre of the critical conic det J = 0 of map <paramref name="a"/>: the start point of every pixel's
-    /// orbit (critical.glsl does the same per pixel on the GPU). (0, 0) for z^2 + c.
+    /// orbit (critical.glsl does the same per pixel on the GPU). (0, 0) for z^2 + c. Maps of higher degree use
+    /// the conic of their quadratic part, as critical.glsl does.
     /// </summary>
     public static (double x, double y) CriticalPoint(IReadOnlyList<double> a)
     {
@@ -112,19 +120,21 @@ public sealed class CoefficientPlane
         return x * x + y * y < 1e4 ? (x, y) : (0, 0);
     }
 
-    private static double[] Unit(int i)
+    private static double[] Unit(int dims, int i)
     {
-        if (i < 0 || i >= 12)
-            throw new ArgumentOutOfRangeException(nameof(i), "Coefficient index must be 0..11.");
-        var e = new double[12];
+        if (i < 0 || i >= dims)
+            throw new ArgumentOutOfRangeException(nameof(i), $"Coefficient index must be 0..{dims - 1}.");
+        var e = new double[dims];
         e[i] = 1;
         return e;
     }
 
     private static double Dot(IReadOnlyList<double> a, IReadOnlyList<double> b)
     {
+        if (a.Count != b.Count)
+            throw new ArgumentException("Vectors of different lengths.");
         double s = 0;
-        for (int k = 0; k < 12; k++)
+        for (int k = 0; k < a.Count; k++)
             s += a[k] * b[k];
         return s;
     }
@@ -136,13 +146,13 @@ public sealed class CoefficientPlane
         foreach (double[] a in against)
         {
             double d = Dot(r, a);
-            for (int k = 0; k < 12; k++)
+            for (int k = 0; k < r.Length; k++)
                 r[k] -= d * a[k];
         }
         double n = Math.Sqrt(Dot(r, r));
         if (n < 1e-9)
             throw new ArgumentException("Plane directions are parallel.");
-        for (int k = 0; k < 12; k++)
+        for (int k = 0; k < r.Length; k++)
             r[k] /= n;
         return r;
     }
@@ -175,8 +185,7 @@ public static class PlaneSampler
                 bool escaped = false;
                 for (int n = 0; n < maxIter; n++)
                 {
-                    double jx = (a[1] + 2 * a[3] * x + a[4] * y) * tx + (a[2] + a[4] * x + 2 * a[5] * y) * ty;
-                    double jy = (a[7] + 2 * a[9] * x + a[10] * y) * tx + (a[8] + a[10] * x + 2 * a[11] * y) * ty;
+                    var (jx, jy) = MapFamily.JacobianTimes(a, x, y, tx, ty);
                     double l = Math.Sqrt(jx * jx + jy * jy);
                     if (l > 1e-30)
                     {
@@ -189,10 +198,7 @@ public static class PlaneSampler
                     }
                     else
                         (tx, ty) = (0.6, 0.8);
-                    double nx2 = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
-                    double ny2 = a[6] + a[7] * x + a[8] * y + a[9] * x * x + a[10] * x * y + a[11] * y * y;
-                    x = nx2;
-                    y = ny2;
+                    MapFamily.Step(a, ref x, ref y);
                     if (!(x * x + y * y < 1e6))
                     {
                         escaped = true;

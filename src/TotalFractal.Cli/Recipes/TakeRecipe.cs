@@ -46,7 +46,7 @@ public sealed class TakeRecipe
     [Description("Motion seed: waypoint search (escape keyframes) or random walks (orbits). The orbit sampling seed is render.rngSeed.")]
     public int Seed { get; set; } = 1;
 
-    [Description("How the 12 coefficients move.")]
+    [Description("How the coefficients move.")]
     public MotionSpec Motion { get; set; } = new();
 
     [Description("How the camera moves. Default: auto-framing, smoothed.")]
@@ -78,7 +78,7 @@ public sealed class MotionSpec
     [Description("Candidate file(s) for bare key IDs (comma-separated; candidates.csv or attractors.csv, relative to the recipe).")]
     public string? Candidates { get; set; }
 
-    [Description("keyframes, tour: the keys in order. A key is \"file.csv#id\", a bare id (with candidates), a preset (\"z2\"), 12 comma-separated numbers, or an object {id, ref, coeffs, t, view}.")]
+    [Description("keyframes, tour: the keys in order. A key is \"file.csv#id\", a bare id (with candidates), a preset (\"z2\"), 12 (quadratic) or 20 (cubic) comma-separated numbers, or an object {id, ref, coeffs, t, view}. All keys of a take are maps of one family.")]
     public List<KeySpec>? Keys { get; set; }
 
     [Description("static, walk, loop: the single key (same forms as keys).")]
@@ -134,7 +134,8 @@ public sealed class MotionSpec
     public KeySpec? Base { get; set; }
 
     [Description("Only these coefficients move, e.g. [\"a1\", \"a7\"]: walk/loop/tour directions and keyframe waypoints stay in them. curve: the two coefficients the shape is drawn in (default a1, a7 = the c of z^2 + c).")]
-    [SchemaEnum("a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12")]
+    [SchemaEnum("a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12",
+                "a13", "a14", "a15", "a16", "a17", "a18", "a19", "a20")]
     public List<string>? Dims { get; set; }
 
     [Description("curve: the shape traced over the take.")]
@@ -182,16 +183,16 @@ public sealed class SplineSpec
 
 /// <summary>A keyframe: where its coefficients come from, plus an optional pinned time and camera view.</summary>
 [JsonConverter(typeof(KeySpecConverter))]
-[Description("A key: a string (\"file.csv#id\", bare id, preset or 12 numbers) or an object.")]
+[Description("A key: a string (\"file.csv#id\", bare id, preset or 12 or 20 numbers) or an object.")]
 public sealed class KeySpec
 {
     [Description("Label for logs and the bake (default: the candidate id).")]
     public string? Id { get; set; }
 
-    [Description("\"file.csv#id\", a bare id (with motion.candidates), a preset (\"z2\", \"identity\") or 12 comma-separated numbers.")]
+    [Description("\"file.csv#id\", a bare id (with motion.candidates), a preset (\"z2\", \"identity\") or 12 (quadratic) or 20 (cubic) comma-separated numbers.")]
     public string? Ref { get; set; }
 
-    [Description("The 12 coefficients a1..a12 (instead of ref).")]
+    [Description("The coefficients a1..a12 of a quadratic map, or a1..a20 of a cubic one (instead of ref).")]
     public double[]? Coeffs { get; set; }
 
     [Description("Pinned time in seconds (keyframes: when the key is reached; tour: when its segment starts). Unpinned keys are paced automatically between pinned ones.")]
@@ -517,7 +518,7 @@ public sealed class KeySpecConverter : JsonConverter<KeySpec>
         if (reader.TokenType == JsonTokenType.String)
             return new KeySpec { Ref = reader.GetString() };
         if (reader.TokenType != JsonTokenType.StartObject)
-            throw new JsonException("a key is a string (\"file.csv#id\", id, preset or 12 numbers) or an object {id, ref, coeffs, t, view}");
+            throw new JsonException("a key is a string (\"file.csv#id\", id, preset or 12 or 20 numbers) or an object {id, ref, coeffs, t, view}");
         using JsonDocument doc = JsonDocument.ParseValue(ref reader);
         var k = new KeySpec();
         foreach (JsonProperty p in doc.RootElement.EnumerateObject())

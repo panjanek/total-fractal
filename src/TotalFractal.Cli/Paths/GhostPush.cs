@@ -42,7 +42,7 @@ public sealed class GhostPush : IDisposable
             _ev.MaxIterations = Cap(t);
         float hw = (float)(box.HalfHeight * aspect), hh = (float)box.HalfHeight;
         var rect = new Vector4((float)box.Cx - hw, (float)box.Cy - hh, (float)box.Cx + hw, (float)box.Cy + hh);
-        var items = pushes.Select(p => (QuadraticMap.FromArray(c.Select((v, i) => (float)(v + p * dir[i])).ToArray()), rect)).ToList();
+        var items = pushes.Select(p => (PolyMap.FromArray(c.Select((v, i) => (float)(v + p * dir[i])).ToArray()), rect)).ToList();
         float[][] esc = _ev.Evaluate(items);
         return esc.Select(e =>
         {
@@ -115,7 +115,7 @@ public sealed class GhostPush : IDisposable
     /// </summary>
     public (int Index, int Sign, GhostFit Fit)? BestAxis(double[] c, OrbitView box, double aspect)
     {
-        var fits = AutoAxes.Select(a => (a.Index, a.Sign, Fit: Find(c, Axis(a.Index, a.Sign), box, aspect)))
+        var fits = AutoAxes.Select(a => (a.Index, a.Sign, Fit: Find(c, Axis(c.Length, a.Index, a.Sign), box, aspect)))
                            .Where(x => x.Fit is { Push: > 0 })
                            .Select(x => (x.Index, x.Sign, Fit: x.Fit!.Value)).ToList();
         var pool = fits.Where(x => x.Fit.Escaped >= 0.75).ToList();
@@ -124,7 +124,7 @@ public sealed class GhostPush : IDisposable
         return pool.Count == 0 ? null : pool.MinBy(x => x.Fit.Push);
     }
 
-    /// <summary>"a1", "-a7", "+a12" -> (0-based index, sign).</summary>
+    /// <summary>"a1", "-a7", "+a12" -> (0-based index, sign). The index is checked against the map in <see cref="Axis"/>.</summary>
     public static (int Index, int Sign) ParseAxis(string s)
     {
         string t = s.Trim();
@@ -134,17 +134,19 @@ public sealed class GhostPush : IDisposable
             sign = t[0] == '-' ? -1 : 1;
             t = t[1..];
         }
-        if (t.Length >= 2 && (t[0] is 'a' or 'A') && int.TryParse(t[1..], out int i) && i is >= 1 and <= 12)
+        if (t.Length >= 2 && (t[0] is 'a' or 'A') && int.TryParse(t[1..], out int i) && i >= 1 && i <= MapFamily.MaxCount)
             return (i - 1, sign);
         throw new CliException($"'{s}' is not a direction: a coefficient name with an optional sign, e.g. -a1 or a7 (or auto).");
     }
 
     public static string AxisName(int index, int sign) => $"{(sign < 0 ? "-" : "+")}a{index + 1}";
 
-    /// <summary>The unit direction of "a1", "-a7" (0-based index, sign).</summary>
-    public static double[] Axis(int index, int sign)
+    /// <summary>The unit direction of "a1", "-a7" (0-based index, sign) for maps with <paramref name="dims"/> coefficients.</summary>
+    public static double[] Axis(int dims, int index, int sign)
     {
-        var d = new double[12];
+        if (index >= dims)
+            throw new CliException($"a{index + 1}: the map has only {dims} coefficients (a1..a{dims}).");
+        var d = new double[dims];
         d[index] = sign;
         return d;
     }

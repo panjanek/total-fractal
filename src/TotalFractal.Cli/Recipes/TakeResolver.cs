@@ -7,6 +7,7 @@ using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Paths;
 using TotalFractal.Cli.Search;
+using TotalFractal.Model;
 using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Recipes;
@@ -200,6 +201,14 @@ public static class TakeResolver
         }).ToList();
         CheckPins(r, keys);
 
+        // One map family per take: the keys and the base have the same number of coefficients.
+        IEnumerable<int> counts = keys.Select(k => k.Coeffs.Length);
+        if (baseCoeffs is not null)
+            counts = counts.Append(baseCoeffs.Length);
+        int count = Coeffs.SameCount(counts, "motion");
+        if (dims?.FirstOrDefault(i => i >= count, -1) is int bad and >= 0)
+            throw new CliException($"motion.dims: a{bad + 1}, but the take's maps have only {count} coefficients (a1..a{count}).");
+
         ResolvedCurve? rc = null;
         if (curve)
         {
@@ -258,7 +267,7 @@ public static class TakeResolver
             Interp = c.Interp,
             CameraKeys = camKeys,
             AutoKeysForViewless = c.Type == "auto",
-            Plane = mode is PlaneMode pm ? pm.ResolvePlane(r) : null,
+            Plane = mode is PlaneMode pm ? pm.ResolvePlane(r, count) : null,
             Ghost = mode is GhostMode gm ? gm.ResolveGhost(r) : null,
         };
     }
@@ -289,11 +298,12 @@ public static class TakeResolver
 
     public static int DefaultPalette(TakeRecipe r) => ViewModes.Get(r.Mode).DefaultPalette(r);
 
-    /// <summary>"a1".."a12" -> coefficient indices.</summary>
+    /// <summary>"a1".."aN" -> coefficient indices (N = the most coefficients of any family; checked against the take's maps later).</summary>
     public static int[] Dims(List<string> names)
     {
-        var d = names.Select(n => n.Length >= 2 && (n[0] is 'a' or 'A') && int.TryParse(n[1..], out int i) && i is >= 1 and <= 12
-            ? i - 1 : throw new CliException($"motion.dims: '{n}' is not a coefficient name (a1..a12).")).ToArray();
+        int max = MapFamily.MaxCount;
+        var d = names.Select(n => n.Length >= 2 && (n[0] is 'a' or 'A') && int.TryParse(n[1..], out int i) && i >= 1 && i <= max
+            ? i - 1 : throw new CliException($"motion.dims: '{n}' is not a coefficient name (a1..a{max}).")).ToArray();
         if (d.Distinct().Count() != d.Length)
             throw new CliException("motion.dims: a coefficient is listed twice.");
         if (d.Length == 0)
@@ -541,14 +551,20 @@ public static class TakeResolver
                 return c;
             c = (double[])c.Clone();
             foreach (var (name, v) in k.Set)
-                c[Dims(new List<string> { name })[0]] = v;
+            {
+                int i = Dims(new List<string> { name })[0];
+                if (i >= c.Length)
+                    throw new CliException($"{what}: set {name}, but the map has only {c.Length} coefficients (a1..a{c.Length}).");
+                c[i] = v;
+            }
             return c;
         }
 
         private double[] Lookup(KeySpec k, string what)
         {
             if (k.Coeffs != null)
-                return k.Coeffs.Length == 12 ? k.Coeffs : throw new CliException($"{what}: coeffs needs 12 numbers (a1..a12), got {k.Coeffs.Length}.");
+                return MapFamily.TryForCount(k.Coeffs.Length) is not null ? k.Coeffs
+                    : throw new CliException($"{what}: coeffs needs {MapFamily.CountsText}, got {k.Coeffs.Length}.");
             string s = k.Ref!.Trim();
             int hash = s.LastIndexOf('#');
             if (hash >= 0)

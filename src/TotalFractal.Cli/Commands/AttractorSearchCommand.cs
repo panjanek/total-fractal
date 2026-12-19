@@ -8,7 +8,7 @@ using TotalFractal.Model;
 namespace TotalFractal.Cli.Commands;
 
 /// <summary>
-/// tfractal search --mode attractor: random coefficient sets in [-range, range]^12, each followed for one
+/// tfractal search --mode attractor: random quadratic coefficient sets in [-range, range]^12, each followed for one
 /// long orbit on the CPU (all cores). Keeps the chaotic ones (bounded, positive Lyapunov exponent), scores
 /// them by correlation dimension and frame fill, optionally measures how robust each is to moving through
 /// coefficient space, and writes attractors.csv plus a contact sheet of orbit-view thumbnails.
@@ -45,8 +45,8 @@ public static class AttractorSearchCommand
         Parallel.For(0, n, i =>
         {
             var rnd = new Random(seed * 1_000_003 + i); // per-sample stream: an ID always reproduces its coefficients
-            var c = new double[12];
-            for (int k = 0; k < 12; k++)
+            var c = new double[MapFamily.Quadratic.Count];
+            for (int k = 0; k < c.Length; k++)
                 c[k] = (rnd.NextDouble() * 2 - 1) * range;
             AttractorStats s = AttractorAnalysis.Analyze(c, aspect);
             if (!s.Bounded)
@@ -109,9 +109,9 @@ public static class AttractorSearchCommand
         int ok = 0;
         for (int s = 0; s < samples; s++)
         {
-            double[] d = OrbitPaths.RandomDirection(rnd);
-            var x = new double[12];
-            for (int k = 0; k < 12; k++)
+            double[] d = OrbitPaths.RandomDirection(c.Length, rnd);
+            var x = new double[c.Length];
+            for (int k = 0; k < x.Length; k++)
                 x[k] = c[k] + radius * d[k];
             if (rule.Accepts(AttractorAnalysis.Quick(x, aspect)))
                 ok++;

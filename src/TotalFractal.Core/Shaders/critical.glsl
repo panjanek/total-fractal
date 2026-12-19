@@ -1,4 +1,5 @@
 // Start point of parameter-plane views (included by coeffs.comp and plane.comp).
+#include "map.glsl"
 //
 // A parameter-plane picture iterates every pixel's map from one start point. The Mandelbrot set uses the
 // critical point z = 0 of z^2 + c: every attracting cycle attracts it, so "does the critical orbit stay
@@ -6,8 +7,9 @@
 // critical curve, det J(x, y) = 0, a conic. Its centre (where grad det J = 0) is the natural
 // generalisation: for z^2 + c it is z = 0, for z^2 + bz + c it is -b/2, and otherwise it is the point the
 // map contracts most. Each pixel uses its own map's centre, as the Mandelbrot set does. When the conic
-// has no centre (det J linear or constant), the origin.
-vec2 criticalPoint(float a[12])
+// has no centre (det J linear or constant), the origin. Maps of higher degree use the centre of their
+// quadratic part's conic for now: the origin for z^3 + c and for odd-symmetric maps.
+vec2 criticalPoint(float a[MAP_N])
 {
     // The Jacobian's entries as c + p x + q y.
     float c11 = a[1], p11 = 2.0 * a[3], q11 = a[4];

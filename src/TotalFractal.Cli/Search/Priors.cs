@@ -3,9 +3,9 @@ using TotalFractal.Model;
 namespace TotalFractal.Cli.Search;
 
 /// <summary>
-/// Sampling distributions over the 12 coefficients. Measured hit rates (fraction of samples scoring
-/// &gt; 0.3, 2000 samples each): wide 0%, sprott ~8%, nearz2 ~9%, norm ~4%. The GUI slider range
-/// ("wide") is kept only for comparison - practically every sample escapes everywhere.
+/// Sampling distributions over the 12 coefficients of the quadratic map. Measured hit rates (fraction of
+/// samples scoring &gt; 0.3, 2000 samples each): wide 0%, sprott ~8%, nearz2 ~9%, norm ~4%. The GUI slider
+/// range ("wide") is kept only for comparison - practically every sample escapes everywhere.
 /// </summary>
 public static class Priors
 {
@@ -22,7 +22,7 @@ public static class Priors
             throw new CliException($"Unknown prior '{name}'. Choose from: {string.Join(", ", Names)}.");
     }
 
-    public static QuadraticMap Sample(string prior, Random r)
+    public static PolyMap Sample(string prior, Random r)
     {
         float U(float lo, float hi) => lo + (hi - lo) * (float)r.NextDouble();
         float N() => (float)(Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble()));
@@ -34,7 +34,7 @@ public static class Priors
                 break;
             case "nearz2": // z^2 + c with non-conformal perturbations: classic Julia-like filigree
             {
-                float[] z2 = QuadraticMap.Example.ToArray();
+                float[] z2 = PolyMap.Example.ToArray();
                 Array.Copy(z2, a, 12);
                 foreach (int i in QuadIdx) a[i] += 0.5f * N();
                 foreach (int i in LinIdx) a[i] += 0.35f * N();
@@ -58,6 +58,6 @@ public static class Priors
                 Validate(prior);
                 break;
         }
-        return QuadraticMap.FromArray(a);
+        return PolyMap.FromArray(a);
     }
 }

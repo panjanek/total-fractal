@@ -32,7 +32,7 @@ public partial class App : Application
         if (TryGetScreenshotOptions(e.Args, out string path, out int width, out int height))
         {
             // Resolve overrides against the GUI defaults so headless renders are deterministic.
-            QuadraticMap map = TryGetCoeffs(e.Args, out QuadraticMap m) ? m : QuadraticMap.Example;
+            PolyMap map = TryGetCoeffs(e.Args, out PolyMap? m) ? m! : PolyMap.Example;
             int axis = TryGetIntFlag(e.Args, "--axis", out int a) ? a : 20;
             int points = TryGetIntFlag(e.Args, "--points", out int p) ? p : 1000;
             int splatSize = TryGetIntFlag(e.Args, "--splat", out int s) ? s : 1;
@@ -78,7 +78,7 @@ public partial class App : Application
     }
 
     private static void RunHeadlessScreenshot(
-        string path, int width, int height, QuadraticMap map,
+        string path, int width, int height, PolyMap map,
         int axisCount, int pointsPerAxis, int splatSize, int iterations, int maxIterations, int displayMode,
         Vector2 viewCenter, float viewHalfHeight, int coeffI, int coeffJ, bool plotAll, int colorMap, float intensity, bool showThumbnails)
     {
@@ -127,9 +127,9 @@ public partial class App : Application
     }
 
     /// <summary>Parse "--coeffs a1,a2,...,a12" (12 comma-separated, invariant-culture floats).</summary>
-    private static bool TryGetCoeffs(string[] args, out QuadraticMap map)
+    private static bool TryGetCoeffs(string[] args, out PolyMap? map)
     {
-        map = default;
+        map = null;
         for (int i = 0; i < args.Length - 1; i++)
         {
             if (args[i] != "--coeffs")
@@ -144,11 +144,7 @@ public partial class App : Application
                 if (!float.TryParse(parts[k], NumberStyles.Float, CultureInfo.InvariantCulture, out v[k]))
                     return false;
 
-            map = new QuadraticMap
-            {
-                A1 = v[0], A2 = v[1], A3 = v[2], A4 = v[3], A5 = v[4], A6 = v[5],
-                A7 = v[6], A8 = v[7], A9 = v[8], A10 = v[9], A11 = v[10], A12 = v[11],
-            };
+            map = PolyMap.FromArray(v);
             return true;
         }
 

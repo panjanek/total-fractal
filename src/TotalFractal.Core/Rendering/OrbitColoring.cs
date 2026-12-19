@@ -54,7 +54,7 @@ public sealed class OrbitColoring
     /// attribute values of the plotted steps that land in the view. Cheap: a few thousand seeds per state
     /// on the CPU.
     /// </summary>
-    public static OrbitColoring Calibrate(OrbitColorBy by, IReadOnlyList<(QuadraticMap map, OrbitView view)> states,
+    public static OrbitColoring Calibrate(OrbitColorBy by, IReadOnlyList<(PolyMap map, OrbitView view)> states,
                                           double aspect, OrbitSampling s, int seedsPerState = 3000)
     {
         if (by is OrbitColorBy.Density or OrbitColorBy.Direction)
@@ -65,7 +65,7 @@ public sealed class OrbitColoring
         bool stretch = by == OrbitColorBy.Stretch;
         foreach (var (map, view) in states)
         {
-            double[] a = map.ToArray().Select(v => (double)v).ToArray();
+            double[] a = map.ToDoubles();
             var (x0, y0, x1, y1) = view.Rect(aspect);
             double sw = view.HalfHeight * aspect * s.Spread, sh = view.HalfHeight * s.Spread;
             double eps = 1e-4 * view.HalfHeight;
@@ -111,13 +111,12 @@ public sealed class OrbitColoring
         len = 0;
         if (stretch)
         {
-            double jx = (a[1] + 2 * a[3] * x + a[4] * y) * vx + (a[2] + a[4] * x + 2 * a[5] * y) * vy;
-            double jy = (a[7] + 2 * a[9] * x + a[10] * y) * vx + (a[8] + a[10] * x + 2 * a[11] * y) * vy;
+            var (jx, jy) = MapFamily.JacobianTimes(a, x, y, vx, vy);
             len = Math.Sqrt(jx * jx + jy * jy);
             (vx, vy) = len > 1e-30 ? (jx / len, jy / len) : (0.6, 0.8);
         }
-        double nx = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
-        double ny = a[6] + a[7] * x + a[8] * y + a[9] * x * x + a[10] * x * y + a[11] * y * y;
+        double nx = x, ny = y;
+        MapFamily.Step(a, ref nx, ref ny);
         if (!stretch)
             len = Math.Sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y));
         x = nx;

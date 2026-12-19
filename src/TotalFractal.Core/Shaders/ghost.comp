@@ -19,7 +19,9 @@ layout(std430, binding = 5) buffer Density { uint D[]; };
 layout(std430, binding = 7) buffer Attr { uint A[]; };
 layout(std430, binding = 8) buffer Counters { uint C[]; }; // 0: seeds plotted, 1: positions plotted / 64
 
-uniform float a[12];
+#include "map.glsl"
+
+uniform float a[MAP_N];   // the map's coefficients a1..aN
 uniform vec4 view;        // xmin ymin xmax ymax of the picture
 uniform vec4 seedBox;     // xmin ymin xmax ymax the seeds are drawn from
 uniform ivec2 res;
@@ -60,17 +62,14 @@ void main()
     float x0 = mix(seedBox.x, seedBox.z, float(h1 >> 8) * (1.0 / 16777216.0));
     float y0 = mix(seedBox.y, seedBox.w, float(h2 >> 8) * (1.0 / 16777216.0));
 
-    float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
-    float a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11];
-
     // 1. escape step
     float x = x0, y = y0;
     int life = maxIter; // bounded positions after the seed
     bool escaped = false;
     for (int n = 1; n <= maxIter; ++n)
     {
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
         if (!(x * x + y * y < R2)) // escaped (also catches NaN / Inf)
@@ -88,8 +87,8 @@ void main()
         vec2 p0 = vec2(x, y);
         for (int n = 1; n <= 256; ++n)
         {
-            float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-            float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+            vec2 nxy = mapStep(a, x, y);
+            float nx = nxy.x, ny = nxy.y;
             x = nx;
             y = ny;
             if (distance(vec2(x, y), p0) < cycleEps)
@@ -107,8 +106,8 @@ void main()
     y = y0;
     for (int n = 1; n <= life; ++n)
     {
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         vec2 d = vec2(nx - x, ny - y);
         x = nx;
         y = ny;

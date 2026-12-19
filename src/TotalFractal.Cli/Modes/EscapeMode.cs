@@ -35,7 +35,7 @@ public sealed class EscapeMode : ViewMode
     public override float[]? AutoFrame(double[] coeffs, float aspect, out string note)
     {
         using var scorer = new Scorer(aspect);
-        ScoredView sv = scorer.Evaluate(new[] { QuadraticMap.FromArray(coeffs.Select(v => (float)v).ToArray()) })[0];
+        ScoredView sv = scorer.Evaluate(new[] { PolyMap.FromArray(coeffs.Select(v => (float)v).ToArray()) })[0];
         note = sv.Metrics.ToString() ?? "";
         return new[] { sv.Center.X, sv.Center.Y, sv.HalfHeight };
     }
@@ -73,7 +73,7 @@ public sealed class EscapeMode : ViewMode
 
         public void Render(FrameState state, FrameLook? look, byte[] bgra)
         {
-            var map = QuadraticMap.FromArray(state.Coeffs);
+            var map = PolyMap.FromArray(state.Coeffs);
             float[] view = state.View;
             var center = new Vector2(view[0], view[1]);
             if (look is not { } l)

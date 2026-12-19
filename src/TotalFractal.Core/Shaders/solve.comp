@@ -1,6 +1,6 @@
 #version 430 core
 
-// Stage 1: visualize the general 2D quadratic map (Sprott form).
+// Stage 1: visualize the map (map.glsl: the general 2D quadratic map, Sprott form, or a higher degree).
 // One invocation per seed point (1D dispatch). Each point is iterated through the map iter.x
 // times. By default only the FINAL position is projected into the texture and scattered as a
 // small round white splat. When the "plot all" flag (flags.x) is set, EVERY iteration step is
@@ -17,14 +17,15 @@ layout(std430, binding = 0) readonly buffer Seeds {
 };
 
 layout(std140, binding = 1) uniform Config {
-    vec4 cA;     // a1 a2 a3 a4
-    vec4 cB;     // a5 a6 a7 a8
-    vec4 cC;     // a9 a10 a11 a12
     vec4 view;   // xmin ymin xmax ymax
     ivec4 dims;  // pointCount, texW, texH, splatRadius
     ivec4 iter;  // x = iterations; y,z,w reserved
     ivec4 flags; // x = plotAll (0/1); y,z,w reserved
 };
+
+#include "map.glsl"
+
+uniform float a[MAP_N]; // the map's coefficients
 
 // Fixed-point weight scale so the smooth [0,1] falloff can accumulate through integer atomics; the
 // resolve pass divides the count back out (Renderer passes intensity / SplatScale). MUST match
@@ -84,12 +85,10 @@ void main()
 
     // Apply the map iter.x times; both new values must come from the SAME (x, y), so use
     // temporaries.
-    //   x' = a1 + a2 x + a3 y + a4 x^2 + a5 xy + a6 y^2
-    //   y' = a7 + a8 x + a9 y + a10 x^2 + a11 xy + a12 y^2
     for (int n = 0; n < iter.x; ++n)
     {
-        float nx = cA.x + cA.y * x + cA.z * y + cA.w * x * x + cB.x * x * y + cB.y * y * y;
-        float ny = cB.z + cB.w * x + cC.x * y + cC.y * x * x + cC.z * x * y + cC.w * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
 

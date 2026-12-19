@@ -17,7 +17,7 @@ public static class PathStrips
     public static void Escape(Scorer scorer, PathFile path, string file, int count = 48)
     {
         var idx = Pick(path.Frames.Count, count);
-        var maps = idx.Select(i => QuadraticMap.FromArray(path.Frames[i].Coeffs)).ToList();
+        var maps = idx.Select(i => PolyMap.FromArray(path.Frames[i].Coeffs)).ToList();
         var views = idx.Select(i => (new OpenTK.Mathematics.Vector2(path.Frames[i].View[0], path.Frames[i].View[1]), path.Frames[i].View[2])).ToList();
         var res = scorer.EvaluateInViews(maps, views);
         ContactSheet.Save(file, res.Select(r => r.image).ToList(),
@@ -61,7 +61,7 @@ public static class PathStrips
         {
             PathFrame f = path.Frames[i];
             PathFrame shown = f.Mix is { W: >= 0.5f } ? new PathFrame { Coeffs = f.Mix.Coeffs, View = f.Mix.View, Exposure = f.Mix.Exposure } : f;
-            return (QuadraticMap.FromArray(shown.Coeffs), OrbitOutput.View(shown.View), (double)(shown.Exposure ?? float.NaN));
+            return (PolyMap.FromArray(shown.Coeffs), OrbitOutput.View(shown.View), (double)(shown.Exposure ?? float.NaN));
         }).ToList();
         var imgs = OrbitOutput.Thumbnails(items, w, h, path.Render.ColorMap, path.Orbits!.Gamma);
         ContactSheet.SaveBgra(file, imgs, idx.Select(i => $"f{i} L {path.Frames[i].Lyapunov ?? 0:F2}").ToList(), w, h);

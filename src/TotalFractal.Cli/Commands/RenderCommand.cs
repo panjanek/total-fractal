@@ -16,7 +16,7 @@ public static class RenderCommand
 {
     public static int Run(CliArgs a)
     {
-        QuadraticMap map = Coeffs.Parse(a.Str("coeffs", "z2"));
+        PolyMap map = Coeffs.Parse(a.Str("coeffs", "z2"));
         string panelName = a.Str("panel", "escape");
         if (panelName.Equals(PathFile.PanelOrbits, StringComparison.OrdinalIgnoreCase))
             return RunOrbits(a, map);
@@ -50,8 +50,8 @@ public static class RenderCommand
         if (pair != null || panel == Panel.Coeffs)
         {
             int p = pair is null ? 1 : (int)pair[0], q = pair is null ? 7 : (int)pair[1];
-            if (p < 1 || p > 12 || q < 1 || q > 12 || p == q)
-                throw new CliException("--pair expects two different coefficient numbers 1..12, e.g. 1,7.");
+            if (p < 1 || p > map.Count || q < 1 || q > map.Count || p == q)
+                throw new CliException($"--pair expects two different coefficient numbers 1..{map.Count}, e.g. 1,7.");
             pi = Math.Min(p, q) - 1;
             pj = Math.Max(p, q) - 1;
         }
@@ -94,7 +94,7 @@ public static class RenderCommand
     /// Orbit (point-cloud) view: random seeds over the view, iterated through the map, accumulated as a
     /// density and log tone-mapped. Auto-framed from one long orbit unless --view is given.
     /// </summary>
-    private static int RunOrbits(CliArgs a, QuadraticMap map)
+    private static int RunOrbits(CliArgs a, PolyMap map)
     {
         int w = a.Int("width", 1920), h = a.Int("height", 1080);
         OrbitSettings os = OrbitOutput.ReadOverrides(a, new OrbitSettings());
@@ -137,10 +137,10 @@ public static class RenderCommand
     /// Parameter-plane views (slice, lyapunov): the plane --axes (default a1,a7) through the map, turned
     /// --turn degrees towards --toward, auto-framed on the map at --span unless --view (plane coordinates) is given.
     /// </summary>
-    private static int RunPlane(CliArgs a, QuadraticMap map, PlaneMode mode)
+    private static int RunPlane(CliArgs a, PolyMap map, PlaneMode mode)
     {
         int w = a.Int("width", 1920), h = a.Int("height", 1080), ss = a.Int("ss", 1);
-        int[] axes = PlaneMode.Axes(Names(a.Str("axes")), "--axes");
+        int[] axes = PlaneMode.Axes(Names(a.Str("axes")), "--axes", map.Count);
         string? toward = a.Str("toward");
         double turn = a.Double("turn", 0);
         double span = a.Double("span", mode.DefaultSpan);
@@ -163,18 +163,18 @@ public static class RenderCommand
         CoefficientPlane g;
         string label = $"a{axes[0] + 1}/a{axes[1] + 1}";
         if (toward is null)
-            g = CoefficientPlane.Axes(axes[0], axes[1]);
+            g = CoefficientPlane.Axes(map.Count, axes[0], axes[1]);
         else if (toward.Equals("random", StringComparison.OrdinalIgnoreCase))
         {
-            g = CoefficientPlane.TowardRandom(axes[0], axes[1], seed);
+            g = CoefficientPlane.TowardRandom(map.Count, axes[0], axes[1], seed);
             label += " -> random";
         }
         else
         {
-            int[] to = PlaneMode.Axes(Names(toward), "--toward");
+            int[] to = PlaneMode.Axes(Names(toward), "--toward", map.Count);
             if (to.Intersect(axes).Any())
                 throw new CliException("--toward: turn towards two coefficients other than --axes (or random).");
-            g = CoefficientPlane.Axes(axes[0], axes[1], to[0], to[1]);
+            g = CoefficientPlane.Axes(map.Count, axes[0], axes[1], to[0], to[1]);
             label += $" -> a{to[0] + 1}/a{to[1] + 1}";
         }
         if (turn != 0 && toward is null)
@@ -211,7 +211,7 @@ public static class RenderCommand
     /// along +-a1 or +-a7) to a median escape of --escape steps, or by --push, then framed from the ghost's
     /// density unless --view is given.
     /// </summary>
-    private static int RunGhost(CliArgs a, QuadraticMap map)
+    private static int RunGhost(CliArgs a, PolyMap map)
     {
         int w = a.Int("width", 1920), h = a.Int("height", 1080);
         double aspect = (double)w / h;
@@ -270,12 +270,12 @@ public static class RenderCommand
             else
             {
                 (axis, sign) = GhostPush.ParseAxis(along);
-                fit = gp.Find(c, GhostPush.Axis(axis, sign), frame, aspect) ?? throw new CliException($"no crisis along {along} within a push of {GhostPush.MaxPush}.");
+                fit = gp.Find(c, GhostPush.Axis(c.Length, axis, sign), frame, aspect) ?? throw new CliException($"no crisis along {along} within a push of {GhostPush.MaxPush}.");
             }
             p = fit.Push;
             how = $"median escape {fit.Median:F0} steps, {fit.Escaped:P0} escape within {4 * target:F0}, found in {sw.ElapsedMilliseconds} ms";
         }
-        double[] dir = GhostPush.Axis(axis, sign);
+        double[] dir = GhostPush.Axis(c.Length, axis, sign);
         float[] coeffs = c.Select((v, i) => (float)(v + p * dir[i])).ToArray();
         Console.WriteLine($"push {GhostPush.AxisName(axis, sign)} by {p:G4} ({how}): --coeffs={string.Join(",", coeffs.Select(F))}");
 
@@ -306,7 +306,7 @@ public static class RenderCommand
     /// Basins view: a census of the map's attractors in the view (auto: the region of start points that stay
     /// bounded), then every start point coloured by the one its orbit settles on.
     /// </summary>
-    private static int RunBasins(CliArgs a, QuadraticMap map)
+    private static int RunBasins(CliArgs a, PolyMap map)
     {
         int w = a.Int("width", 1920), h = a.Int("height", 1080), ss = a.Int("ss", 1);
         double aspect = (double)w / h;
@@ -374,7 +374,7 @@ public static class RenderCommand
         _ => throw new CliException($"--panel must be escape, coeffs, grid, orbits, slice, lyapunov, ghost or basins (got '{s}')."),
     };
 
-    private static double[] Coeffs64(QuadraticMap map) => map.ToArray().Select(c => (double)c).ToArray();
+    private static double[] Coeffs64(PolyMap map) => map.ToArray().Select(c => (double)c).ToArray();
 
     private static string F(float v) => v.ToString("G6", CultureInfo.InvariantCulture);
 }

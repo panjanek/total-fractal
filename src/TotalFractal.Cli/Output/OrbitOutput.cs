@@ -60,13 +60,13 @@ public static class OrbitOutput
 
     public static float[] ViewArray(OrbitView v) => new[] { (float)v.Cx, (float)v.Cy, (float)v.HalfHeight };
 
-    public static QuadraticMap Map(double[] c) => QuadraticMap.FromArray(c.Select(v => (float)v).ToArray());
+    public static PolyMap Map(double[] c) => PolyMap.FromArray(c.Select(v => (float)v).ToArray());
 
     /// <summary>
     /// Small renders of many states (contact sheets, path strips), each auto-exposed unless an exposure is
     /// given: 2M points at 320x180. Rows bottom-up, as <see cref="Search.ContactSheet.SaveBgra"/> expects.
     /// </summary>
-    public static List<byte[]> Thumbnails(IReadOnlyList<(QuadraticMap map, OrbitView view, double exposure)> items,
+    public static List<byte[]> Thumbnails(IReadOnlyList<(PolyMap map, OrbitView view, double exposure)> items,
                                           int w, int h, int colorMap, float gamma = 1f)
     {
         using var r = new OrbitDensityRenderer(w, h);

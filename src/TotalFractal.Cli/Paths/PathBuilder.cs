@@ -44,7 +44,7 @@ public sealed class PathOptions
     /// <summary>Length of an ease ramp in frames.</summary>
     public double EaseFrames { get; set; } = 30;
 
-    /// <summary>Coefficient indices waypoints may move in (null = all 12).</summary>
+    /// <summary>Coefficient indices waypoints may move in (null = all of them).</summary>
     public int[]? Dims { get; set; }
 
     /// <summary>Dense samples per spline segment for pacing and the auto camera.</summary>
@@ -56,7 +56,7 @@ public sealed record DenseSample(double U, float Score, double Visual, double Pa
 
 /// <summary>
 /// Turns keyframes into a smooth, well-paced, well-framed frame sequence:
-///  1. a centripetal Catmull-Rom spline through the keyframes (12-D);
+///  1. a centripetal Catmull-Rom spline through the keyframes (in coefficient space);
 ///  2. repair: a straight spline between two good keyframes often crosses dead regions (~18% of the
 ///     path in experiments), so dead segments get a waypoint chosen from random candidates around the
 ///     midpoint whose sub-segments stay interesting (repeated up to RepairPasses times);
@@ -84,7 +84,7 @@ public sealed class PathBuilder
         DensePerSegment = options.DensePerSegment;
     }
 
-    public (PathFile path, List<DenseSample> dense) Build(IReadOnlyList<(string id, QuadraticMap map)> keys)
+    public (PathFile path, List<DenseSample> dense) Build(IReadOnlyList<(string id, PolyMap map)> keys)
     {
         int minKeys = 2;
         if (keys.Count < minKeys)
@@ -129,7 +129,7 @@ public sealed class PathBuilder
         int d = segs * DensePerSegment;
         var us = Enumerable.Range(0, d + 1).Select(i => segs * (double)i / d).ToArray();
         var pts = us.Select(u => spline.At(u)).ToList();
-        ScoredView[] ev = _scorer.Evaluate(pts.Select(QuadraticMap.FromArray).ToList(), keepImages: true);
+        ScoredView[] ev = _scorer.Evaluate(pts.Select(PolyMap.FromArray).ToList(), keepImages: true);
 
         var visual = new double[d + 1];
         var param = new double[d + 1];
@@ -217,7 +217,7 @@ public sealed class PathBuilder
             ControlPoints = ctrl,
         };
         CameraTrack? track = _o.Camera is { IsIdentity: false } plan ? plan.Build(keyFrames, departFrames) : null;
-        var maps = new List<QuadraticMap>(frames);
+        var maps = new List<PolyMap>(frames);
         var views = new List<(Vector2, float)>(frames);
         for (int f = 0; f < frames; f++)
         {
@@ -229,7 +229,7 @@ public sealed class PathBuilder
                 (x, y, h) = ((float)v.Cx, (float)v.Cy, (float)v.Hh);
             }
             file.Frames.Add(new PathFrame { U = Math.Round(fu[f], 6), Coeffs = c, View = new[] { x, y, h } });
-            maps.Add(QuadraticMap.FromArray(c));
+            maps.Add(PolyMap.FromArray(c));
             views.Add((new Vector2(x, y), h));
         }
 
@@ -271,10 +271,10 @@ public sealed class PathBuilder
     {
         var spline = NewSpline(ctrl);
         int segs = spline.SegmentCount;
-        var maps = new List<QuadraticMap>(segs * ProbesPerSegment);
+        var maps = new List<PolyMap>(segs * ProbesPerSegment);
         for (int s = 0; s < segs; s++)
             for (int k = 0; k < ProbesPerSegment; k++)
-                maps.Add(QuadraticMap.FromArray(spline.At(s + k / (double)ProbesPerSegment)));
+                maps.Add(PolyMap.FromArray(spline.At(s + k / (double)ProbesPerSegment)));
         ScoredView[] ev = _scorer.Evaluate(maps);
         var segMin = new float[segs];
         for (int s = 0; s < segs; s++)
@@ -312,10 +312,10 @@ public sealed class PathBuilder
         }
 
         int per = 2 * probe - 1;
-        var maps = new List<QuadraticMap>(cands.Count * per);
+        var maps = new List<PolyMap>(cands.Count * per);
         foreach (float[] c in cands)
             for (int k = 1; k < 2 * probe; k++)
-                maps.Add(QuadraticMap.FromArray(k < probe ? Spline.Lerp(a, c, k / (float)probe) : Spline.Lerp(c, b, (k - probe) / (float)probe)));
+                maps.Add(PolyMap.FromArray(k < probe ? Spline.Lerp(a, c, k / (float)probe) : Spline.Lerp(c, b, (k - probe) / (float)probe)));
         ScoredView[] ev = _scorer.Evaluate(maps);
 
         int best = -1;

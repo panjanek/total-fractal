@@ -19,7 +19,7 @@ public static class ScoreCommand
         string? sheet = a.Str("sheet");
         a.EnsureAllUsed();
 
-        var items = new List<(string id, QuadraticMap map)>();
+        var items = new List<(string id, PolyMap map)>();
         if (coeffs != null)
             items.Add(("coeffs", Coeffs.Parse(coeffs)));
         if (keyfile != null)

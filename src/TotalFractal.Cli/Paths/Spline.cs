@@ -1,7 +1,7 @@
 namespace TotalFractal.Cli.Paths;
 
 /// <summary>
-/// Catmull-Rom spline through N-dimensional control points (here the 12 coefficients), centripetal by
+/// Catmull-Rom spline through N-dimensional control points (here a map's coefficients), centripetal by
 /// default (alpha 0.5): passes through every control point, C1-continuous, and - unlike uniform
 /// Catmull-Rom (alpha 0) - never overshoots or loops between unevenly spaced points. Alpha 1 is chordal;
 /// <c>linear</c> joins the points with straight segments instead. Parameter u runs over [0, SegmentCount];

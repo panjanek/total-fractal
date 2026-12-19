@@ -20,10 +20,10 @@ public sealed class EscapeBatchEvaluator : IDisposable
     public int Height { get; }
     public int MaxIterations { get; set; }
 
-    private readonly ComputeProgram _program;
+    private readonly FamilyPrograms _programs = new("escape_batch.comp", "escape_batch");
     private readonly int _paramBuffer;
     private readonly int _escapeBuffer;
-    private readonly float[] _params = new float[BatchSize * 16];
+    private readonly float[] _params = new float[BatchSize * (MapFamily.MaxCount + 4)];
     private readonly float[] _readback;
 
     public EscapeBatchEvaluator(int width, int height, int maxIterations)
@@ -32,7 +32,6 @@ public sealed class EscapeBatchEvaluator : IDisposable
         Height = height;
         MaxIterations = maxIterations;
         _readback = new float[BatchSize * width * height];
-        _program = new ComputeProgram(EmbeddedShaderSource.Load("escape_batch.comp"), "escape_batch");
 
         _paramBuffer = GL.GenBuffer();
         GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _paramBuffer);
@@ -45,46 +44,53 @@ public sealed class EscapeBatchEvaluator : IDisposable
 
     /// <summary>
     /// Evaluate the escape panel (pixel = starting point) of each map over its own view rectangle
-    /// (xmin, ymin, xmax, ymax).
+    /// (xmin, ymin, xmax, ymax). The maps share one family.
     /// </summary>
-    public float[][] Evaluate(IReadOnlyList<(QuadraticMap map, Vector4 view)> items)
+    public float[][] Evaluate(IReadOnlyList<(PolyMap map, Vector4 view)> items)
         => Evaluate(items, mode: 0, pairI: 0, pairJ: 6);
 
     /// <summary>
     /// Evaluate the coefficients panel: the view spans (a[pairI], a[pairJ]) (0-based indices), seed z0 = 0.
     /// </summary>
-    public float[][] EvaluateCoeffPlane(IReadOnlyList<(QuadraticMap map, Vector4 view)> items, int pairI, int pairJ)
+    public float[][] EvaluateCoeffPlane(IReadOnlyList<(PolyMap map, Vector4 view)> items, int pairI, int pairJ)
         => Evaluate(items, mode: 1, pairI, pairJ);
 
-    private float[][] Evaluate(IReadOnlyList<(QuadraticMap map, Vector4 view)> items, int mode, int pairI, int pairJ)
+    private float[][] Evaluate(IReadOnlyList<(PolyMap map, Vector4 view)> items, int mode, int pairI, int pairJ)
     {
         int pixels = Width * Height;
         var result = new float[items.Count][];
+        if (items.Count == 0)
+            return result;
+        MapFamily family = items[0].map.Family;
+        if (items.Any(it => it.map.Family != family))
+            throw new ArgumentException("A batch of maps must share one family.", nameof(items));
+        int stride = family.Count + 4;
+        ComputeProgram program = _programs.For(family);
         for (int start = 0; start < items.Count; start += BatchSize)
         {
             int n = Math.Min(BatchSize, items.Count - start);
             for (int k = 0; k < n; k++)
             {
                 var (map, view) = items[start + k];
-                int b = k * 16;
-                for (int i = 0; i < 12; i++)
+                int b = k * stride, c = family.Count;
+                for (int i = 0; i < c; i++)
                     _params[b + i] = map[i];
-                _params[b + 12] = view.X;
-                _params[b + 13] = view.Y;
-                _params[b + 14] = view.Z;
-                _params[b + 15] = view.W;
+                _params[b + c] = view.X;
+                _params[b + c + 1] = view.Y;
+                _params[b + c + 2] = view.Z;
+                _params[b + c + 3] = view.W;
             }
 
-            GL.NamedBufferSubData(_paramBuffer, IntPtr.Zero, n * 16 * sizeof(float), _params);
-            _program.Use();
-            GL.Uniform2(_program.GetUniformLocation("res"), Width, Height);
-            _program.SetInt("maxIter", MaxIterations);
-            _program.SetInt("sampleCount", n);
-            _program.SetInt("mode", mode);
-            _program.SetIVec2("pair", pairI, pairJ);
+            GL.NamedBufferSubData(_paramBuffer, IntPtr.Zero, n * stride * sizeof(float), _params);
+            program.Use();
+            GL.Uniform2(program.GetUniformLocation("res"), Width, Height);
+            program.SetInt("maxIter", MaxIterations);
+            program.SetInt("sampleCount", n);
+            program.SetInt("mode", mode);
+            program.SetIVec2("pair", pairI, pairJ);
             GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 3, _paramBuffer);
             GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 4, _escapeBuffer);
-            _program.Dispatch((Width + 7) / 8, (Height + 7) / 8, n);
+            program.Dispatch((Width + 7) / 8, (Height + 7) / 8, n);
             GL.MemoryBarrier(MemoryBarrierFlags.BufferUpdateBarrierBit | MemoryBarrierFlags.ShaderStorageBarrierBit);
             GL.GetNamedBufferSubData(_escapeBuffer, IntPtr.Zero, n * pixels * sizeof(float), _readback);
 
@@ -102,6 +108,6 @@ public sealed class EscapeBatchEvaluator : IDisposable
     {
         GL.DeleteBuffer(_paramBuffer);
         GL.DeleteBuffer(_escapeBuffer);
-        _program.Dispose();
+        _programs.Dispose();
     }
 }

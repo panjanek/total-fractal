@@ -11,6 +11,17 @@ y' = a7 + a8 x + a9 y + a10 x^2 + a11 xy + a12 y^2
 (a4 = 1, a6 = -1, a11 = 2 is z^2 + c with c = (a1, a7): Julia sets in the escape panel, the Mandelbrot
 set in the a1-a7 coefficients panel).
 
+Cubic maps have 20 coefficients: a1..a12 as above, plus
+
+```
+x' += a13 x^3 + a14 x^2 y + a15 x y^2 + a16 y^3
+y' += a17 x^3 + a18 x^2 y + a19 x y^2 + a20 y^3
+```
+
+The number of coefficients names the map's family (12 quadratic, 20 cubic). Wherever the CLI takes
+coefficients (`--coeffs`, key files, recipe keys, path files, CSV files), it accepts either family, one
+family per take or path. Searches and presets are quadratic.
+
 ## Projects (`src/`)
 
 | Project | What it is |
@@ -25,6 +36,13 @@ budget), which recipe look and render fields it takes, its default palette, how 
 of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
 bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
 new mode is one class plus one line there.
+
+**Map families in the code.** `MapFamily` (Core) is the family: its coefficient count and degree, and the
+step and Jacobian on the CPU. `Shaders/map.glsl` is the same step and Jacobian on the GPU, in the same
+term order. The shader loader defines `MAP_N` and `MAP_DEGREE` in front of it, and `FamilyPrograms`
+builds each shader once per family it is used with. A quadratic program does the same arithmetic, in the
+same order, as before families existed. Smooth escape counts divide by log(degree). Slice and Lyapunov views of cubic
+maps start from the critical point of the map's quadratic part.
 
 Build: `dotnet build src/TotalFractal.sln -c Release`. The CLI lands in
 `src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe` (or use
@@ -214,12 +232,13 @@ tfractal render --panel ghost --coeffs a1,...,a12 --along=-a1 --push 0.05 --colo
 ## Parameter planes: slice and Lyapunov videos
 
 Two more modes look at the coefficient space itself. Every pixel is a map: the frame's map moved
-within a plane of the 12-D space. Its orbit runs from the map's critical point.
+within a plane of the coefficient space (12-D for quadratic maps). Its orbit runs from the map's
+critical point.
 
 - **`slice`** colours escaping maps by escape time (the escape palettes) and shades bounded ones by
   how stable their orbit is (`insidePalette`, default ice; `none` = black). On z2 with the plane a1/a7
   it is the Mandelbrot set. Other planes and other maps give the same kind of picture for any of the
-  12 coefficients.
+  coefficients.
 - **`lyapunov`** colours each map by the largest Lyapunov exponent of its orbit:
   - chaotic maps (exponent > 0) take the palette (default ice), brighter as they get more chaotic;
   - stable ones take `insidePalette` (default inferno), brightest at the edge of chaos;
@@ -390,7 +409,8 @@ Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov` | `basin
 **Keys** (in `motion.keys` or `motion.start`) are one of:
 - `"file.csv#id"`: a candidate from `search` (escape) or `search --mode attractor` (orbits), relative to the recipe;
 - a bare id, with `motion.candidates` naming the file(s);
-- a preset (`"z2"`) or 12 comma-separated numbers;
+- a preset (`"z2"`) or 12 (quadratic) or 20 (cubic) comma-separated numbers; all keys of a take are
+  maps of one family;
 - an object `{ "id", "ref" or "coeffs", "set", "t", "hold", "ease", "view" }`:
   - `t` pins the time and `view` adds a camera key;
   - `set` overrides single coefficients, e.g. `{ "a1": -0.75, "a7": 0.1 }`, on top of `ref`/`coeffs`, or on

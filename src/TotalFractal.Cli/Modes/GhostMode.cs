@@ -185,7 +185,7 @@ public sealed class GhostMode : ViewMode
         {
             float[] seeds = state.Seeds ?? state.View;
             GhostSampling s = _g.Sampling(_width, _height, _seeds, maxIter);
-            _r.AccumulateGhost(QuadraticMap.FromArray(state.Coeffs), OrbitOutput.View(state.View), GhostSettings.SeedBox(seeds, _r.Aspect), s, _g.By);
+            _r.AccumulateGhost(PolyMap.FromArray(state.Coeffs), OrbitOutput.View(state.View), GhostSettings.SeedBox(seeds, _r.Aspect), s, _g.By);
             double e = (state.Exposure ?? double.NaN) * scale;
             if (double.IsNaN(e))
                 e = _r.MeasureExposure();
@@ -262,7 +262,7 @@ public sealed class GhostMotions : MotionFamily
             {
                 var (ix, sg) = GhostPush.ParseAxis(g.Along);
                 double push = p.At(0);
-                var m = gp.Measure(c, GhostPush.Axis(ix, sg), new[] { push }, st.Frame, spec.Aspect, g.Escape.At(0))[0];
+                var m = gp.Measure(c, GhostPush.Axis(c.Length, ix, sg), new[] { push }, st.Frame, spec.Aspect, g.Escape.At(0))[0];
                 found = double.IsFinite(m.Median);
                 ghost = $"push {GhostPush.AxisName(ix, sg)} by {push:G3}: median escape {(found ? m.Median.ToString("F0") : "none (still bounded)")}";
             }
@@ -275,7 +275,7 @@ public sealed class GhostMotions : MotionFamily
             else
             {
                 var (ix, sg) = GhostPush.ParseAxis(g.Along);
-                var fit = gp.Find(c, GhostPush.Axis(ix, sg), st.Frame, spec.Aspect);
+                var fit = gp.Find(c, GhostPush.Axis(c.Length, ix, sg), st.Frame, spec.Aspect);
                 found = fit is { Push: > 0 };
                 ghost = fit is { } f ? (f.Push > 0 ? $"push {GhostPush.AxisName(ix, sg)} by {f.Push:G3}" : "already escapes") : $"no crisis along {g.Along}";
             }
@@ -345,7 +345,7 @@ public static class GhostBake
         for (int k = 0; k < chains.Count; k++)
         {
             var chain = chains[k];
-            double[] dir = GhostPush.Axis(axes[k].Index, axes[k].Sign);
+            double[] dir = GhostPush.Axis(Doubles(chain[0].Coeffs(path)).Length, axes[k].Index, axes[k].Sign);
             var push = new double?[chain.Count];
             double? near = null;
             for (int i = 0; i < chain.Count; i++)
@@ -491,7 +491,7 @@ public static class GhostBake
     /// <summary>The density box in one measuring window, and whether it reaches the window's edge.</summary>
     private static (OrbitView? Box, bool Edge) Box(OrbitDensityRenderer r, float[] coeffs, float[] seeds, GhostSampling s, OrbitView wide)
     {
-        r.AccumulateGhost(QuadraticMap.FromArray(coeffs), wide, GhostSettings.SeedBox(seeds, r.Aspect), s);
+        r.AccumulateGhost(PolyMap.FromArray(coeffs), wide, GhostSettings.SeedBox(seeds, r.Aspect), s);
         uint[] d = r.ReadDensity();
         int w = r.Width, h = r.Height;
         var col = new double[w];
@@ -542,7 +542,7 @@ public static class GhostBake
 
     private static double? Exposure(OrbitDensityRenderer r, float[] coeffs, float[] view, float[] seeds, GhostSampling s)
     {
-        r.AccumulateGhost(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), GhostSettings.SeedBox(seeds, r.Aspect), s);
+        r.AccumulateGhost(PolyMap.FromArray(coeffs), OrbitOutput.View(view), GhostSettings.SeedBox(seeds, r.Aspect), s);
         double e = r.MeasureExposure();
         return double.IsNaN(e) ? null : e;
     }

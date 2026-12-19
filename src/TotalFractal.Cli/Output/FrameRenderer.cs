@@ -60,7 +60,7 @@ public sealed class FrameRenderer : IDisposable
     }
 
     /// <summary>Render the escape/coeffs panel for one map and view into <paramref name="bgra"/> (bottom-up rows).</summary>
-    public void Render(QuadraticMap map, Vector2 center, float halfHeight, byte[] bgra)
+    public void Render(PolyMap map, Vector2 center, float halfHeight, byte[] bgra)
     {
         _renderer.SetMap(map, 0, 1, _settings.MaxIterations, false, _settings.ColorMap, 0.5f);
         _renderer.SetView(center, halfHeight);

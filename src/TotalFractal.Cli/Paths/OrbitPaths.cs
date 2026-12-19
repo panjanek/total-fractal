@@ -31,17 +31,18 @@ public static class OrbitPaths
         return x.All(v => v == 0) ? InDims(Enumerable.Range(0, d.Length).Select(i => dims.Contains(i) ? 1.0 : 0).ToArray(), dims) : Normalize(x);
     }
 
-    public static double[] RandomDirection(Random r)
+    /// <summary>A random unit direction in the coefficient space of maps with <paramref name="dims"/> coefficients.</summary>
+    public static double[] RandomDirection(int dims, Random r)
     {
-        var v = new double[12];
+        var v = new double[dims];
         double n = 0;
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < dims; i++)
         {
             v[i] = Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
             n += v[i] * v[i];
         }
         n = Math.Sqrt(n);
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < dims; i++)
             v[i] /= n;
         return v;
     }
@@ -76,14 +77,14 @@ public static class OrbitPaths
     /// <param name="stepAt">Step per frame for frame i (variable speed; null = always <paramref name="step"/>).
     /// The walk's shape is laid out in fixed sub-steps of the largest step, so slowing down travels the
     /// same path more slowly; a step of 0 stands still.</param>
-    /// <param name="dims">Coefficient indices the walk moves in (null = all 12).</param>
+    /// <param name="dims">Coefficient indices the walk moves in (null = all of them).</param>
     public static WalkResult Walk(double[] start, int frames, double step, double jitter, FrameRule rule, double aspect, Random rnd,
                                   Func<int, double>? stepAt = null, int[]? dims = null)
     {
         bool Usable(double[] x) => rule.Accepts(AttractorAnalysis.Quick(x, aspect));
         if (!Usable(start))
             throw new CliException("The start coefficients are not a usable attractor (escape, cycle, or fill / Lyapunov exponent below --min-fill / --min-lyap).");
-        double[] Dir() => dims is null ? RandomDirection(rnd) : InDims(RandomDirection(rnd), dims);
+        double[] Dir() => dims is null ? RandomDirection(start.Length, rnd) : InDims(RandomDirection(start.Length, rnd), dims);
 
         double ds = step / SubSteps;
         int need = frames * SubSteps + 3 * SmoothSigma;
@@ -137,14 +138,14 @@ public static class OrbitPaths
         {
             int i = pos is null ? f * SubSteps : (int)Math.Floor(pos[f]);
             double frac = pos is null ? 0 : pos[f] - i;
-            var acc = new double[12];
+            var acc = new double[start.Length];
             double ws = 0;
             for (int k = -3 * SmoothSigma; k <= 3 * SmoothSigma + (pos is null ? 0 : 1); k++)
             {
                 int j = Math.Clamp(i + k, 0, pts.Count - 1);
                 double g = pos is null ? Math.Exp(-k * k / (2.0 * SmoothSigma * SmoothSigma))
                     : Math.Exp(-(k - frac) * (k - frac) / (2.0 * SmoothSigma * SmoothSigma));
-                for (int q = 0; q < 12; q++)
+                for (int q = 0; q < acc.Length; q++)
                     acc[q] += g * pts[j][q];
                 ws += g;
             }
@@ -163,10 +164,10 @@ public static class OrbitPaths
     public static (double radius, double[] u, double[] v) BestLoop(double[] c, int planes, FrameRule rule, double aspect, Random rnd,
                                                                     int[]? dims = null)
     {
-        (double r, double[] u, double[] v) best = (0, new double[12], new double[12]);
+        (double r, double[] u, double[] v) best = (0, new double[c.Length], new double[c.Length]);
         for (int p = 0; p < planes; p++)
         {
-            double[] u = RandomDirection(rnd), v = RandomDirection(rnd);
+            double[] u = RandomDirection(c.Length, rnd), v = RandomDirection(c.Length, rnd);
             if (dims != null)
             {
                 u = InDims(u, dims);
@@ -193,9 +194,9 @@ public static class OrbitPaths
 
     public static double[] OnCircle(double[] c, double[] u, double[] v, double r, double theta)
     {
-        var x = new double[12];
+        var x = new double[c.Length];
         double cs = Math.Cos(theta), sn = Math.Sin(theta);
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < x.Length; i++)
             x[i] = c[i] + r * (u[i] * cs + v[i] * sn);
         return x;
     }

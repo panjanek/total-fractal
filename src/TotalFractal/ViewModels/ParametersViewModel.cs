@@ -118,12 +118,7 @@ public sealed class ParametersViewModel
 
     public ParametersViewModel()
     {
-        QuadraticMap e = QuadraticMap.Example; // initial slider positions match the initial render
-        float[] init =
-        {
-            e.A1, e.A2, e.A3, e.A4, e.A5, e.A6,
-            e.A7, e.A8, e.A9, e.A10, e.A11, e.A12,
-        };
+        float[] init = PolyMap.Example.ToArray(); // initial slider positions match the initial render
 
         Coefficients = new ObservableCollection<SliderParam>();
         for (int i = 0; i < 12; i++)
@@ -171,18 +166,8 @@ public sealed class ParametersViewModel
             Coefficients[k].IsHighlighted = (k == CoeffI || k == CoeffJ);
     }
 
-    /// <summary>Pack the 12 slider values (cast to float) into a <see cref="QuadraticMap"/>.</summary>
-    public QuadraticMap ToMap()
-    {
-        var c = Coefficients;
-        return new QuadraticMap
-        {
-            A1 = (float)c[0].Value, A2 = (float)c[1].Value, A3 = (float)c[2].Value,
-            A4 = (float)c[3].Value, A5 = (float)c[4].Value, A6 = (float)c[5].Value,
-            A7 = (float)c[6].Value, A8 = (float)c[7].Value, A9 = (float)c[8].Value,
-            A10 = (float)c[9].Value, A11 = (float)c[10].Value, A12 = (float)c[11].Value,
-        };
-    }
+    /// <summary>Pack the 12 slider values (cast to float) into a quadratic <see cref="PolyMap"/>.</summary>
+    public PolyMap ToMap() => PolyMap.FromArray(Coefficients.Select(c => (float)c.Value).ToArray());
 
     /// <summary>Shader splat radius (0 = single pixel), derived from the splat size dropdown.</summary>
     public int SplatRadius => SplatSize.Value - 1;

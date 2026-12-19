@@ -63,7 +63,7 @@ public static class PathCommand
             throw new CliException("Give exactly one keyframe source: --keys (with --candidates), --keyfile, or --auto (with --candidates).");
 
         var sw = Stopwatch.StartNew();
-        List<(string id, QuadraticMap map)> keys;
+        List<(string id, PolyMap map)> keys;
         if (keyfile != null)
         {
             keys = Coeffs.ReadFile(keyfile);
@@ -119,7 +119,7 @@ public static class PathCommand
         return 0;
     }
 
-    private static List<(string, QuadraticMap)> Lookup(Dictionary<string, Candidate> cands, string keys)
+    private static List<(string, PolyMap)> Lookup(Dictionary<string, Candidate> cands, string keys)
     {
         var ids = keys.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var missing = ids.Where(id => !cands.ContainsKey(id)).ToList();
@@ -132,7 +132,7 @@ public static class PathCommand
     /// Greedy chain: start among the 20 best, then repeatedly hop to the nearest unused candidate at
     /// least minHop away (short hops keep transitions coherent; the minimum avoids near-duplicates).
     /// </summary>
-    private static List<(string, QuadraticMap)> AutoChain(Dictionary<string, Candidate> cands, int k, float minScore, float minHop, int seed)
+    private static List<(string, PolyMap)> AutoChain(Dictionary<string, Candidate> cands, int k, float minScore, float minHop, int seed)
     {
         var pool = cands.Values.Where(c => c.Metrics.Score >= minScore).OrderByDescending(c => c.Metrics.Score).ToList();
         if (pool.Count < 2)

@@ -1,6 +1,6 @@
 #version 430 core
 
-// "Initial-conditions" escape-time fractal (filled Julia set of the quadratic map).
+// "Initial-conditions" escape-time fractal (filled Julia set of the map).
 // One invocation per pixel of the fractal texture: the pixel is treated as a starting point
 // (x0, y0); the map (current coefficients) is iterated up to iter.y times. If the orbit
 // escapes a bailout radius it is "unbounded"; otherwise "bounded". Classic Mandelbrot
@@ -12,9 +12,6 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba8, binding = 1) writeonly uniform image2D fractalDst;
 
 layout(std140, binding = 1) uniform Config {
-    vec4 cA;    // a1 a2 a3 a4
-    vec4 cB;    // a5 a6 a7 a8
-    vec4 cC;    // a9 a10 a11 a12
     vec4 view;  // shared world rectangle: xmin ymin xmax ymax
     ivec4 dims; // pointCount, texW, texH, splatRadius
     ivec4 iter; // x = grid iterations (unused here), y = fractal max iterations
@@ -24,10 +21,13 @@ layout(std140, binding = 1) uniform Config {
 uniform float colorScale; // colour-ramp steepness per escape iteration (0.12 = the original look)
 uniform ivec2 tileOffset; // pixel offset of this dispatch when the image is rendered in tiles
 
-const float R2 = 1.0e6; // bailout radius^2 - generous; quadratic divergence is doubly-exponential
+const float R2 = 1.0e6; // bailout radius^2 - generous; polynomial divergence is doubly-exponential
 
 #include "palette.glsl"
 #include "periodic.glsl"
+#include "map.glsl"
+
+uniform float a[MAP_N]; // the map's coefficients
 
 // Iterate one starting point and return its colour. Bounded (settled on a cycle, or still
 // wandering at maxIter) -> the palette's interior colour (black for most). Escaping
@@ -41,8 +41,8 @@ vec3 shade(float x, float y)
     int lap = 8, lapCount = 0;
     for (; n < maxIter; ++n)
     {
-        float nx = cA.x + cA.y * x + cA.z * y + cA.w * x * x + cB.x * x * y + cB.y * y * y;
-        float ny = cB.z + cB.w * x + cC.x * y + cC.y * x * x + cC.z * x * y + cC.w * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
 
@@ -55,7 +55,7 @@ vec3 shade(float x, float y)
     if (n >= maxIter)
         return interiorColor(flags.y);
     float log_zn = 0.5 * log(x * x + y * y);                        // log|z| at escape
-    float sn = float(n) + 1.0 - log(log_zn / log(1000.0)) / log(2.0);
+    float sn = float(n) + 1.0 - log(log_zn / log(1000.0)) / log(MAP_DEGREE_F);
     return colormap(sn, flags.y);
 }
 

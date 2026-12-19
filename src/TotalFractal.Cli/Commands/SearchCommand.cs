@@ -6,8 +6,8 @@ using TotalFractal.Rendering;
 namespace TotalFractal.Cli.Commands;
 
 /// <summary>
-/// tfractal search: sample the 12-D coefficient space, auto-frame and score every sample on the GPU,
-/// write all of them to candidates.csv (best first) and the best ones to a contact sheet with IDs.
+/// tfractal search: sample the 12-D coefficient space of quadratic maps, auto-frame and score every sample
+/// on the GPU, write all of them to candidates.csv (best first) and the best ones to a contact sheet with IDs.
 /// </summary>
 public static class SearchCommand
 {
@@ -36,7 +36,7 @@ public static class SearchCommand
         var sw = Stopwatch.StartNew();
         var rnd = new Random(seed);
         var ids = new string[n];
-        var maps = new QuadraticMap[n];
+        var maps = new PolyMap[n];
         for (int i = 0; i < n; i++)
         {
             string prior = priors[i % priors.Length];
@@ -50,7 +50,7 @@ public static class SearchCommand
         for (int start = 0; start < n; start += chunk)
         {
             int len = Math.Min(chunk, n - start);
-            ScoredView[] part = scorer.Evaluate(new ArraySegment<QuadraticMap>(maps, start, len));
+            ScoredView[] part = scorer.Evaluate(new ArraySegment<PolyMap>(maps, start, len));
             Array.Copy(part, 0, results, start, len);
             Console.Write($"\rscored {start + len}/{n}  ({sw.Elapsed.TotalSeconds:F0}s)");
         }

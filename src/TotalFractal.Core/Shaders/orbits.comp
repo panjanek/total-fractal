@@ -18,7 +18,9 @@ layout(local_size_x = 256) in;
 layout(std430, binding = 5) buffer Density { uint D[]; }; // res.x * res.y counters, SPLAT units per point
 layout(std430, binding = 7) buffer Attr { uint A[]; };    // colorBy: attribute x weight, two planes of res.x * res.y
 
-uniform float a[12];      // a1..a12
+#include "map.glsl"
+
+uniform float a[MAP_N];   // the map's coefficients a1..aN
 uniform vec4 view;        // xmin ymin xmax ymax of the picture
 uniform vec4 seedBox;     // xmin ymin xmax ymax the seeds are drawn from
 uniform ivec2 res;
@@ -69,19 +71,10 @@ void addAttr(int o, uint w, float t, float u)
         atomicAdd(A[o + res.x * res.y], uint(float(w) * u + 0.5));
 }
 
-// J v at (x, y), and its length.
-vec2 jacobianTimes(vec2 v, float x, float y)
-{
-    return vec2((a[1] + 2.0 * a[3] * x + a[4] * y) * v.x + (a[2] + a[4] * x + 2.0 * a[5] * y) * v.y,
-                (a[7] + 2.0 * a[9] * x + a[10] * y) * v.x + (a[8] + a[10] * x + 2.0 * a[11] * y) * v.y);
-}
-
 // main()'s orbit for colorBy > 0: the same steps, plus the attribute of every plotted point. Kept apart so
 // plain density renders stay exactly as they were.
 void colored(float x, float y)
 {
-    float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
-    float a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11];
     bool tangent = colorBy == 3;
     vec2 v = vec2(1.0, 0.0);
 
@@ -89,12 +82,12 @@ void colored(float x, float y)
     {
         if (tangent)
         {
-            vec2 jv = jacobianTimes(v, x, y);
+            vec2 jv = mapJacobianTimes(a, v, x, y);
             float l = length(jv);
             v = l > 1e-30 ? jv / l : vec2(0.6, 0.8);
         }
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
         if (!(x * x + y * y < R2))
@@ -106,12 +99,12 @@ void colored(float x, float y)
     {
         if (tangent)
         {
-            vec2 jv = jacobianTimes(v, x, y);
+            vec2 jv = mapJacobianTimes(a, v, x, y);
             float l = length(jv);
             v = l > 1e-30 ? jv / l : vec2(0.6, 0.8);
         }
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
         if (!(x * x + y * y < R2) || distance(vec2(x, y), p0) < cycleEps)
@@ -124,12 +117,12 @@ void colored(float x, float y)
         float stretch = 0.0;
         if (tangent)
         {
-            vec2 jv = jacobianTimes(v, x, y);
+            vec2 jv = mapJacobianTimes(a, v, x, y);
             stretch = length(jv);
             v = stretch > 1e-30 ? jv / stretch : vec2(0.6, 0.8);
         }
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         vec2 d = vec2(nx - x, ny - y);
         x = nx;
         y = ny;
@@ -186,13 +179,10 @@ void main()
         return;
     }
 
-    float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5];
-    float a6 = a[6], a7 = a[7], a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11];
-
     for (int n = 0; n < transient; ++n)
     {
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
         if (!(x * x + y * y < R2)) // escaped (also catches NaN / Inf)
@@ -205,8 +195,8 @@ void main()
     vec2 p0 = vec2(x, y);
     for (int n = 1; n <= cycleCheck; ++n)
     {
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
         if (!(x * x + y * y < R2) || distance(vec2(x, y), p0) < cycleEps)
@@ -216,8 +206,8 @@ void main()
     vec2 scale = vec2(res) / (view.zw - view.xy);
     for (int n = 0; n < plotted; ++n)
     {
-        float nx = a0 + a1 * x + a2 * y + a3 * x * x + a4 * x * y + a5 * y * y;
-        float ny = a6 + a7 * x + a8 * y + a9 * x * x + a10 * x * y + a11 * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
         if (!(x * x + y * y < R2))

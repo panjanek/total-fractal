@@ -1,5 +1,6 @@
 using OpenTK.Graphics.OpenGL4;
 using TotalFractal.Infrastructure;
+using TotalFractal.Model;
 
 namespace TotalFractal.Rendering;
 
@@ -49,7 +50,7 @@ public sealed class PlaneRenderer : IDisposable
     /// <summary>Arm length in pixels of the cross marking a plane point (0 = no marker).</summary>
     public float MarkerSize { get; set; }
 
-    private readonly ComputeProgram _program;
+    private readonly FamilyPrograms _programs = new("plane.comp", "plane");
     private readonly int _pixels;
 
     public PlaneRenderer(int width, int height)
@@ -58,7 +59,6 @@ public sealed class PlaneRenderer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(width), $"Unsupported size {width}x{height}.");
         Width = width;
         Height = height;
-        _program = new ComputeProgram(EmbeddedShaderSource.Load("plane.comp"), "plane");
         _pixels = GL.GenBuffer();
         GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _pixels);
         GL.BufferData(BufferTarget.ShaderStorageBuffer, FrameBytes, IntPtr.Zero, BufferUsageHint.DynamicRead);
@@ -73,21 +73,24 @@ public sealed class PlaneRenderer : IDisposable
                        (double u, double v)? marker, byte[] bgra)
     {
         int ss = Math.Clamp(Supersample, 1, 8), iters = Math.Max(1, MaxIterations);
-        _program.Use();
-        GL.Uniform2(_program.GetUniformLocation("res"), Width, Height);
-        GL.Uniform4(_program.GetUniformLocation("view"), (float)u0, (float)v0, (float)u1, (float)v1);
-        GL.Uniform1(_program.GetUniformLocation("base[0]"), 12, baseCoeffs.Select(c => (float)c).ToArray());
-        GL.Uniform1(_program.GetUniformLocation("e1[0]"), 12, e1.Select(c => (float)c).ToArray());
-        GL.Uniform1(_program.GetUniformLocation("e2[0]"), 12, e2.Select(c => (float)c).ToArray());
-        _program.SetInt("kind", (int)Kind);
-        _program.SetInt("maxIter", iters);
-        _program.SetInt("ss", ss);
-        _program.SetInt("fixedStart", Start is null ? 0 : 1);
-        GL.Uniform2(_program.GetUniformLocation("z0"), (float)(Start?.X ?? 0), (float)(Start?.Y ?? 0));
-        _program.SetInt("colorMode", ColorMap);
-        _program.SetInt("insideMode", InsideMap);
-        _program.SetFloat("colorScale", ColorScale);
-        GL.Uniform3(_program.GetUniformLocation("marker"), (float)(marker?.u ?? 0), (float)(marker?.v ?? 0), marker is null ? 0f : MarkerSize);
+        if (e1.Length != baseCoeffs.Length || e2.Length != baseCoeffs.Length)
+            throw new ArgumentException("Plane directions need as many components as the map has coefficients.");
+        ComputeProgram program = _programs.For(MapFamily.Of(baseCoeffs));
+        program.Use();
+        GL.Uniform2(program.GetUniformLocation("res"), Width, Height);
+        GL.Uniform4(program.GetUniformLocation("view"), (float)u0, (float)v0, (float)u1, (float)v1);
+        FamilyPrograms.SetArray(program, "base", baseCoeffs.Select(c => (float)c).ToArray());
+        FamilyPrograms.SetArray(program, "e1", e1.Select(c => (float)c).ToArray());
+        FamilyPrograms.SetArray(program, "e2", e2.Select(c => (float)c).ToArray());
+        program.SetInt("kind", (int)Kind);
+        program.SetInt("maxIter", iters);
+        program.SetInt("ss", ss);
+        program.SetInt("fixedStart", Start is null ? 0 : 1);
+        GL.Uniform2(program.GetUniformLocation("z0"), (float)(Start?.X ?? 0), (float)(Start?.Y ?? 0));
+        program.SetInt("colorMode", ColorMap);
+        program.SetInt("insideMode", InsideMap);
+        program.SetFloat("colorScale", ColorScale);
+        GL.Uniform3(program.GetUniformLocation("marker"), (float)(marker?.u ?? 0), (float)(marker?.v ?? 0), marker is null ? 0f : MarkerSize);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 6, _pixels);
 
         int tile = (int)Math.Sqrt(StepsPerDispatch / ((double)ss * ss * iters));
@@ -96,8 +99,8 @@ public sealed class PlaneRenderer : IDisposable
             for (int tx = 0; tx < Width; tx += tile)
             {
                 int tw = Math.Min(tile, Width - tx), th = Math.Min(tile, Height - ty);
-                _program.SetIVec2("tileOffset", tx, ty);
-                _program.Dispatch((tw + 7) / 8, (th + 7) / 8, 1);
+                program.SetIVec2("tileOffset", tx, ty);
+                program.Dispatch((tw + 7) / 8, (th + 7) / 8, 1);
                 GL.Flush();
             }
         GL.MemoryBarrier(MemoryBarrierFlags.BufferUpdateBarrierBit);
@@ -106,7 +109,7 @@ public sealed class PlaneRenderer : IDisposable
 
     public void Dispose()
     {
-        _program.Dispose();
+        _programs.Dispose();
         GL.DeleteBuffer(_pixels);
     }
 }

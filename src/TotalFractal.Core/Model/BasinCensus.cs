@@ -128,7 +128,7 @@ public static class Basins
                     ex[i] = x;
                     ey[i] = y;
                 }
-                AttractorAnalysis.Step(a, ref x, ref y);
+                MapFamily.Step(a, ref x, ref y);
                 if (!(x * x + y * y < EscapeRadius2))
                 {
                     period[i] = -1;
@@ -141,7 +141,7 @@ public static class Basins
             {
                 rx[n] = x;
                 ry[n] = y;
-                AttractorAnalysis.Step(a, ref x, ref y);
+                MapFamily.Step(a, ref x, ref y);
                 if (!(x * x + y * y < EscapeRadius2))
                 {
                     period[i] = -1;
@@ -219,7 +219,7 @@ public static class Basins
                 double x = fx[i], y = fy[i];
                 for (int n = 0; n < LateSteps; n++)
                 {
-                    AttractorAnalysis.Step(a, ref x, ref y);
+                    MapFamily.Step(a, ref x, ref y);
                     if (!(x * x + y * y < EscapeRadius2))
                         return;
                     if ((n & 15) == 15)
@@ -283,7 +283,7 @@ public static class Basins
         {
             double x0 = x, y0 = y;
             for (int n = 0; n < p; n++)
-                AttractorAnalysis.Step(a, ref x, ref y);
+                MapFamily.Step(a, ref x, ref y);
             if (!(x * x + y * y < EscapeRadius2))
                 return null;
             if (Dist(x, y, x0, y0) < tight)
@@ -297,10 +297,9 @@ public static class Basins
         {
             px[n] = x;
             py[n] = y;
-            double j00 = a[1] + 2 * a[3] * x + a[4] * y, j01 = a[2] + a[4] * x + 2 * a[5] * y;
-            double j10 = a[7] + 2 * a[9] * x + a[10] * y, j11 = a[8] + a[10] * x + 2 * a[11] * y;
+            MapFamily.Jacobian(a, x, y, out double j00, out double j01, out double j10, out double j11);
             (m00, m01, m10, m11) = (j00 * m00 + j01 * m10, j00 * m01 + j01 * m11, j10 * m00 + j11 * m10, j10 * m01 + j11 * m11);
-            AttractorAnalysis.Step(a, ref x, ref y);
+            MapFamily.Step(a, ref x, ref y);
         }
         if (Dist(x, y, px[0], py[0]) > 1e-6 * scale)
             return null;
@@ -352,7 +351,7 @@ public static class Basins
             double x = xs[i], y = ys[i];
             for (int n = 0; n < perPoint + 50; n++)
             {
-                AttractorAnalysis.Step(a, ref x, ref y);
+                MapFamily.Step(a, ref x, ref y);
                 if (!(x * x + y * y < EscapeRadius2))
                     break;
                 if (n >= 50)
@@ -466,7 +465,7 @@ public static class Basins
                     bool ok = true;
                     for (int n = 0; n < 300 && ok; n++)
                     {
-                        AttractorAnalysis.Step(a, ref x, ref y);
+                        MapFamily.Step(a, ref x, ref y);
                         ok = x * x + y * y < EscapeRadius2;
                     }
                     bounded[j * gw + i] = ok;

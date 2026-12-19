@@ -26,7 +26,6 @@ layout(std430, binding = 10) readonly buffer SetMask { float M[]; };      // dis
 uniform ivec2 res;          // output size in pixels
 uniform ivec2 tileOffset;   // pixel offset of this dispatch (the image is rendered in tiles)
 uniform vec4 view;          // world rectangle: x0 y0 x1 y1
-uniform float a[12];
 uniform int maxIter;
 uniform int ss;             // samples per axis per pixel
 uniform vec4 gridBox;       // capture grid rectangle
@@ -46,6 +45,9 @@ const float MaskOn = 2.5;   // cells: on the set within this distance of its orb
 const float MaskCap = 8.0;  // the distance field's cap (Basins.MaskCap)
 
 #include "palette.glsl"
+#include "map.glsl"
+
+uniform float a[MAP_N];     // the map's coefficients a1..aN
 
 // -log of a contraction rate at which settling times count in full; slower cycles count them shorter.
 const float RefLog = 0.3567; // -log(0.7)
@@ -92,15 +94,15 @@ vec3 shade(float x, float y)
     float dPrev = maskN > 0 ? maskDist(x, y) : MaskCap;
     for (int n = 0; n < maxIter; ++n)
     {
-        float nx = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
-        float ny = a[6] + a[7] * x + a[8] * y + a[9] * x * x + a[10] * x * y + a[11] * y * y;
+        vec2 nxy = mapStep(a, x, y);
+        float nx = nxy.x, ny = nxy.y;
         x = nx;
         y = ny;
         if (!(x * x + y * y < R2))
         {
             if (escapePalette < 0)
                 return vec3(0.0);
-            float sn = float(n) + 1.0 - log(0.5 * log(max(x * x + y * y, R2)) / log(1000.0)) / log(2.0);
+            float sn = float(n) + 1.0 - log(0.5 * log(max(x * x + y * y, R2)) / log(1000.0)) / log(MAP_DEGREE_F);
             return paletteRamp(0.04 + 0.22 * (1.0 - exp(-0.08 * max(sn, 0.0))), escapePalette);
         }
         if (gridN > 0)

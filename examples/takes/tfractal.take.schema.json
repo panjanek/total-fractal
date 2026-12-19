@@ -81,7 +81,7 @@
         "keys": {
           "type": "array",
           "items": {
-            "description": "A key: \u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022), 12 comma-separated numbers, or an object.",
+            "description": "A key: \u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022), 12 or 20 comma-separated numbers, or an object.",
             "anyOf": [
               {
                 "type": "string"
@@ -95,14 +95,14 @@
                   },
                   "ref": {
                     "type": "string",
-                    "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 comma-separated numbers."
+                    "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 (quadratic) or 20 (cubic) comma-separated numbers."
                   },
                   "coeffs": {
                     "type": "array",
                     "items": {
                       "type": "number"
                     },
-                    "description": "The 12 coefficients a1..a12 (instead of ref)."
+                    "description": "The coefficients a1..a12 of a quadratic map, or a1..a20 of a cubic one (instead of ref)."
                   },
                   "t": {
                     "type": "number",
@@ -186,11 +186,11 @@
                   }
                 },
                 "additionalProperties": false,
-                "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 numbers) or an object."
+                "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 or 20 numbers) or an object."
               }
             ]
           },
-          "description": "keyframes, tour: the keys in order. A key is \u0022file.csv#id\u0022, a bare id (with candidates), a preset (\u0022z2\u0022), 12 comma-separated numbers, or an object {id, ref, coeffs, t, view}."
+          "description": "keyframes, tour: the keys in order. A key is \u0022file.csv#id\u0022, a bare id (with candidates), a preset (\u0022z2\u0022), 12 (quadratic) or 20 (cubic) comma-separated numbers, or an object {id, ref, coeffs, t, view}. All keys of a take are maps of one family."
         },
         "start": {
           "description": "static, walk, loop: the single key (same forms as keys).",
@@ -207,14 +207,14 @@
                 },
                 "ref": {
                   "type": "string",
-                  "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 comma-separated numbers."
+                  "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 (quadratic) or 20 (cubic) comma-separated numbers."
                 },
                 "coeffs": {
                   "type": "array",
                   "items": {
                     "type": "number"
                   },
-                  "description": "The 12 coefficients a1..a12 (instead of ref)."
+                  "description": "The coefficients a1..a12 of a quadratic map, or a1..a20 of a cubic one (instead of ref)."
                 },
                 "t": {
                   "type": "number",
@@ -298,7 +298,7 @@
                 }
               },
               "additionalProperties": false,
-              "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 numbers) or an object."
+              "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 or 20 numbers) or an object."
             }
           ]
         },
@@ -436,14 +436,14 @@
                 },
                 "ref": {
                   "type": "string",
-                  "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 comma-separated numbers."
+                  "description": "\u0022file.csv#id\u0022, a bare id (with motion.candidates), a preset (\u0022z2\u0022, \u0022identity\u0022) or 12 (quadratic) or 20 (cubic) comma-separated numbers."
                 },
                 "coeffs": {
                   "type": "array",
                   "items": {
                     "type": "number"
                   },
-                  "description": "The 12 coefficients a1..a12 (instead of ref)."
+                  "description": "The coefficients a1..a12 of a quadratic map, or a1..a20 of a cubic one (instead of ref)."
                 },
                 "t": {
                   "type": "number",
@@ -527,7 +527,7 @@
                 }
               },
               "additionalProperties": false,
-              "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 numbers) or an object."
+              "description": "A key: a string (\u0022file.csv#id\u0022, bare id, preset or 12 or 20 numbers) or an object."
             }
           ]
         },
@@ -547,7 +547,15 @@
               "a9",
               "a10",
               "a11",
-              "a12"
+              "a12",
+              "a13",
+              "a14",
+              "a15",
+              "a16",
+              "a17",
+              "a18",
+              "a19",
+              "a20"
             ]
           },
           "uniqueItems": true,
@@ -600,7 +608,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "How the 12 coefficients move.",
+      "description": "How the coefficients move.",
       "required": [
         "type"
       ]

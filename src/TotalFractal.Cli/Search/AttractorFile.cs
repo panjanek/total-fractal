@@ -11,18 +11,19 @@ public sealed record AttractorCandidate(string Id, double[] Coeffs, double Score
 
 /// <summary>
 /// attractors.csv - written by "search --mode attractor", read by "path --mode walk|loop|tour". Columns:
-/// id, score, lyap, dim, fill, robust, cx, cy, hh, a1..a12 (hh = half-height of the auto-framed view at 16:9).
+/// id, score, lyap, dim, fill, robust, cx, cy, hh, a1..aN (hh = half-height of the auto-framed view at 16:9; N = 12
+/// or 20, one map family per file).
 /// </summary>
 public static class AttractorFile
 {
-    private static readonly string Header =
-        "id,score,lyap,dim,fill,robust,cx,cy,hh," + string.Join(",", Enumerable.Range(1, 12).Select(i => "a" + i));
+    private static string Header(int count) => "id,score,lyap,dim,fill,robust,cx,cy,hh," + Coeffs.CsvColumns(count);
 
     public static void Write(string path, IEnumerable<AttractorCandidate> rows)
     {
+        var list = rows.ToList();
         using var w = new StreamWriter(path);
-        w.WriteLine(Header);
-        foreach (AttractorCandidate c in rows)
+        w.WriteLine(Header(Coeffs.SameCount(list.Select(c => c.Coeffs.Length), path)));
+        foreach (AttractorCandidate c in list)
             w.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1:F4},{2:F4},{3:F3},{4:F3},{5},{6:G7},{7:G7},{8:G7},{9}",
                 c.Id, c.Score, c.Lyapunov, c.Dimension, c.Fill,
                 double.IsNaN(c.Robust) ? "" : c.Robust.ToString("F3", CultureInfo.InvariantCulture),
@@ -43,13 +44,14 @@ public static class AttractorFile
                 ? i : throw new CliException($"{path}: missing column '{name}' - is this an attractors.csv from 'search --mode attractor'?");
             int id = Col("id"), score = Col("score"), lyap = Col("lyap"), dim = Col("dim"), fill = Col("fill"),
                 robust = Col("robust"), cx = Col("cx"), cy = Col("cy"), hh = Col("hh"), a1 = Col("a1");
+            int count = Coeffs.CsvCount(header, a1, path);
             foreach (string line in File.ReadLines(path).Skip(1))
             {
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
                 string[] c = line.Split(',');
                 double D(int k) => c[k].Length == 0 ? double.NaN : double.Parse(c[k], CultureInfo.InvariantCulture);
-                result[c[id]] = new AttractorCandidate(c[id], Enumerable.Range(a1, 12).Select(D).ToArray(), D(score), D(lyap),
+                result[c[id]] = new AttractorCandidate(c[id], Enumerable.Range(a1, count).Select(D).ToArray(), D(score), D(lyap),
                     D(dim), D(fill), D(robust), new OrbitView(D(cx), D(cy), D(hh)));
             }
         }
