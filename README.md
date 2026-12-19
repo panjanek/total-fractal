@@ -15,12 +15,12 @@ set in the a1-a7 coefficients panel).
 
 | Project | What it is |
 |---|---|
-| `TotalFractal.Core` | Model, OpenGL pipeline (`Renderer`, `OrbitDensityRenderer`), shaders, offscreen context, batched GPU evaluator, attractor analysis. |
+| `TotalFractal.Core` | Model, OpenGL pipeline (`Renderer`, `OrbitDensityRenderer`, `PlaneRenderer`), shaders, offscreen context, batched GPU evaluator, attractor analysis, coefficient planes. |
 | `TotalFractal` | WPF explorer (sliders, pan/zoom). Still supports `--screenshot` for single headless stills. |
 | `TotalFractal.Cli` | `tfractal.exe`: parameter search, trajectory building, frame/video rendering. |
 
-In the CLI, each kind of picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape` and `orbits`
-today. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
+In the CLI, each kind of picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
+`slice` and `lyapunov`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
 budget), which recipe look and render fields it takes, its default palette, how to auto-frame a set
 of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
 bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
@@ -172,6 +172,64 @@ tfractal render --panel orbits --coeffs a1,...,a12 --width 1920 --height 1080 --
 - **Speed** (Arc 140T, 64 points per pixel): 720p ~50 ms per frame (a 20 s video renders in ~40 s
   including encoding), 1080p ~110 ms, 4K ~560 ms (`tfractal bench`).
 
+## Parameter planes: slice and Lyapunov videos
+
+Two more modes look at the coefficient space itself. Every pixel is a map: the frame's map moved
+within a plane of the 12-D space. Its orbit runs from the map's critical point.
+
+- **`slice`** colours escaping maps by escape time (the escape palettes) and shades bounded ones by
+  how stable their orbit is (`insidePalette`, default ice; `none` = black). On z2 with the plane a1/a7
+  it is the Mandelbrot set. Other planes and other maps give the same kind of picture for any of the
+  12 coefficients.
+- **`lyapunov`** colours each map by the largest Lyapunov exponent of its orbit:
+  - chaotic maps (exponent > 0) take the palette (default ice), brighter as they get more chaotic;
+  - stable ones take `insidePalette` (default inferno), brightest at the edge of chaos;
+  - escaping ones are a dim blue-grey.
+
+  `colorScale` is the exponent at which colours saturate (0.5). The exponent is averaged over the
+  last two thirds of `maxIter` (900). Orbits that settle on a cycle stop early, once 64 more steps
+  have measured its exponent. The a4/a10 and a2/a9 planes around strange attractors are the richest.
+
+```powershell
+# The Mandelbrot set, as a slice of z2 in a1/a7:
+tfractal render --panel slice --coeffs z2 --view=-0.6,0,1.25 --ss 2 --out mandelbrot.png
+# Lyapunov map of the a4/a10 plane around an attractor, with a cross on the attractor's own map:
+tfractal render --panel lyapunov --coeffs a1,...,a12 --axes a4,a10 --span 0.6 --marker --ss 2 --out lyap.png
+```
+
+- **The plane** (`plane` in a recipe, or the `render` options of the same name):
+  - `axes` is the pair of coefficients it spans (default a1, a7). Pixel (u, v) is the frame's map with
+    those two coefficients set to u and v, so camera views are in coefficient units and the frame's
+    own map sits at its own (a_i, a_j).
+  - `toward` (two other coefficients, or `"random"`) and `turn` (degrees, a number or a curve) rotate
+    the plane over the take: at 90 degrees it spans the toward pair.
+  - `span` is the auto camera's half-height (1.2 for slice, 0.3 for lyapunov). The auto camera
+    centres on the frame's map, so as the take moves the plane slides and morphs around it. `camera`
+    keys and views work as usual, in coefficient units. A fixed camera keeps the plane still, and the
+    marker (`look.marker`) then shows where the frame's map moves.
+  - `start` replaces the critical point with one fixed point [x, y].
+- **Critical point.** A map of the plane has a critical curve, det J = 0, a conic. The start point is
+  the conic's centre. For z^2 + c that is z = 0 (the Mandelbrot convention), and for z^2 + bz + c it
+  is -b/2. The GUI's coefficients panel now starts there too; it used z = 0, which left panels black
+  for pairs that keep a1 and a7 at 0 (the origin is then a fixed point of every map).
+- **Motions:** every family works.
+  - `keyframes` run at constant parameter speed (the escape score's pacing and repair don't apply to
+    a plane), with pins, holds and eases.
+  - `walk`, `loop` and `tour` keep the frame's map chaotic; tours cross-dissolve between their planes.
+  - `curve` and `static` are exact, with no test.
+
+  `recipe check` rates each key by what the plane shows around it: inside, or chaotic, stable and
+  escaping shares.
+- **Flashes** are found in small renders of every frame, as in the orbit view.
+- **Speed** (Arc 140T, a plane about a third chaotic, which is the slow case):
+
+  | Mode | 1080p ss 1 | 1080p ss 3 | 4K ss 3 |
+  |---|---|---|---|
+  | slice | 85 ms | 420 ms | 1.4 s |
+  | lyapunov | 105 ms | 580 ms | 1.9 s |
+
+  Chaotic regions alias into stripes and speckle at ss 1; the final profiles use ss 3.
+
 ## Recipes: one file per camera take
 
 A recipe (`*.take.json`) holds everything that defines one take: mode, keyframes or motion, camera,
@@ -216,8 +274,9 @@ A minimal recipe:
 
 ### Recipe reference
 
-Top level: `mode` (`escape` | `orbits`), `duration` (s, 30), `fps` (30), `aspect` (`"16:9"`), `seed`
-(motion seed), `motion`, `camera`, `look`, `render`, `post`, and optional `name`, `description`, `$schema`.
+Top level: `mode` (`escape` | `orbits` | `slice` | `lyapunov`), `duration` (s, 30), `fps` (30), `aspect`
+(`"16:9"`), `seed` (motion seed), `motion`, `camera`, `look`, `render`, `post`, `plane` (slice and
+lyapunov), and optional `name`, `description`, `$schema`.
 
 **Keys** (in `motion.keys` or `motion.start`) are one of:
 - `"file.csv#id"`: a candidate from `search` (escape) or `search --mode attractor` (orbits), relative to the recipe;
@@ -243,6 +302,10 @@ Top level: `mode` (`escape` | `orbits`), `duration` (s, 30), `fps` (30), `aspect
 | orbits | `tour` | `keys` (>= 2), `speed` (number or curve), `jitter`, `xfade` 1 s, `minFill`, `minLyapunov`, `dims` |
 | orbits | `curve` | `shape`, `base` (required), `dims` (a1, a7), `minFill`, `minLyapunov` |
 | orbits | `static` | `start` |
+| slice, lyapunov | `keyframes` | `keys`, `closed`, `spline`, `ease`, `easeTime`, `dims`, `base` (constant parameter speed) |
+| slice, lyapunov | `walk`, `loop`, `tour` | as orbits |
+| slice, lyapunov | `curve` | `shape`, `base` (z2), `dims` (a1, a7) (exact at every frame) |
+| slice, lyapunov | `static` | `start` |
 
 - **`dims`** (e.g. `["a1", "a7"]`): only these coefficients move. Walk, loop and tour directions stay
   in them, and so do the keyframe waypoints that repair adds (the keys themselves are where you put them).
@@ -309,12 +372,19 @@ too dark.
 - orbits: `gamma` (1), `knee` (0.6), `exposureScale` (1), and `colorBy` (`density`; or `speed`,
   `direction`, `stretch`: see [Colour by an attribute](#orbit-view-strange-attractor-videos); not
   animated).
+- slice: `colorScale` (0.12), `insidePalette` (ice), `marker` (false);
+- lyapunov: `colorScale` (0.5, the exponent at which colours saturate), `insidePalette` (inferno),
+  `marker` (false).
 
 `tfractal take` applies animated looks and fades. `frames --path x.bake.json` renders a bake with
 the look at t = 0.
 
+**Plane** (slice, lyapunov; part of the bake): `axes` (a1, a7), `toward`, `turn` (degrees, number or
+curve), `span` (1.2 / 0.3), `start` (each map's critical point).
+
 **Render:**
 - escape: `maxIter` (5000; number or curve);
+- slice, lyapunov: `maxIter` (600 / 900; number or curve);
 - orbits: `transient` (60), `plotted` (100), `rngSeed` (12345), `cycles` (`hide`).
 
 **Post:**
@@ -325,7 +395,7 @@ the look at t = 0.
 "ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives.
 
-`examples/takes/` has eight recipes with their coefficients inline:
+`examples/takes/` has eleven recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
 - `julia-holds`: c-plane keys given by `set` on z2, waypoints kept in a1/a7, holds with eased stops, fades;
 - `julia-cardioid`: a curve motion around the main cardioid, with a palette cross-fade, an animated colour scale and fades;
@@ -333,7 +403,10 @@ built-in's name changes only the fields it gives.
 - `walk-speed`: a walk that starts and ends at rest (speed curve), with a palette cross-fade and an exposure curve;
 - `walk-colorby`: a walk coloured by speed, with a palette cross-fade;
 - `static-pan-zoom`: one attractor, zoom path;
-- `tour-pinned`: a tour with pinned segments.
+- `tour-pinned`: a tour with pinned segments;
+- `slice-cardioid`: the Mandelbrot set (slice of z2) held still, with a marker tracing the main cardioid;
+- `lyapunov-walk`: the Lyapunov map of the a4/a10 plane following a walk around an attractor;
+- `slice-turn`: a slice through one attractor's map, turning from a1/a7 to a4/a10.
 
 An orbit curve, for example a small circle in a1/a7 around an attractor:
 
@@ -342,5 +415,6 @@ An orbit curve, for example a small circle in a1/a7 around an attractor:
             "shape": { "type": "circle", "radius": 0.04 } }
 ```
 
-`recipe check` rates 24 points along the shape: the escape score, or how many are strange attractors.
+`recipe check` rates 24 points along the shape: the escape score, how many are strange attractors, or
+(slice, lyapunov) whether the plane shows structure there.
 

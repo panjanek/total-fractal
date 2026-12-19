@@ -138,8 +138,9 @@ public sealed class OrbitsMode : ViewMode
         public string Describe()
             => $"orbits, {_s.Seeds} seeds x {_s.Plotted} = {_s.PlottedTotal / 1e6:F0}M points, colormap {Palettes.NameOf(_colorMap)}{_coloring}";
 
-        public void Render(float[] coeffs, float[] view, float? exposure, FrameLook? look, byte[] bgra)
+        public void Render(FrameState state, FrameLook? look, byte[] bgra)
         {
+            var (coeffs, view, exposure) = (state.Coeffs, state.View, state.Exposure);
             var map = QuadraticMap.FromArray(coeffs);
             if (look is not { } l)
             {

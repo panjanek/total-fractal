@@ -21,6 +21,7 @@ public static class LookTimeline
             return null;
 
         double fps = r.Fps, end = (frames - 1) / fps;
+        Modes.ViewMode mode = Modes.ViewModes.Get(r.Mode);
         int[] ids = l.Palette?.Ids() ?? new[] { TakeResolver.DefaultPalette(r) };
         PaletteSpec palette = l.Palette ?? PaletteSpec.Of(Palettes.NameOf(ids[0]));
         return f =>
@@ -34,8 +35,8 @@ public static class LookTimeline
                 fade *= Smooth((end - t) / post.FadeOut);
             return new FrameLook(
                 a, b, w,
-                (float)(l.ColorScale?.At(t) ?? Renderer.DefaultColorScale),
-                (int)Math.Round(r.Render.MaxIter?.At(t) ?? 5000),
+                (float)(l.ColorScale?.At(t) ?? mode.DefaultColorScale),
+                (int)Math.Round(r.Render.MaxIter?.At(t) ?? mode.DefaultMaxIter),
                 (float)(l.Gamma?.At(t) ?? 1),
                 (float)(l.Knee?.At(t) ?? OrbitDensityRenderer.DefaultKnee),
                 (float)(l.ExposureScale?.At(t) ?? 1),

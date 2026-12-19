@@ -1,0 +1,39 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "lyapunov-walk",
+  "description": "Lyapunov view of the a4/a10 plane following a walk around a strange attractor: chaotic maps in ice, stable ones in inferno (brightest at the edge of chaos), escaping ones dark. The auto camera centres on the walk's map (the cross).",
+  "mode": "lyapunov",
+  "duration": 8,
+  "seed": 2,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-1-161672",
+      "coeffs": [
+        -0.8325505657273115,
+        0.9357943015805419,
+        0.3404657639285856,
+        0.8989176927595017,
+        0.9666604376242778,
+        0.7043106635586873,
+        -0.7915245180910101,
+        0.4099629472987553,
+        0.18120782551411913,
+        -0.7078607974144914,
+        0.547086482191033,
+        1.0090050793294818
+      ]
+    },
+    "speed": 0.15
+  },
+  "plane": {
+    "axes": [
+      "a4",
+      "a10"
+    ],
+    "span": 0.6
+  },
+  "look": {
+    "marker": true
+  }
+}

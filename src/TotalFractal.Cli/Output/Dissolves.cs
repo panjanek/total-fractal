@@ -107,6 +107,70 @@ public static class Dissolves
         return jumps;
     }
 
+    public const int RenderedDetectWidth = 192;
+
+    public static int RenderedDetectHeight(float aspect) => Math.Max(4, (int)MathF.Round(RenderedDetectWidth / aspect / Pool)) * Pool;
+
+    /// <summary>
+    /// Flashes found in small renders made by the mode itself (gather modes without a cheaper test):
+    /// every frame (blended with its mix) as pooled luminance, steps far above the local median.
+    /// <paramref name="render"/> returns bottom-up BGRA of <paramref name="w"/> x <paramref name="h"/>.
+    /// </summary>
+    public static List<Jump> DetectRendered(PathFile path, int w, int h, Func<Modes.FrameState, byte[]> render, out int candidates)
+    {
+        int n = path.Frames.Count, pw = w / Pool, ph = h / Pool;
+        float[] Pooled(Modes.FrameState s)
+        {
+            byte[] px = render(s);
+            var pooled = new float[pw * ph];
+            for (int y = 0; y < ph * Pool; y++)
+                for (int x = 0; x < pw * Pool; x++)
+                {
+                    int i = (y * w + x) * 4;
+                    pooled[(y / Pool) * pw + x / Pool] += (0.114f * px[i] + 0.587f * px[i + 1] + 0.299f * px[i + 2]) / 255f;
+                }
+            for (int i = 0; i < pooled.Length; i++)
+                pooled[i] /= Pool * Pool;
+            return pooled;
+        }
+        var img = new float[n][];
+        for (int i = 0; i < n; i++)
+        {
+            PathFrame f = path.Frames[i];
+            img[i] = Pooled(new Modes.FrameState(f.Coeffs, f.View, f.Exposure, f.Turn ?? 0f));
+            if (f.Mix is { W: > 0f } m)
+            {
+                float[] b = Pooled(new Modes.FrameState(m.Coeffs, m.View, m.Exposure, f.Turn ?? 0f));
+                for (int k = 0; k < b.Length; k++)
+                    img[i][k] += m.W * (b[k] - img[i][k]);
+            }
+        }
+        var jumps = Spikes(img, path.Loop, OrbitMinStep, OrbitSpikeFactor);
+        candidates = jumps.Count;
+        return jumps;
+    }
+
+    /// <summary>Steps between consecutive images far above their local median.</summary>
+    private static List<Jump> Spikes(float[][] img, bool loop, float minStep, float factor)
+    {
+        int n = img.Length, steps = loop ? n : n - 1;
+        var step = new float[Math.Max(steps, 0)];
+        for (int j = 0; j < steps; j++)
+            step[j] = Diff(img[j], img[(j + 1) % n]);
+        string? dump = Environment.GetEnvironmentVariable("TFRACTAL_DISSOLVE_CSV");
+        if (dump != null)
+            File.WriteAllLines(dump, new[] { "frame,step,baseline" }.Concat(Enumerable.Range(0, steps).Select(j =>
+                FormattableString.Invariant($"{j},{step[j]:F5},{LocalMedian(step, j, loop):F5}"))));
+        var jumps = new List<Jump>();
+        for (int j = 0; j < steps; j++)
+        {
+            float baseline = LocalMedian(step, j, loop);
+            if (step[j] > minStep && step[j] > factor * baseline)
+                jumps.Add(new Jump(j, step[j], baseline, 1f));
+        }
+        return jumps;
+    }
+
     private const int OrbitDetectWidth = 192;
     private const float OrbitSpikeFactor = 4f;   // no bisection for orbit frames, so a stricter factor
     private const float OrbitMinStep = 0.02f;    // mean tone difference (0..1) of pooled density images
@@ -162,22 +226,7 @@ public static class Dissolves
             }
         }
 
-        int steps = path.Loop ? n : n - 1;
-        var step = new float[Math.Max(steps, 0)];
-        for (int j = 0; j < steps; j++)
-            step[j] = Diff(img[j], img[(j + 1) % n]);
-        string? dump = Environment.GetEnvironmentVariable("TFRACTAL_DISSOLVE_CSV");
-        if (dump != null)
-            File.WriteAllLines(dump, new[] { "frame,step,baseline" }.Concat(Enumerable.Range(0, steps).Select(j =>
-                FormattableString.Invariant($"{j},{step[j]:F5},{LocalMedian(step, j, path.Loop):F5}"))));
-
-        var jumps = new List<Jump>();
-        for (int j = 0; j < steps; j++)
-        {
-            float baseline = LocalMedian(step, j, path.Loop);
-            if (step[j] > OrbitMinStep && step[j] > OrbitSpikeFactor * baseline)
-                jumps.Add(new Jump(j, step[j], baseline, 1f));
-        }
+        var jumps = Spikes(img, path.Loop, OrbitMinStep, OrbitSpikeFactor);
         candidates = jumps.Count;
         return jumps;
     }

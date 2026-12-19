@@ -79,7 +79,7 @@ or the preset "z2" (z^2 + c with c = 0).
 
 Commands:
   render   One still image.
-           --coeffs LIST|z2  --panel escape|coeffs|grid|orbits  --width 1920 --height 1080  --ss 1
+           --coeffs LIST|z2  --panel escape|coeffs|grid|orbits|slice|lyapunov  --width 1920 --height 1080  --ss 1
            --view cx,cy,halfHeight (default: auto-framed for escape, 0,0,2.5 otherwise)
            --maxiter 5000  --colormap magma|inferno|ice|ember|neon|ink|viridis|gradient|monochrome|classic|spectral  --color-scale 0.12  --pair 1,7 (coeffs panel)
            --thumbnails  grid: --axis 20 --points 1000 --iterations 1 --plotall --splat 1 --intensity 0.5
@@ -87,6 +87,11 @@ Commands:
              --ppp 64 (points per pixel) or --seeds N  --transient 60 --plotted 100 --gamma 1 --knee 0.6
              --exposure Q (default: measured)  --rng 12345  --cycles hide|show
              --color-by density|speed|direction|stretch (colour by a per-point attribute; density = brightness only)
+           slice / lyapunov (a plane of maps through --coeffs; --view is in coefficient units, default centred on the map):
+             --axes a1,a7 (the plane)  --toward a4,a10|random --turn 0 (degrees towards them; random uses --seed 1)
+             --span 1.2 (slice) / 0.3 (lyapunov) (half-height)  --start x,y (default: each map's critical point)
+             --maxiter 600 / 900  --colormap magma / ice  --inside-palette ice / inferno (or none)  --marker
+             --color-scale 0.12 (slice: escape ramp) / 0.5 (lyapunov: exponent at which colours saturate)
            --out render.png
 
   score    Metrics + auto-framed --view for given coefficient sets.
@@ -131,6 +136,7 @@ Commands:
            --dissolve 0.5 (seconds of cross-dissolve over bifurcation flashes; 0 = off)
            orbit paths: --ppp/--seeds/--transient/--plotted/--gamma/--knee/--rng/--cycles/--color-by override the file,
              --exposure-scale 1 (> 1 darker, < 1 brighter); --ss/--maxiter are not used
+           slice / lyapunov paths: --inside-palette NAME|none  --marker on|off
 
   take     Render a recipe: bake it when it is missing or stale, then render with a quality profile.
            tfractal take FILE.take.json  --profile draft|preview|final|4k (default preview; profiles.json next
@@ -146,9 +152,10 @@ Commands:
            tfractal recipe schema [--out DIR]   write tfractal.take.schema.json and tfractal.profiles.schema.json
              (put "$schema": "<path>/tfractal.take.schema.json" in a recipe for editor completion and checks)
            Recipes can animate numbers ({"keys": [[t, value], ...]}: speed, zoom, colour scale, exposure,
-           maxIter), cross-fade palettes, hold and ease at keyframes, move only some coefficients
+           maxIter, plane turn), cross-fade palettes, hold and ease at keyframes, move only some coefficients
            ("dims"), trace a shape in two coefficients (motion "curve") and fade in/out - see README.
+           Modes: escape, orbits, slice and lyapunov (the last two show a "plane" of maps through each frame).
 
-  bench    Render timings at 1080p and 4K (escape view) and 720p/1080p/4K (orbit view).
+  bench    Render timings at 1080p and 4K (escape view), 720p/1080p/4K (orbit view) and 1080p/4K (slice, lyapunov).
 """;
 }

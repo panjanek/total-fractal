@@ -1,0 +1,166 @@
+#version 430 core
+
+// Parameter-plane views: every pixel is a map. The pixel's plane coordinates (u, v) pick its 12
+// coefficients, base + u e1 + v e2, and its orbit runs from a start point (the map's critical point, or
+// a fixed z0). kind 0 "slice": escape time outside (the escape palette), and inside the stability of the
+// bounded orbit (the inside palette): the coefficients panel through any plane of the 12-D space.
+// kind 1 "lyapunov": the largest Lyapunov exponent of the orbit (a tangent vector carried through the
+// Jacobian, renormalised every step, averaged after the first third of the iterations). Chaotic orbits
+// (lambda > 0) take the palette, stable ones the inside palette (brightest at the edge of chaos), and
+// escaping ones a dim blue-grey.
+//
+// Orbits that settle on an attracting cycle stop early: after the cycle is found, 64 more steps measure
+// its exponent. Writes packed BGRA (bytes B, G, R, A), row 0 = bottom.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std430, binding = 6) writeonly buffer Pixels { uint P[]; };
+
+uniform ivec2 res;          // output size in pixels
+uniform ivec2 tileOffset;   // pixel offset of this dispatch (the image is rendered in tiles)
+uniform vec4 view;          // plane rectangle: u0 v0 u1 v1
+uniform float base[12];     // coefficients at plane coordinates (0, 0)
+uniform float e1[12];       // coefficient change per unit of u
+uniform float e2[12];       // ... and of v
+uniform int kind;           // 0 slice, 1 lyapunov
+uniform int maxIter;
+uniform int ss;             // samples per axis per pixel
+uniform int fixedStart;     // 0: each map's critical point; 1: z0
+uniform vec2 z0;
+uniform int colorMode;      // palette: escape side (slice), chaotic side (lyapunov)
+uniform int insideMode;     // palette of bounded orbits (slice interior, lyapunov stable side); -1 = black
+uniform float colorScale;   // slice: escape ramp steepness; lyapunov: exponent at which colours saturate
+uniform vec3 marker;        // plane point to mark (u, v) and its arm length in pixels (0 = none)
+
+const float R2 = 1.0e6;     // bailout radius^2, as escape.comp
+
+#include "palette.glsl"
+#include "periodic.glsl"
+#include "critical.glsl"
+
+vec3 shade(float u, float v)
+{
+    float a[12];
+    for (int k = 0; k < 12; ++k)
+        a[k] = base[k] + u * e1[k] + v * e2[k];
+    vec2 p = fixedStart != 0 ? z0 : criticalPoint(a);
+    float x = p.x, y = p.y;
+
+    bool needLambda = kind == 1 || insideMode >= 0;
+    vec2 t = vec2(1.0, 0.0);
+    float lsum = 0.0;
+    int lcount = 0;
+    int skip = maxIter / 3;
+    vec2 saved = p;
+    int lap = 8, lapCount = 0;
+    int extra = -1;          // steps left once a cycle is found
+    bool escaped = false;
+    int n = 0;
+    for (; n < maxIter; ++n)
+    {
+        if (needLambda)
+        {
+            vec2 jt = vec2((a[1] + 2.0 * a[3] * x + a[4] * y) * t.x + (a[2] + a[4] * x + 2.0 * a[5] * y) * t.y,
+                           (a[7] + 2.0 * a[9] * x + a[10] * y) * t.x + (a[8] + a[10] * x + 2.0 * a[11] * y) * t.y);
+            float l = length(jt);
+            if (l > 1.0e-30)
+            {
+                if (n >= skip || extra >= 0)
+                {
+                    lsum += log(l);
+                    ++lcount;
+                }
+                t = jt / l;
+            }
+            else
+                t = vec2(0.6, 0.8); // on the critical curve the tangent collapses: re-seed it
+        }
+        float nx = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
+        float ny = a[6] + a[7] * x + a[8] * y + a[9] * x * x + a[10] * x * y + a[11] * y * y;
+        x = nx;
+        y = ny;
+        if (!(x * x + y * y < R2)) // escaped (also catches NaN / Inf)
+        {
+            escaped = true;
+            break;
+        }
+        if (extra < 0)
+        {
+            if (periodic(x, y, saved, lap, lapCount))
+            {
+                if (!needLambda)
+                    break;
+                extra = 64;   // on a cycle: measure its exponent from here
+                lsum = 0.0;
+                lcount = 0;
+            }
+        }
+        else if (--extra == 0)
+            break;
+    }
+
+    float lambda = lcount > 0 ? lsum / float(lcount) : -10.0;
+    if (kind == 1)
+    {
+        if (escaped)
+            return vec3(0.10, 0.11, 0.16) * clamp(log(1.0 + float(n)) / log(61.0), 0.0, 1.0);
+        float s = max(colorScale, 1.0e-4);
+        if (lambda > 0.0)
+            return paletteRamp(0.35 + 0.65 * pow(clamp(lambda / s, 0.0, 1.0), 0.6), colorMode);
+        if (insideMode < 0)
+            return vec3(0.0);
+        float e = 1.0 - clamp(-lambda / (2.0 * s), 0.0, 1.0);
+        return paletteRamp(0.92 * e * e, insideMode);
+    }
+
+    if (escaped)
+    {
+        float log_zn = 0.5 * log(x * x + y * y);
+        float sn = float(n) + 1.0 - log(log_zn / log(1000.0)) / log(2.0);
+        return colormap(sn, colorMode);
+    }
+    if (insideMode < 0)
+        return interiorColor(colorMode);
+    float e = clamp(1.0 + lambda / 1.2, 0.0, 1.0); // 0 = strongly attracting, 1 = neutral or chaotic
+    return paletteRamp(0.05 + 0.55 * e * e * e, insideMode);
+}
+
+// A cross with a gap and a dark outline around (marker.x, marker.y): 1 core, 0.5 outline, 0 outside.
+float markerCover(vec2 px)
+{
+    if (marker.z <= 0.0)
+        return 0.0;
+    vec2 m = (marker.xy - view.xy) / (view.zw - view.xy) * vec2(res);
+    vec2 d = abs(px - m);
+    float arm = marker.z, gap = 0.3 * marker.z, w = max(1.0, 0.07 * marker.z);
+    bool core = (d.y <= w && d.x >= gap && d.x <= arm) || (d.x <= w && d.y >= gap && d.y <= arm);
+    if (core)
+        return 1.0;
+    bool outline = (d.y <= w + 1.5 && d.x >= gap - 1.5 && d.x <= arm + 1.5) || (d.x <= w + 1.5 && d.y >= gap - 1.5 && d.y <= arm + 1.5);
+    return outline ? 0.5 : 0.0;
+}
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy) + tileOffset;
+    if (px.x >= res.x || px.y >= res.y)
+        return;
+
+    int s = max(ss, 1);
+    vec3 acc = vec3(0.0);
+    for (int sy = 0; sy < s; ++sy)
+    for (int sx = 0; sx < s; ++sx)
+    {
+        float fu = (float(px.x) + (float(sx) + 0.5) / float(s)) / float(res.x);
+        float fv = (float(px.y) + (float(sy) + 0.5) / float(s)) / float(res.y);
+        acc += shade(mix(view.x, view.z, fu), mix(view.y, view.w, fv));
+    }
+    vec3 rgb = clamp(acc / float(s * s), 0.0, 1.0);
+
+    float m = markerCover(vec2(px) + 0.5);
+    if (m > 0.0)
+        rgb = m >= 1.0 ? vec3(1.0) : rgb * 0.25;
+
+    uvec3 c = uvec3(rgb * 255.0 + 0.5);
+    P[px.y * res.x + px.x] = c.b | (c.g << 8) | (c.r << 16) | (255u << 24);
+}

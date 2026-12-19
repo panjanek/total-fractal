@@ -1,0 +1,53 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "slice-turn",
+  "description": "Slice view through one attractor's map, turning from the a1/a7 plane to the a4/a10 plane over the take.",
+  "mode": "slice",
+  "duration": 8,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-1-87739",
+      "coeffs": [
+        0.43763996587956316,
+        0.17102401543921975,
+        -0.3293741859166762,
+        -0.2439310441929526,
+        -0.7018149518881994,
+        0.9766111525598035,
+        1.1865007471230349,
+        0.3308749902671552,
+        0.788859714376209,
+        -0.40762555748579354,
+        -1.1284070312643455,
+        -0.33757604357673604
+      ]
+    }
+  },
+  "plane": {
+    "axes": [
+      "a1",
+      "a7"
+    ],
+    "toward": [
+      "a4",
+      "a10"
+    ],
+    "turn": {
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          90
+        ]
+      ]
+    },
+    "span": 0.8
+  },
+  "look": {
+    "marker": true
+  }
+}

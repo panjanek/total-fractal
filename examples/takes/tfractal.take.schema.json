@@ -22,9 +22,11 @@
       "type": "string",
       "enum": [
         "escape",
-        "orbits"
+        "orbits",
+        "slice",
+        "lyapunov"
       ],
-      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like) or \u0027orbits\u0027 (point cloud of many orbits, strange attractors)."
+      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set) or \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping)."
     },
     "duration": {
       "type": "number",
@@ -903,7 +905,7 @@
               }
             }
           ],
-          "description": "escape: how fast the colour ramp reaches its near-set end. Default 0.12. A number or a curve."
+          "description": "escape and slice: how fast the colour ramp reaches its near-set end (default 0.12). lyapunov: the exponent at which chaotic colours saturate; the stable side saturates at minus twice it (default 0.5). A number or a curve."
         },
         "gamma": {
           "anyOf": [
@@ -1025,6 +1027,28 @@
           ],
           "description": "orbits: multiplies the baked exposure (\u003E 1 darker, \u003C 1 brighter). Default 1. A number or a curve."
         },
+        "insidePalette": {
+          "type": "string",
+          "enum": [
+            "none",
+            "magma",
+            "inferno",
+            "ice",
+            "ember",
+            "neon",
+            "ink",
+            "viridis",
+            "gradient",
+            "monochrome",
+            "classic",
+            "spectral"
+          ],
+          "description": "slice: palette of the set\u0027s interior, shaded by stability (default ice). lyapunov: palette of the stable side, brightest at the edge of chaos (default inferno). \u0027none\u0027: black."
+        },
+        "marker": {
+          "type": "boolean",
+          "description": "slice and lyapunov: draw a cross where the frame\u0027s own coefficients sit in the plane (the centre, unless the camera is fixed). Default false."
+        },
         "colorBy": {
           "type": "string",
           "enum": [
@@ -1080,7 +1104,7 @@
               }
             }
           ],
-          "description": "escape: iteration limit. Default 5000. A number or a curve (rounded)."
+          "description": "escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded)."
         },
         "transient": {
           "type": "integer",
@@ -1106,6 +1130,88 @@
       },
       "additionalProperties": false,
       "description": "Mode settings that are not quality: iterations (escape), orbit sampling (orbits). Resolution, supersampling and points per pixel come from the profile."
+    },
+    "plane": {
+      "type": "object",
+      "properties": {
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The two coefficients the plane spans (u, v). Default [\u0022a1\u0022, \u0022a7\u0022]: for z2 the c-plane of z^2 \u002B c (the Mandelbrot set)."
+        },
+        "toward": {
+          "anyOf": [
+            {
+              "const": "random"
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "string",
+                "pattern": "^a([1-9]|1[0-2])$"
+              }
+            }
+          ],
+          "description": "Directions the plane turns towards as \u0027turn\u0027 goes from 0 to 90 degrees: two other coefficients, e.g. [\u0022a4\u0022, \u0022a10\u0022], or \u0022random\u0022 (a random plane at right angles, from the recipe seed)."
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "description": "[t (seconds), value] pairs, t increasing."
+                },
+                "ease": {
+                  "type": "string",
+                  "enum": [
+                    "smooth",
+                    "linear",
+                    "spline",
+                    "step"
+                  ],
+                  "description": "smooth: eased in and out at every key (default); linear; spline: monotone cubic through the keys (no stop at keys, no overshoot); step: jumps at keys."
+                }
+              }
+            }
+          ],
+          "description": "Degrees turned from the axes towards \u0027toward\u0027. Default 0. A number or a curve, e.g. {\u0022keys\u0022: [[0, 0], [8, 90]]}."
+        },
+        "span": {
+          "type": "number",
+          "description": "Half-height of the auto camera, in coefficient units. Default 1.2 (slice) or 0.3 (lyapunov). camera.zoom scales it."
+        },
+        "start": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Start point [x, y] of every map\u0027s orbit. Default: each map\u0027s critical point (z = 0 for z^2 \u002B c, as in the Mandelbrot set; the centre of the det J = 0 conic in general)."
+        }
+      },
+      "additionalProperties": false,
+      "description": "slice and lyapunov: the plane of maps each frame shows. Default: coefficients a1 and a7 through the frame\u0027s map."
     },
     "post": {
       "type": "object",

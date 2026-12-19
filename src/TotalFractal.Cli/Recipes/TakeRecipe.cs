@@ -29,8 +29,8 @@ public sealed class TakeRecipe
     [Description("Optional free text.")]
     public string? Description { get; set; }
 
-    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like) or 'orbits' (point cloud of many orbits, strange attractors).")]
-    [SchemaEnum("escape", "orbits")] // the registered view modes (Modes.ViewModes)
+    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like), 'orbits' (point cloud of many orbits, strange attractors), 'slice' (a plane of maps through the frame's coefficients: escape time outside, stability inside, like the Mandelbrot set) or 'lyapunov' (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping).")]
+    [SchemaEnum("escape", "orbits", "slice", "lyapunov")] // the registered view modes (Modes.ViewModes)
     public string Mode { get; set; } = "";
 
     [Description("Length of the take in seconds.")]
@@ -57,6 +57,9 @@ public sealed class TakeRecipe
 
     [Description("Mode settings that are not quality: iterations (escape), orbit sampling (orbits). Resolution, supersampling and points per pixel come from the profile.")]
     public RenderSpec Render { get; set; } = new();
+
+    [Description("slice and lyapunov: the plane of maps each frame shows. Default: coefficients a1 and a7 through the frame's map.")]
+    public PlaneSpec? Plane { get; set; }
 
     [Description("Post-processing applied while rendering.")]
     public PostSpec Post { get; set; } = new();
@@ -260,7 +263,7 @@ public sealed class LookSpec
     [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
     public PaletteSpec? Palette { get; set; }
 
-    [Description("escape: how fast the colour ramp reaches its near-set end. Default 0.12. A number or a curve.")]
+    [Description("escape and slice: how fast the colour ramp reaches its near-set end (default 0.12). lyapunov: the exponent at which chaotic colours saturate; the stable side saturates at minus twice it (default 0.5). A number or a curve.")]
     public ValueCurve? ColorScale { get; set; }
 
     [Description("orbits: gamma of the tone map. Default 1. A number or a curve.")]
@@ -272,6 +275,13 @@ public sealed class LookSpec
     [Description("orbits: multiplies the baked exposure (> 1 darker, < 1 brighter). Default 1. A number or a curve.")]
     public ValueCurve? ExposureScale { get; set; }
 
+    [Description("slice: palette of the set's interior, shaded by stability (default ice). lyapunov: palette of the stable side, brightest at the edge of chaos (default inferno). 'none': black.")]
+    [SchemaEnum("none", "magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
+    public string? InsidePalette { get; set; }
+
+    [Description("slice and lyapunov: draw a cross where the frame's own coefficients sit in the plane (the centre, unless the camera is fixed). Default false.")]
+    public bool? Marker { get; set; }
+
     [Description("orbits: what sets the colour. 'density' (default): the palette at the brightness. 'speed' (step length), 'direction' (step direction) or 'stretch' (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction.")]
     [SchemaEnum("density", "speed", "direction", "stretch")]
     public string? ColorBy { get; set; }
@@ -280,7 +290,7 @@ public sealed class LookSpec
 [Description("Mode settings that are not quality.")]
 public sealed class RenderSpec
 {
-    [Description("escape: iteration limit. Default 5000. A number or a curve (rounded).")]
+    [Description("escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded).")]
     public ValueCurve? MaxIter { get; set; }
 
     [Description("orbits: unplotted steps per seed. Default 60. Affects the bake (exposure).")]
@@ -295,6 +305,26 @@ public sealed class RenderSpec
     [Description("orbits: 'hide' drops seeds caught by an attracting cycle (default), 'show' keeps them as bright dots.")]
     [SchemaEnum("hide", "show")]
     public string? Cycles { get; set; }
+}
+
+[Description("The plane of maps a slice or lyapunov frame shows: pixel (u, v) is the frame's map with its coordinates along the plane set to u and v. For a plane of two coefficients, u and v are those coefficients' values, so camera views are in coefficient units.")]
+public sealed class PlaneSpec
+{
+    [Description("The two coefficients the plane spans (u, v). Default [\"a1\", \"a7\"]: for z2 the c-plane of z^2 + c (the Mandelbrot set).")]
+    public List<string>? Axes { get; set; }
+
+    [Description("Directions the plane turns towards as 'turn' goes from 0 to 90 degrees: two other coefficients, e.g. [\"a4\", \"a10\"], or \"random\" (a random plane at right angles, from the recipe seed).")]
+    [JsonConverter(typeof(StringOrListConverter))]
+    public List<string>? Toward { get; set; }
+
+    [Description("Degrees turned from the axes towards 'toward'. Default 0. A number or a curve, e.g. {\"keys\": [[0, 0], [8, 90]]}.")]
+    public ValueCurve? Turn { get; set; }
+
+    [Description("Half-height of the auto camera, in coefficient units. Default 1.2 (slice) or 0.3 (lyapunov). camera.zoom scales it.")]
+    public double? Span { get; set; }
+
+    [Description("Start point [x, y] of every map's orbit. Default: each map's critical point (z = 0 for z^2 + c, as in the Mandelbrot set; the centre of the det J = 0 conic in general).")]
+    public double[]? Start { get; set; }
 }
 
 [Description("Post-processing.")]
@@ -408,6 +438,25 @@ public sealed class NumberOrStringConverter : JsonConverter<string>
         };
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+/// <summary>Accepts a JSON string ("random") or an array of strings, as a list.</summary>
+public sealed class StringOrListConverter : JsonConverter<List<string>>
+{
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+            return new List<string> { reader.GetString()! };
+        return JsonSerializer.Deserialize<List<string>>(ref reader) ?? throw new JsonException("expected a string or a list of strings");
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
+    {
+        if (value.Count == 1)
+            writer.WriteStringValue(value[0]);
+        else
+            JsonSerializer.Serialize(writer, value);
+    }
 }
 
 /// <summary>A key as a string (ref / preset / id / numbers) or as an object.</summary>

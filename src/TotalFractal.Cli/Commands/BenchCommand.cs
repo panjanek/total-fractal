@@ -67,6 +67,26 @@ public static class BenchCommand
             }
             r.Coloring = null;
         }
+
+        // Parameter planes: the a4/a10 plane through the same attractor (about a third chaotic, the
+        // worst case: chaotic maps run every iteration), at the modes' default iterations.
+        double[] c = att.ToArray().Select(v => (double)v).ToArray();
+        var (e1, e2) = CoefficientPlane.Axes(3, 9).Basis(0);
+        double[] b = CoefficientPlane.Base(c, e1, e2);
+        var (u, v) = CoefficientPlane.Project(c, e1, e2);
+        foreach (var (kind, iters) in new[] { (PlaneKind.Slice, 600), (PlaneKind.Lyapunov, 900) })
+            foreach (var (w, h, ss) in new[] { (1920, 1080, 1), (1920, 1080, 3), (3840, 2160, 3) })
+            {
+                using var pr = new PlaneRenderer(w, h) { Kind = kind, MaxIterations = iters, Supersample = ss, ColorMap = 6, InsideMap = 5 };
+                var buf = new byte[pr.FrameBytes];
+                double hh = 0.6, hw = hh * w / h;
+                pr.Render(b, e1, e2, u - hw, v - hh, u + hw, v + hh, null, buf); // warm-up
+                int n = Math.Max(1, frames / (ss * ss * (w / 1920) * (w / 1920)));
+                var sw = Stopwatch.StartNew();
+                for (int i = 0; i < n; i++)
+                    pr.Render(b, e1, e2, u - hw, v - hh + 0.001 * i, u + hw, v + hh + 0.001 * i, null, buf);
+                Console.WriteLine($"{w}x{h} ss {ss} {kind.ToString().ToLowerInvariant(),-8} maxiter {iters}: {sw.Elapsed.TotalMilliseconds / n,7:F1} ms/frame");
+            }
         return 0;
     }
 }

@@ -1,0 +1,112 @@
+using OpenTK.Graphics.OpenGL4;
+using TotalFractal.Infrastructure;
+
+namespace TotalFractal.Rendering;
+
+/// <summary>What a parameter-plane view shows per pixel. Values match kind in plane.comp.</summary>
+public enum PlaneKind
+{
+    /// <summary>Escape time of the pixel's map outside, stability of its bounded orbit inside.</summary>
+    Slice = 0,
+
+    /// <summary>The largest Lyapunov exponent of the pixel's map: chaotic, stable or escaping.</summary>
+    Lyapunov = 1,
+}
+
+/// <summary>
+/// GPU renderer of parameter-plane views (plane.comp): every pixel is a map, base + u e1 + v e2, iterated
+/// from its critical point or a fixed start. Gather style: one value per sample, with supersampling.
+/// Rendered in tiles so a long Lyapunov average stays below the Windows GPU watchdog. Output rows are
+/// bottom-up BGRA, like <see cref="Renderer.ReadPixels(byte[])"/>. Needs a current GL 4.3+ context.
+/// </summary>
+public sealed class PlaneRenderer : IDisposable
+{
+    /// <summary>Map steps per dispatch (samples x iterations).</summary>
+    private const long StepsPerDispatch = 128_000_000;
+
+    public int Width { get; }
+    public int Height { get; }
+    public int FrameBytes => Width * Height * 4;
+
+    public PlaneKind Kind { get; set; }
+    public int MaxIterations { get; set; } = 500;
+
+    /// <summary>Palette of escaping maps (slice) or chaotic ones (lyapunov).</summary>
+    public int ColorMap { get; set; } = 3;
+
+    /// <summary>Palette of bounded orbits: the slice's interior, the stable side of a Lyapunov map. -1 = black.</summary>
+    public int InsideMap { get; set; } = 6;
+
+    /// <summary>Slice: escape ramp steepness (as the escape view). Lyapunov: the exponent at which colours saturate.</summary>
+    public float ColorScale { get; set; } = Renderer.DefaultColorScale;
+
+    /// <summary>Samples per axis per pixel.</summary>
+    public int Supersample { get; set; } = 1;
+
+    /// <summary>Start point of every orbit; null = each map's own critical point.</summary>
+    public (double X, double Y)? Start { get; set; }
+
+    /// <summary>Arm length in pixels of the cross marking a plane point (0 = no marker).</summary>
+    public float MarkerSize { get; set; }
+
+    private readonly ComputeProgram _program;
+    private readonly int _pixels;
+
+    public PlaneRenderer(int width, int height)
+    {
+        if (width < 8 || height < 8 || width > 16384 || height > 16384)
+            throw new ArgumentOutOfRangeException(nameof(width), $"Unsupported size {width}x{height}.");
+        Width = width;
+        Height = height;
+        _program = new ComputeProgram(EmbeddedShaderSource.Load("plane.comp"), "plane");
+        _pixels = GL.GenBuffer();
+        GL.BindBuffer(BufferTarget.ShaderStorageBuffer, _pixels);
+        GL.BufferData(BufferTarget.ShaderStorageBuffer, FrameBytes, IntPtr.Zero, BufferUsageHint.DynamicRead);
+        GL.BindBuffer(BufferTarget.ShaderStorageBuffer, 0);
+    }
+
+    /// <summary>
+    /// Render the plane rectangle (u0, v0)-(u1, v1) of the maps <paramref name="baseCoeffs"/> + u e1 + v e2
+    /// into <paramref name="bgra"/>, with a cross at <paramref name="marker"/> when <see cref="MarkerSize"/> &gt; 0.
+    /// </summary>
+    public void Render(double[] baseCoeffs, double[] e1, double[] e2, double u0, double v0, double u1, double v1,
+                       (double u, double v)? marker, byte[] bgra)
+    {
+        int ss = Math.Clamp(Supersample, 1, 8), iters = Math.Max(1, MaxIterations);
+        _program.Use();
+        GL.Uniform2(_program.GetUniformLocation("res"), Width, Height);
+        GL.Uniform4(_program.GetUniformLocation("view"), (float)u0, (float)v0, (float)u1, (float)v1);
+        GL.Uniform1(_program.GetUniformLocation("base[0]"), 12, baseCoeffs.Select(c => (float)c).ToArray());
+        GL.Uniform1(_program.GetUniformLocation("e1[0]"), 12, e1.Select(c => (float)c).ToArray());
+        GL.Uniform1(_program.GetUniformLocation("e2[0]"), 12, e2.Select(c => (float)c).ToArray());
+        _program.SetInt("kind", (int)Kind);
+        _program.SetInt("maxIter", iters);
+        _program.SetInt("ss", ss);
+        _program.SetInt("fixedStart", Start is null ? 0 : 1);
+        GL.Uniform2(_program.GetUniformLocation("z0"), (float)(Start?.X ?? 0), (float)(Start?.Y ?? 0));
+        _program.SetInt("colorMode", ColorMap);
+        _program.SetInt("insideMode", InsideMap);
+        _program.SetFloat("colorScale", ColorScale);
+        GL.Uniform3(_program.GetUniformLocation("marker"), (float)(marker?.u ?? 0), (float)(marker?.v ?? 0), marker is null ? 0f : MarkerSize);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 6, _pixels);
+
+        int tile = (int)Math.Sqrt(StepsPerDispatch / ((double)ss * ss * iters));
+        tile = Math.Max(8, tile / 8 * 8);
+        for (int ty = 0; ty < Height; ty += tile)
+            for (int tx = 0; tx < Width; tx += tile)
+            {
+                int tw = Math.Min(tile, Width - tx), th = Math.Min(tile, Height - ty);
+                _program.SetIVec2("tileOffset", tx, ty);
+                _program.Dispatch((tw + 7) / 8, (th + 7) / 8, 1);
+                GL.Flush();
+            }
+        GL.MemoryBarrier(MemoryBarrierFlags.BufferUpdateBarrierBit);
+        GL.GetNamedBufferSubData(_pixels, IntPtr.Zero, FrameBytes, bgra);
+    }
+
+    public void Dispose()
+    {
+        _program.Dispose();
+        GL.DeleteBuffer(_pixels);
+    }
+}

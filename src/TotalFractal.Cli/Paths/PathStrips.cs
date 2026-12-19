@@ -24,6 +24,26 @@ public static class PathStrips
             idx.Select((f, i) => $"f{f} {res[i].metrics.Score:F2}").ToList(), scorer.Width, scorer.Height, 8, path.Render.ColorScale);
     }
 
+    /// <summary>Plane views: small renders of the plane in each frame's camera (the mix state once it dominates).</summary>
+    public static void Plane(PathFile path, string file, int maxIter, int count = 48)
+    {
+        var idx = Pick(path.Frames.Count, count);
+        int w = 240, h = Math.Max(16, (int)Math.Round(w / path.Aspect));
+        var mode = (Modes.PlaneMode)path.Mode;
+        using var r = new Modes.PlaneMode.Renderer(mode, path, w, h, 1, Math.Min(path.Render.MaxIterations, maxIter));
+        var imgs = idx.Select(i =>
+        {
+            PathFrame f = path.Frames[i];
+            var s = f.Mix is { W: >= 0.5f } m
+                ? new Modes.FrameState(m.Coeffs, m.View, m.Exposure, f.Turn ?? 0f)
+                : new Modes.FrameState(f.Coeffs, f.View, f.Exposure, f.Turn ?? 0f);
+            var buf = new byte[w * h * 4];
+            r.Render(s, null, buf);
+            return buf;
+        }).ToList();
+        ContactSheet.SaveBgra(file, imgs, idx.Select(i => $"f{i}").ToList(), w, h);
+    }
+
     /// <summary>Orbit view: small density renders at the path exposure (the mix state once it dominates), labelled with the Lyapunov exponent.</summary>
     public static void Orbits(PathFile path, string file, int count = 48)
     {

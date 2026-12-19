@@ -49,6 +49,16 @@ public sealed record ResolvedCurve(string Type, double Scale, double Cx, double 
 }
 
 /// <summary>A view in world units, or "follow the auto camera".</summary>
+/// <summary>
+/// The plane of a slice or lyapunov take: the directions of u and v (and where they turn to), the turn over
+/// the take in degrees, the auto camera's half-height and the orbit start (null = each map's critical point).
+/// </summary>
+public sealed record ResolvedPlane(string Label, double[] U, double[] V, double[]? TowardU, double[]? TowardV,
+                                   ValueCurve Turn, double Span, double[]? Start)
+{
+    public TotalFractal.Model.CoefficientPlane Geometry() => new(U, V, TowardU, TowardV);
+}
+
 public sealed record ResolvedView(bool Auto, double Cx, double Cy, double Hh)
 {
     public CamView? ToCam() => Auto ? null : new CamView(Cx, Cy, Hh);
@@ -111,6 +121,10 @@ public sealed class BakeSpec
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ResolvedCurve? Curve { get; init; }
+
+    // phase-4 additions, likewise
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResolvedPlane? Plane { get; init; }
 
     /// <summary>Frame position of the end of the timeline: the last frame, or one past it for seamless loops.</summary>
     [JsonIgnore]
@@ -213,9 +227,9 @@ public static class TakeResolver
             Closed = rc?.Closed ?? m.Closed ?? false,
             Spline = m.Spline?.Type ?? "catmull-rom",
             Alpha = m.Spline?.Alpha ?? 0.5,
-            Pace = m.Pace ?? 0.75,
+            Pace = m.Pace ?? inputs.Pace,
             Dead = m.Dead ?? 0.2,
-            RepairPasses = curve ? 0 : m.RepairPasses ?? 6,
+            RepairPasses = curve ? 0 : m.RepairPasses ?? inputs.RepairPasses,
             ScoreMaxIter = inputs.ScoreMaxIter,
             Speed = m.Speed ?? 0.15,
             EaseTime = keys.Any(k => k.Ease != null) ? m.EaseTime ?? 1 : null,
@@ -235,6 +249,7 @@ public static class TakeResolver
             Interp = c.Interp,
             CameraKeys = camKeys,
             AutoKeysForViewless = c.Type == "auto",
+            Plane = mode is PlaneMode pm ? pm.ResolvePlane(r) : null,
         };
     }
 
@@ -298,6 +313,8 @@ public static class TakeResolver
         OnlyFields(m, types[m.Type], "motion", $"a {m.Type} motion in {r.Mode} mode", "Type");
         OnlyFields(r.Look, mode.LookFields, "look", $"{r.Mode} mode");
         OnlyFields(r.Render, mode.RenderFields, "render", $"{r.Mode} mode");
+        if (r.Plane != null && mode is not PlaneMode)
+            throw new CliException($"plane is for the slice and lyapunov modes, not {r.Mode}.");
 
         bool many = m.Type is "keyframes" or "tour";
         if (many && (m.Keys is null || m.Keys.Count < 2))

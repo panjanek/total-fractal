@@ -5,8 +5,11 @@ using TotalFractal.Model;
 
 namespace TotalFractal.Cli.Modes;
 
-/// <summary>Inputs of a bake that a motion family owns; they go into the bake hash.</summary>
-public readonly record struct BakeInputs(int ScoreMaxIter, int Transient, int Plotted, uint RngSeed);
+/// <summary>
+/// Inputs of a bake that a motion family owns; they go into the bake hash. Pace and RepairPasses are the
+/// keyframe defaults (share of visual vs. parameter speed, waypoint repair passes).
+/// </summary>
+public readonly record struct BakeInputs(int ScoreMaxIter, int Transient, int Plotted, uint RngSeed, double Pace = 0.75, int RepairPasses = 6);
 
 /// <summary>
 /// A family of motions: the motion types a mode offers, the path builders that bake them, and the test

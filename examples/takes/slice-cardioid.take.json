@@ -1,0 +1,25 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "slice-cardioid",
+  "description": "Slice view: the Mandelbrot set (z2 in the a1/a7 plane) held still by a fixed camera, while the frame's own map - marked by a cross - travels once around the edge of the main cardioid. Inside, the set is shaded by stability.",
+  "mode": "slice",
+  "duration": 8,
+  "motion": {
+    "type": "curve",
+    "shape": {
+      "type": "cardioid",
+      "scale": 0.98
+    }
+  },
+  "camera": {
+    "type": "fixed",
+    "view": [
+      -0.6,
+      0,
+      1.25
+    ]
+  },
+  "look": {
+    "marker": true
+  }
+}

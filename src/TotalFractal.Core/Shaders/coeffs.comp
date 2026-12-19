@@ -2,8 +2,8 @@
 
 // "Coefficients fractal" (parameter-space / Mandelbrot-style). Each pixel maps - via the shared
 // view rectangle - to a value for TWO selected coefficients (iter.z, iter.w); the other ten come
-// from the sliders. The map is iterated from a FIXED seed Z0 and classified by escape:
-// bounded -> black, escaping -> escape-count colour (same convention as escape.comp).
+// from the sliders. Each pixel's map is iterated from its critical point (critical.glsl) and classified
+// by escape: bounded -> black, escaping -> escape-count colour (same convention as escape.comp).
 
 layout(local_size_x = 8, local_size_y = 8) in;
 
@@ -23,15 +23,15 @@ uniform float colorScale; // colour-ramp steepness per escape iteration (0.12 = 
 uniform ivec2 tileOffset; // pixel offset of this dispatch when the image is rendered in tiles
 
 const float R2 = 1.0e6;          // bailout radius^2
-// Seed = the critical point z0 = 0, giving the exact classic Mandelbrot for the z^2+c map when
-// the a1-a7 pair is selected. Note: for coefficient pairs whose constant terms (a1, a7) stay 0
-// the origin is a fixed point, so those panels render all-black (a known trade-off of seed 0).
-const vec2  Z0 = vec2(0.0, 0.0);
+// Start = the pixel's critical point: z = 0 for z^2+c (the exact classic Mandelbrot when the a1-a7 pair
+// is selected) and its generalisation for other maps. A fixed z = 0 left panels all-black for pairs
+// whose constant terms (a1, a7) stay 0, where the origin is a fixed point of every pixel's map.
 
 #include "palette.glsl"
 #include "periodic.glsl"
+#include "critical.glsl"
 
-// Iterate the map for one (a[CoeffI], a[CoeffJ]) value pair from the fixed seed; return its colour.
+// Iterate the map for one (a[CoeffI], a[CoeffJ]) value pair from its critical point; return its colour.
 vec3 shade(float u, float v)
 {
     // Assemble the 12 coefficients from the sliders, then override the two selected indices.
@@ -42,8 +42,9 @@ vec3 shade(float u, float v)
     a[iter.z] = u;
     a[iter.w] = v;
 
-    // Iterate from the fixed seed and test for escape.
-    float x = Z0.x, y = Z0.y;
+    // Iterate from the critical point and test for escape.
+    vec2 z0 = criticalPoint(a);
+    float x = z0.x, y = z0.y;
     int maxIter = iter.y;
     int n = 0;
     vec2 saved = vec2(x, y);

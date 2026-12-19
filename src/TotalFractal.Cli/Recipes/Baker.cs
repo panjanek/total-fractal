@@ -70,9 +70,10 @@ public static class Baker
     private static List<(string id, QuadraticMap map)> Maps(BakeSpec spec)
         => spec.Keys.Select(k => (k.Id, QuadraticMap.FromArray(k.Coeffs.Select(v => (float)v).ToArray()))).ToList();
 
-    internal static BakeResult BakeEscape(BakeSpec spec, Action<string> log)
+    /// <param name="camera">false: auto-framed views only (a mode that frames its own camera space ignores the recipe camera here).</param>
+    internal static BakeResult BakeEscape(BakeSpec spec, Action<string> log, bool camera = true)
     {
-        CameraPlan plan = spec.CameraPlan();
+        CameraPlan plan = camera ? spec.CameraPlan() : new CameraPlan();
         using var scorer = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
         if (spec.Curve is { } curve)
             return EscapeCurve(spec, curve, scorer, plan, log);
@@ -168,14 +169,15 @@ public static class Baker
         return s;
     }
 
-    internal static BakeResult BakeOrbits(BakeSpec spec, Action<string> log)
+    /// <param name="camera">false: auto-framed views only (a mode that frames its own camera space ignores the recipe camera here).</param>
+    internal static BakeResult BakeOrbits(BakeSpec spec, Action<string> log, bool camera = true)
     {
         double aspect = spec.Aspect, fps = spec.Fps;
         int frames = spec.Frames;
         double step = spec.Speed.At(0) / fps;
         Func<int, double>? StepAt(int offset) => spec.Speed.IsConstant ? null : f => spec.Speed.At((offset + f) / fps) / fps;
         var os = new OrbitSettings { Transient = spec.Transient, Plotted = spec.Plotted, RngSeed = spec.RngSeed };
-        CameraPlan plan = spec.CameraPlan();
+        CameraPlan plan = camera ? spec.CameraPlan() : new CameraPlan();
         if (spec.Motion is not ("static" or "curve"))
             log($"{spec.Motion}: " + string.Join(" ", spec.Keys.Select(k => k.Id)));
         if (spec.Curve is { } curve)
@@ -234,6 +236,41 @@ public static class Baker
         log(unusable == 0
             ? "every frame has a usable attractor"
             : $"{unusable} of {path.Frames.Count} frames are not usable by the orbit test (most still render fine; rendering dissolves over any that pop)");
+        return new BakeResult(spec, path, null);
+    }
+
+    /// <summary>
+    /// Curves and static views without a usable test: a shape in two coefficients evaluated exactly at every
+    /// frame (uniform in angle), or one map held. Views are left to the mode (placeholders here).
+    /// </summary>
+    internal static BakeResult BakeExact(BakeSpec spec, Action<string> log)
+    {
+        int frames = spec.Frames;
+        bool closed = false;
+        List<double[]> coeffs;
+        string first;
+        if (spec.Curve is { } curve)
+        {
+            int[] dims = spec.CurveDims;
+            closed = curve.Closed;
+            coeffs = Enumerable.Range(0, frames).Select(f => curve.Coeffs(dims, curve.Theta(f / (closed ? (double)frames : frames - 1)))).ToList();
+            first = "curve start";
+            log($"curve: {curve.Describe(dims)}{(closed ? ", seamless loop" : "")}, exact at every frame");
+        }
+        else
+        {
+            coeffs = Enumerable.Range(0, frames).Select(_ => (double[])spec.Keys[0].Coeffs.Clone()).ToList();
+            first = spec.Keys[0].Id;
+            log($"static: {frames} frames of {first}");
+        }
+        var path = new PathFile
+        {
+            Fps = spec.Fps,
+            Aspect = spec.Aspect,
+            Loop = closed,
+            Keyframes = new() { new PathKeyframe { Id = first, Coeffs = coeffs[0].Select(v => (float)v).ToArray(), Frame = 0 } },
+            Frames = coeffs.Select((c, f) => new PathFrame { U = f, Coeffs = c.Select(v => (float)v).ToArray(), View = new[] { 0f, 0f, 1f } }).ToList(),
+        };
         return new BakeResult(spec, path, null);
     }
 

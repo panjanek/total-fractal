@@ -19,6 +19,8 @@ public static class RenderCommand
         string panelName = a.Str("panel", "escape");
         if (panelName.Equals(PathFile.PanelOrbits, StringComparison.OrdinalIgnoreCase))
             return RunOrbits(a, map);
+        if (ViewModes.Find(panelName) is PlaneMode plane)
+            return RunPlane(a, map, plane);
         Panel panel = ParsePanel(panelName);
         int w = a.Int("width", 1920), h = a.Int("height", 1080);
         int ss = a.Int("ss", 1);
@@ -120,18 +122,96 @@ public static class RenderCommand
         var job = new FrameJob { Width = w, Height = h, Seeds = seeds };
         using IModeRenderer r = ViewModes.Orbits.CreateRenderer(path, job);
         var px = new byte[w * h * 4];
-        r.Render(path.Frames[0].Coeffs, v, float.IsNaN(exposure) ? null : exposure, null, px);
+        r.Render(new FrameState(path.Frames[0].Coeffs, v, float.IsNaN(exposure) ? null : exposure), null, px);
         ScreenshotWriter.Save(px, w, h, outPath);
         Console.WriteLine($"wrote {outPath} ({w}x{h}, {r.Describe()}, {r.Stats}, {sw.ElapsedMilliseconds} ms)");
         return 0;
     }
+
+    /// <summary>
+    /// Parameter-plane views (slice, lyapunov): the plane --axes (default a1,a7) through the map, turned
+    /// --turn degrees towards --toward, auto-framed on the map at --span unless --view (plane coordinates) is given.
+    /// </summary>
+    private static int RunPlane(CliArgs a, QuadraticMap map, PlaneMode mode)
+    {
+        int w = a.Int("width", 1920), h = a.Int("height", 1080), ss = a.Int("ss", 1);
+        int[] axes = PlaneMode.Axes(Names(a.Str("axes")), "--axes");
+        string? toward = a.Str("toward");
+        double turn = a.Double("turn", 0);
+        double span = a.Double("span", mode.DefaultSpan);
+        float[]? start = a.Floats("start", 2);
+        float[]? view = a.Floats("view", 3);
+        var settings = new RenderSettings
+        {
+            MaxIterations = a.Int("maxiter", mode.DefaultMaxIter),
+            ColorMap = a.ColorMap("colormap", mode.DefaultPalette(new Recipes.TakeRecipe())),
+            ColorScale = a.Float("color-scale", (float)mode.DefaultColorScale),
+        };
+        int inside = a.Str("inside-palette") is { } ip ? PlaneMode.InsideId(ip) : mode.DefaultInside;
+        bool marker = a.Flag("marker");
+        int seed = a.Int("seed", 1);
+        string outPath = a.Str("out", "render.png");
+        a.EnsureAllUsed();
+        if (span <= 0)
+            throw new CliException("--span must be positive.");
+
+        CoefficientPlane g;
+        string label = $"a{axes[0] + 1}/a{axes[1] + 1}";
+        if (toward is null)
+            g = CoefficientPlane.Axes(axes[0], axes[1]);
+        else if (toward.Equals("random", StringComparison.OrdinalIgnoreCase))
+        {
+            g = CoefficientPlane.TowardRandom(axes[0], axes[1], seed);
+            label += " -> random";
+        }
+        else
+        {
+            int[] to = PlaneMode.Axes(Names(toward), "--toward");
+            if (to.Intersect(axes).Any())
+                throw new CliException("--toward: turn towards two coefficients other than --axes (or random).");
+            g = CoefficientPlane.Axes(axes[0], axes[1], to[0], to[1]);
+            label += $" -> a{to[0] + 1}/a{to[1] + 1}";
+        }
+        if (turn != 0 && toward is null)
+            throw new CliException("--turn needs --toward.");
+
+        var (e1, e2) = g.Basis(turn);
+        var (u, v) = CoefficientPlane.Project(Coeffs64(map), e1, e2);
+        float[] vw = view ?? new[] { (float)u, (float)v, (float)span };
+        if (view is null)
+            Console.WriteLine($"plane {label} through the map at ({F((float)u)}, {F((float)v)}): --view {F(vw[0])},{F(vw[1])},{F(vw[2])}");
+
+        var sw = Stopwatch.StartNew();
+        var path = new PathFile
+        {
+            Panel = mode.Name,
+            Aspect = (float)w / h,
+            Render = settings,
+            Plane = new PlaneSettings
+            {
+                Label = label, U = g.U, V = g.V, TowardU = g.TowardU, TowardV = g.TowardV,
+                Start = start is null ? null : new double[] { start[0], start[1] }, InsideMap = inside, Marker = marker,
+            },
+        };
+        using IModeRenderer r = mode.CreateRenderer(path, new FrameJob { Width = w, Height = h, Ss = ss });
+        var px = new byte[w * h * 4];
+        r.Render(new FrameState(map.ToArray(), vw, null, (float)turn), null, px);
+        ScreenshotWriter.Save(px, w, h, outPath);
+        Console.WriteLine($"wrote {outPath} ({w}x{h}, {r.Describe()}, {sw.ElapsedMilliseconds} ms)");
+        return 0;
+    }
+
+    /// <summary>"a1,a7" or "1,7" -> ["a1", "a7"].</summary>
+    private static List<string>? Names(string? list)
+        => list?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+               .Select(n => char.IsDigit(n[0]) ? "a" + n : n).ToList();
 
     public static Panel ParsePanel(string s) => s.ToLowerInvariant() switch
     {
         "escape" or "julia" => Panel.Escape,
         "coeffs" or "mandelbrot" => Panel.Coeffs,
         "grid" => Panel.Grid,
-        _ => throw new CliException($"--panel must be escape, coeffs, grid or orbits (got '{s}')."),
+        _ => throw new CliException($"--panel must be escape, coeffs, grid, orbits, slice or lyapunov (got '{s}')."),
     };
 
     private static double[] Coeffs64(QuadraticMap map) => map.ToArray().Select(c => (double)c).ToArray();

@@ -84,6 +84,17 @@ public static class RecipeSchema
                 return new JsonObject { ["type"] = "array", ["items"] = en, ["uniqueItems"] = true };
             return en;
         }
+        if (p.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType == typeof(StringOrListConverter))
+            return new JsonObject
+            {
+                ["anyOf"] = new JsonArray(
+                    new JsonObject { ["const"] = "random" },
+                    new JsonObject
+                    {
+                        ["type"] = "array", ["minItems"] = 2, ["maxItems"] = 2,
+                        ["items"] = new JsonObject { ["type"] = "string", ["pattern"] = "^a([1-9]|1[0-2])$" },
+                    }),
+            };
         if (p.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType == typeof(NumberOrStringConverter))
             return new JsonObject { ["type"] = new JsonArray("string", "number"), ["examples"] = new JsonArray("16:9", "4:3", "1:1", "21:9") };
         return TypeSchema(p.PropertyType);

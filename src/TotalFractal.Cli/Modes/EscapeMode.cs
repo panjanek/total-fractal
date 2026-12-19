@@ -71,9 +71,10 @@ public sealed class EscapeMode : ViewMode
 
         public string Describe() => $"ss {_ss}, maxiter {_s.MaxIterations}";
 
-        public void Render(float[] coeffs, float[] view, float? exposure, FrameLook? look, byte[] bgra)
+        public void Render(FrameState state, FrameLook? look, byte[] bgra)
         {
-            var map = QuadraticMap.FromArray(coeffs);
+            var map = QuadraticMap.FromArray(state.Coeffs);
+            float[] view = state.View;
             var center = new Vector2(view[0], view[1]);
             if (look is not { } l)
             {

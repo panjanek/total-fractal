@@ -20,10 +20,10 @@ public sealed class PathFile
     /// <summary>Aspect ratio the camera framing was computed for (width / height).</summary>
     public float Aspect { get; set; } = 16f / 9f;
 
-    /// <summary>The view mode that draws the frames: "escape" (default; the Julia-like escape-time view) or "orbits" (point-cloud density view).</summary>
+    /// <summary>The view mode that draws the frames: "escape" (default; the Julia-like escape-time view), "orbits" (point-cloud density view), "slice" or "lyapunov" (parameter planes).</summary>
     public string Panel { get; set; } = PanelEscape;
 
-    public const string PanelEscape = "escape", PanelOrbits = "orbits";
+    public const string PanelEscape = "escape", PanelOrbits = "orbits", PanelSlice = "slice", PanelLyapunov = "lyapunov";
 
     [JsonIgnore]
     public ViewMode Mode => ViewModes.Get(Panel);
@@ -32,6 +32,9 @@ public sealed class PathFile
 
     /// <summary>Sampling and tone map of the orbit view (orbit paths only).</summary>
     public OrbitSettings? Orbits { get; set; }
+
+    /// <summary>The plane of maps and the look of bounded orbits (slice and lyapunov paths only).</summary>
+    public PlaneSettings? Plane { get; set; }
     /// <summary>Where this file came from when it is a bake of a recipe (null for hand-made paths).</summary>
     public BakeSource? Source { get; set; }
 
@@ -126,6 +129,9 @@ public sealed class PathFrame
     public float? Lyapunov { get; set; }
     public float? Fill { get; set; }
 
+    /// <summary>Plane views: degrees the plane has turned towards its toward directions at this frame.</summary>
+    public float? Turn { get; set; }
+
     /// <summary>Optional second state this frame cross-dissolves towards (tours between attractors).</summary>
     public PathMix? Mix { get; set; }
 }
@@ -137,6 +143,39 @@ public sealed class PathMix
     public float[] View { get; set; } = Array.Empty<float>();
     public float? Exposure { get; set; }
     public float W { get; set; }
+}
+
+/// <summary>
+/// The plane of a slice or lyapunov path (see <see cref="TotalFractal.Model.CoefficientPlane"/>): the
+/// directions of u and v, where they turn to, the start point of every orbit, and the look of bounded maps.
+/// </summary>
+public sealed class PlaneSettings
+{
+    /// <summary>How the plane was given, for logs ("a1/a7", "a1/a7 -> a4/a10").</summary>
+    public string Label { get; set; } = "a1/a7";
+
+    public double[] U { get; set; } = Unit(0);
+    public double[] V { get; set; } = Unit(6);
+    public double[]? TowardU { get; set; }
+    public double[]? TowardV { get; set; }
+
+    /// <summary>Start point of every orbit; null = each map's critical point.</summary>
+    public double[]? Start { get; set; }
+
+    /// <summary>Palette of bounded orbits (slice interior, lyapunov stable side); -1 = black.</summary>
+    public int InsideMap { get; set; } = 6;
+
+    /// <summary>Draw a cross at the frame's own coefficients.</summary>
+    public bool Marker { get; set; }
+
+    public TotalFractal.Model.CoefficientPlane Geometry() => new(U, V, TowardU, TowardV);
+
+    private static double[] Unit(int i)
+    {
+        var e = new double[12];
+        e[i] = 1;
+        return e;
+    }
 }
 
 /// <summary>

@@ -19,6 +19,12 @@ public enum RenderStyle { Gather, Splat }
 public readonly record struct KeyRating(bool Usable, double Score, string Verdict);
 
 /// <summary>
+/// One path state to draw: coefficients, camera view, and the per-frame extras some modes need (the
+/// orbit exposure, the turn of a parameter plane).
+/// </summary>
+public readonly record struct FrameState(float[] Coeffs, float[] View, float? Exposure = null, float Turn = 0f);
+
+/// <summary>
 /// Draws frames of one mode. Created once per render (it owns the GPU resources) and called for every
 /// path state; the look of a frame (palette cross-fades included) is applied inside.
 /// </summary>
@@ -31,7 +37,7 @@ public interface IModeRenderer : IDisposable
     /// Render one state into <paramref name="bgra"/> (rows bottom-up) with the frame's look, or with the
     /// path file's own settings when <paramref name="look"/> is null.
     /// </summary>
-    void Render(float[] coeffs, float[] view, float? exposure, FrameLook? look, byte[] bgra);
+    void Render(FrameState state, FrameLook? look, byte[] bgra);
 
     /// <summary>Numbers measured by the last render worth reporting for a still ("exposure 18.1"), or null.</summary>
     string? Stats => null;
@@ -62,6 +68,12 @@ public abstract class ViewMode
 
     /// <summary>Colour map when the recipe names none.</summary>
     public abstract int DefaultPalette(TakeRecipe r);
+
+    /// <summary>look.colorScale when the recipe gives none.</summary>
+    public virtual double DefaultColorScale => TotalFractal.Rendering.Renderer.DefaultColorScale;
+
+    /// <summary>render.maxIter when the recipe gives none.</summary>
+    public virtual int DefaultMaxIter => 5000;
 
     /// <summary>Checks of the mode's own look and render settings, beyond which fields are allowed.</summary>
     public virtual void Validate(TakeRecipe r) { }
@@ -101,8 +113,10 @@ public static class ViewModes
 {
     public static readonly EscapeMode Escape = new();
     public static readonly OrbitsMode Orbits = new();
+    public static readonly SliceMode Slice = new();
+    public static readonly LyapunovMode Lyapunov = new();
 
-    public static readonly IReadOnlyList<ViewMode> All = new ViewMode[] { Escape, Orbits };
+    public static readonly IReadOnlyList<ViewMode> All = new ViewMode[] { Escape, Orbits, Slice, Lyapunov };
 
     public static IEnumerable<string> Names => All.Select(m => m.Name);
 
