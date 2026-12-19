@@ -67,8 +67,8 @@ public sealed class TakeRecipe
 [Description("How the coefficients move. Fields not used by the chosen type are rejected.")]
 public sealed class MotionSpec
 {
-    [Description("escape: 'keyframes' (spline through keys) or 'static'. orbits: 'walk' (random walk around one attractor), 'loop' (seamless circle), 'tour' (one walk per key joined by cross-dissolves) or 'static'.")]
-    [SchemaEnum("keyframes", "static", "walk", "loop", "tour")]
+    [Description("escape: 'keyframes' (spline through keys), 'curve' (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid) or 'static'. orbits: 'walk' (random walk around one attractor), 'loop' (seamless circle), 'tour' (one walk per key joined by cross-dissolves), 'curve' or 'static'.")]
+    [SchemaEnum("keyframes", "curve", "static", "walk", "loop", "tour")]
     public string Type { get; set; } = "";
 
     [Description("Candidate file(s) for bare key IDs (comma-separated; candidates.csv or attractors.csv, relative to the recipe).")]
@@ -98,8 +98,8 @@ public sealed class MotionSpec
     [Description("escape: iteration limit of the scoring/auto-framing renders. Default 2000.")]
     public int? ScoreMaxIter { get; set; }
 
-    [Description("walk, tour: speed in coefficient units per second. Default 0.15.")]
-    public double? Speed { get; set; }
+    [Description("walk, tour: speed in coefficient units per second, constant or a curve (0 = stand still). Default 0.15.")]
+    public ValueCurve? Speed { get; set; }
 
     [Description("walk, tour: random change of direction per frame. Default 0.08.")]
     public double? Jitter { get; set; }
@@ -119,8 +119,52 @@ public sealed class MotionSpec
     [Description("tour: cross-dissolve between attractors, seconds. Default 1.")]
     public double? Xfade { get; set; }
 
-    public static readonly string[] EscapeTypes = { "keyframes", "static" };
-    public static readonly string[] OrbitTypes = { "walk", "loop", "tour", "static" };
+    [Description("keyframes: default ease at every key: 'none' (constant visual speed through it), 'in' (slow arrival), 'out' (slow departure) or 'inout'. Keys with a hold default to 'inout'.")]
+    [SchemaEnum("none", "in", "out", "inout")]
+    public string? Ease { get; set; }
+
+    [Description("keyframes: seconds an eased key takes to slow down to (or speed up from) a stop. Default 1; shortened where a stretch is too short.")]
+    public double? EaseTime { get; set; }
+
+    [Description("Coefficients that keys given only by 'set' start from, and the fixed coefficients of a curve (escape curve default: \"z2\"). Same forms as a key.")]
+    public KeySpec? Base { get; set; }
+
+    [Description("Only these coefficients move, e.g. [\"a1\", \"a7\"]: walk/loop/tour directions and keyframe waypoints stay in them. curve: the two coefficients the shape is drawn in (default a1, a7 = the c of z^2 + c).")]
+    [SchemaEnum("a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12")]
+    public List<string>? Dims { get; set; }
+
+    [Description("curve: the shape traced over the take.")]
+    public ShapeSpec? Shape { get; set; }
+
+    public static readonly string[] EscapeTypes = { "keyframes", "curve", "static" };
+    public static readonly string[] OrbitTypes = { "walk", "loop", "tour", "curve", "static" };
+    public static readonly string[] KeyEases = { "none", "in", "out", "inout" };
+}
+
+[Description("A shape in two coefficients (motion.dims), traced once per take (times 'turns').")]
+public sealed class ShapeSpec
+{
+    [Description("'cardioid': the boundary of the Mandelbrot set's main cardioid (c = e^it/2 - e^2it/4) times scale - with dims a1, a7 and base z2 every frame is a Julia set of a c near the boundary. 'circle': center + radius.")]
+    [SchemaEnum("cardioid", "circle")]
+    public string Type { get; set; } = "cardioid";
+
+    [Description("cardioid: scale about the origin; < 1 inside the Mandelbrot set (connected Julia sets), > 1 outside (dust). Default 0.98.")]
+    public double? Scale { get; set; }
+
+    [Description("circle: centre [u, v] in the two coefficients. Default: the base's values.")]
+    public double[]? Center { get; set; }
+
+    [Description("circle: radius in coefficient units.")]
+    public double? Radius { get; set; }
+
+    [Description("Times around (1 = once; whole numbers make a seamless loop). Negative goes the other way.")]
+    public double Turns { get; set; } = 1;
+
+    [Description("Start angle in degrees (cardioid: 0 = the cusp at c = 1/4, 180 = c = -3/4).")]
+    public double Start { get; set; }
+
+    [Description("escape: points the spline passes through (pacing by visual change works between them). Default 48.")]
+    public int? Samples { get; set; }
 }
 
 [Description("Spline through keyframes.")]
@@ -153,6 +197,16 @@ public sealed class KeySpec
 
     [Description("Camera view when this key is reached (adds a camera key): \"auto\", [cx, cy, halfHeight], or {cx, cy, hh} / {rect: [x0, y0, x1, y1], fit}.")]
     public ViewSpec? View { get; set; }
+
+    [Description("keyframes: seconds to stay at this key after reaching it (the camera holds its view too).")]
+    public double? Hold { get; set; }
+
+    [Description("keyframes: 'none', 'in' (slow arrival), 'out' (slow departure) or 'inout'. Default motion.ease, or 'inout' with a hold.")]
+    [SchemaEnum("none", "in", "out", "inout")]
+    public string? Ease { get; set; }
+
+    [Description("Coefficient overrides, e.g. {\"a1\": -0.75, \"a7\": 0.1}: applied on top of ref/coeffs, or on motion.base when the key has neither.")]
+    public Dictionary<string, double>? Set { get; set; }
 }
 
 /// <summary>A camera view: "auto", [cx, cy, halfHeight], {cx, cy, hh} or {rect: [x0, y0, x1, y1], fit: contain|cover}.</summary>
@@ -179,8 +233,8 @@ public sealed class CameraSpec
     [Description("Smoothing of the auto camera (Gaussian sigma), seconds. Default 0.5.")]
     public double Smooth { get; set; } = 0.5;
 
-    [Description("Zoom of the auto camera: 1 = auto-framed, 1.5 = 1.5x closer.")]
-    public double Zoom { get; set; } = 1;
+    [Description("Zoom of the auto camera: 1 = auto-framed, 1.5 = 1.5x closer. A number or a curve.")]
+    public ValueCurve Zoom { get; set; } = 1.0;
 
     [Description("keys: camera keys in time order.")]
     public List<CameraKey>? Keys { get; set; }
@@ -206,28 +260,28 @@ public sealed class CameraKey
 [Description("Colours and tone (render-time only).")]
 public sealed class LookSpec
 {
-    [Description("Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic.")]
+    [Description("Colour map: magma (escape default), inferno, ice (orbits default), ember, neon, ink, viridis, gradient, monochrome, classic. Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
     [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic")]
-    public string? Palette { get; set; }
+    public PaletteSpec? Palette { get; set; }
 
-    [Description("escape: how fast the colour ramp reaches its near-set end. Default 0.12.")]
-    public double? ColorScale { get; set; }
+    [Description("escape: how fast the colour ramp reaches its near-set end. Default 0.12. A number or a curve.")]
+    public ValueCurve? ColorScale { get; set; }
 
-    [Description("orbits: gamma of the tone map. Default 1.")]
-    public double? Gamma { get; set; }
+    [Description("orbits: gamma of the tone map. Default 1. A number or a curve.")]
+    public ValueCurve? Gamma { get; set; }
 
-    [Description("orbits: log tone-map knee. Default 0.6.")]
-    public double? Knee { get; set; }
+    [Description("orbits: log tone-map knee. Default 0.6. A number or a curve.")]
+    public ValueCurve? Knee { get; set; }
 
-    [Description("orbits: multiplies the baked exposure (> 1 darker, < 1 brighter). Default 1.")]
-    public double? ExposureScale { get; set; }
+    [Description("orbits: multiplies the baked exposure (> 1 darker, < 1 brighter). Default 1. A number or a curve.")]
+    public ValueCurve? ExposureScale { get; set; }
 }
 
 [Description("Mode settings that are not quality.")]
 public sealed class RenderSpec
 {
-    [Description("escape: iteration limit. Default 5000.")]
-    public int? MaxIter { get; set; }
+    [Description("escape: iteration limit. Default 5000. A number or a curve (rounded).")]
+    public ValueCurve? MaxIter { get; set; }
 
     [Description("orbits: unplotted steps per seed. Default 60. Affects the bake (exposure).")]
     public int? Transient { get; set; }
@@ -248,6 +302,12 @@ public sealed class PostSpec
 {
     [Description("Cross-dissolve over flashes (bifurcations, orbits escaping for a frame), seconds; 0 = off. Default 0.5.")]
     public double Dissolve { get; set; } = 0.5;
+
+    [Description("Fade in from black over this many seconds at the start. Default 0.")]
+    public double FadeIn { get; set; }
+
+    [Description("Fade out to black over this many seconds at the end. Default 0.")]
+    public double FadeOut { get; set; }
 }
 
 /// <summary>Allowed string values, for the generated JSON schema.</summary>
@@ -360,6 +420,9 @@ public sealed class KeySpecConverter : JsonConverter<KeySpec>
         public double[]? Coeffs { get; set; }
         public double? T { get; set; }
         public ViewSpec? View { get; set; }
+        public double? Hold { get; set; }
+        public string? Ease { get; set; }
+        public Dictionary<string, double>? Set { get; set; }
     }
 
     public override KeySpec Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -380,7 +443,10 @@ public sealed class KeySpecConverter : JsonConverter<KeySpec>
                     case "coeffs": k.Coeffs = p.Value.Deserialize<double[]>(options); break;
                     case "t": k.T = p.Value.GetDouble(); break;
                     case "view": k.View = p.Value.Deserialize<ViewSpec>(options); break;
-                    default: throw new JsonException($"unknown key property '{p.Name}' (a key object has id, ref, coeffs, t, view)");
+                    case "hold": k.Hold = p.Value.GetDouble(); break;
+                    case "ease": k.Ease = p.Value.GetString(); break;
+                    case "set": k.Set = p.Value.Deserialize<Dictionary<string, double>>(options); break;
+                    default: throw new JsonException($"unknown key property '{p.Name}' (a key object has id, ref, coeffs, set, t, hold, ease, view)");
                 }
             });
         return k;
@@ -410,10 +476,15 @@ public sealed class KeySpecConverter : JsonConverter<KeySpec>
 
     public override void Write(Utf8JsonWriter writer, KeySpec value, JsonSerializerOptions options)
     {
-        if (value.Ref != null && value.Id is null && value.Coeffs is null && value.T is null && value.View is null)
+        if (value.Ref != null && value.Id is null && value.Coeffs is null && value.T is null && value.View is null &&
+            value.Hold is null && value.Ease is null && value.Set is null)
             writer.WriteStringValue(value.Ref);
         else
-            JsonSerializer.Serialize(writer, new KeyObject { Id = value.Id, Ref = value.Ref, Coeffs = value.Coeffs, T = value.T, View = value.View }, options);
+            JsonSerializer.Serialize(writer, new KeyObject
+            {
+                Id = value.Id, Ref = value.Ref, Coeffs = value.Coeffs, T = value.T, View = value.View,
+                Hold = value.Hold, Ease = value.Ease, Set = value.Set,
+            }, options);
     }
 }
 

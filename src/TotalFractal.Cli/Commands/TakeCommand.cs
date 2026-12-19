@@ -78,7 +78,7 @@ public static class TakeCommand
             Ss = p.Ss,
             Orbits = path.Orbits,
             Seeds = seeds,
-            ExposureScale = (float)(recipe.Look.ExposureScale ?? 1),
+            ExposureScale = (float)(recipe.Look.ExposureScale?.At(0) ?? 1),
             OutDir = outDir,
             Video = video,
             Codec = p.Codec,
@@ -90,12 +90,15 @@ public static class TakeCommand
             Every = p.Every,
             Overwrite = overwrite,
             Dissolve = (float)recipe.Post.Dissolve,
+            Look = LookTimeline.For(recipe, path.Frames.Count),
         };
         if (writers is { } wr)
             job.Writers = wr;
         Console.WriteLine($"profile {profileName}{(source != null ? $" ({source})" : "")}: {w}x{h}, " +
                           (orbits ? $"{p.Ppp:G4} points per pixel" : $"ss {p.Ss}, maxiter {path.Render.MaxIterations}") +
-                          $", {Palettes.NameOf(path.Render.ColorMap)}, crf {p.Crf}{(p.Every > 1 ? $", every {p.Every}" : "")}");
+                          $", {recipe.Look.Palette?.ToString() ?? Palettes.NameOf(path.Render.ColorMap)}, crf {p.Crf}{(p.Every > 1 ? $", every {p.Every}" : "")}" +
+                          (job.Look != null ? ", animated look" + (recipe.Post.FadeIn > 0 ? $", fade in {recipe.Post.FadeIn:G3} s" : "") +
+                                              (recipe.Post.FadeOut > 0 ? $", fade out {recipe.Post.FadeOut:G3} s" : "") : ""));
         return FramesCommand.Render(path, job);
     }
 

@@ -95,7 +95,7 @@ public static class PathCommand
                 ScoreMaxIter = evalMaxIter,
             },
             Camera = new CameraSpec { Smooth = TakeResolver.ToDouble(o.CameraSmoothSeconds) },
-            Look = new LookSpec { Palette = Palettes.NameOf(render.ColorMap), ColorScale = TakeResolver.ToDouble(render.ColorScale) },
+            Look = new LookSpec { Palette = PaletteSpec.Of(Palettes.NameOf(render.ColorMap)), ColorScale = TakeResolver.ToDouble(render.ColorScale) },
             Render = new RenderSpec { MaxIter = render.MaxIterations },
         };
         return BakeAndSave(recipe, outPath, saveRecipe, sw);

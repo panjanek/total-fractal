@@ -1,3 +1,5 @@
+using TotalFractal.Cli.Recipes;
+
 namespace TotalFractal.Cli.Paths;
 
 /// <summary>A camera view in world units: centre and half-height.</summary>
@@ -10,16 +12,19 @@ public readonly record struct CamView(double Cx, double Cy, double Hh);
 /// </summary>
 public sealed class CameraPlan
 {
-    public double Zoom { get; init; } = 1;
+    /// <summary>Auto camera zoom over the take (seconds; frames are converted with Fps).</summary>
+    public ValueCurve Zoom { get; init; } = 1.0;
+    public double Fps { get; init; } = 30;
     public string Interp { get; init; } = "smooth";
     public double Aspect { get; init; } = 16.0 / 9.0;
     public List<(double frame, CamView? view)> FrameKeys { get; init; } = new();
     public List<(int key, CamView? view)> KeyframeKeys { get; init; } = new();
 
-    public bool IsIdentity => Zoom == 1 && FrameKeys.Count == 0 && KeyframeKeys.Count == 0;
+    public bool IsIdentity => Zoom.IsConstant && Zoom.V[0] == 1 && FrameKeys.Count == 0 && KeyframeKeys.Count == 0;
 
     /// <param name="keyFrames">Frame position of every keyframe, from the path builder.</param>
-    public CameraTrack Build(IReadOnlyList<double> keyFrames)
+    /// <param name="departFrames">Where each keyframe's hold ends (null = no holds): its view is held until then.</param>
+    public CameraTrack Build(IReadOnlyList<double> keyFrames, IReadOnlyList<double>? departFrames = null)
     {
         var keys = new List<(double frame, CamView? view)>(FrameKeys);
         foreach (var (k, v) in KeyframeKeys)
@@ -27,12 +32,14 @@ public sealed class CameraPlan
             if (k < 0 || k >= keyFrames.Count)
                 throw new CliException($"camera: keyframe {k + 1} does not exist.");
             keys.Add((keyFrames[k], v));
+            if (departFrames != null && departFrames[k] > keyFrames[k] + 1e-6)
+                keys.Add((departFrames[k], v));
         }
         keys.Sort((a, b) => a.frame.CompareTo(b.frame));
         for (int i = 1; i < keys.Count; i++)
             if (keys[i].frame - keys[i - 1].frame < 1e-6)
                 throw new CliException($"camera: two keys land on frame {keys[i].frame:F1} (a keyframe view and a camera key at the same time?).");
-        return new CameraTrack(keys, Zoom, Interp, Aspect);
+        return new CameraTrack(keys, Zoom, Fps, Interp, Aspect);
     }
 }
 
@@ -47,21 +54,23 @@ public sealed class CameraTrack
     private const double Rho = 1.4142135623730951;
 
     private readonly List<(double frame, CamView? view)> _keys;
-    private readonly double _zoom;
+    private readonly ValueCurve _zoom;
+    private readonly double _fps;
     private readonly string _interp;
     private readonly double _aspect;
 
-    public CameraTrack(List<(double frame, CamView? view)> keys, double zoom, string interp, double aspect)
+    public CameraTrack(List<(double frame, CamView? view)> keys, ValueCurve zoom, double fps, string interp, double aspect)
     {
         _keys = keys;
         _zoom = zoom;
+        _fps = fps;
         _interp = interp;
         _aspect = aspect;
     }
 
     public CamView Evaluate(double frame, CamView auto)
     {
-        auto = auto with { Hh = auto.Hh / _zoom };
+        auto = auto with { Hh = auto.Hh / _zoom.At(frame / _fps) };
         if (_keys.Count == 0)
             return auto;
         if (frame <= _keys[0].frame)

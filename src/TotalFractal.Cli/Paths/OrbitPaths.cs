@@ -22,6 +22,15 @@ public static class OrbitPaths
 
     public sealed record WalkResult(List<double[]> Frames, double Length, double Displacement, int Turns, int DeadEnds);
 
+    /// <summary>Direction <paramref name="d"/> with only the listed coefficients kept, normalised.</summary>
+    public static double[] InDims(double[] d, int[] dims)
+    {
+        var x = new double[d.Length];
+        foreach (int i in dims)
+            x[i] = d[i];
+        return x.All(v => v == 0) ? InDims(Enumerable.Range(0, d.Length).Select(i => dims.Contains(i) ? 1.0 : 0).ToArray(), dims) : Normalize(x);
+    }
+
     public static double[] RandomDirection(Random r)
     {
         var v = new double[12];
@@ -64,23 +73,44 @@ public static class OrbitPaths
     /// frame. The heading drifts by <paramref name="jitter"/> per sub-step; when the next point would not be
     /// a usable attractor the walk tries increasingly different headings and keeps the first that works.
     /// </summary>
-    public static WalkResult Walk(double[] start, int frames, double step, double jitter, FrameRule rule, double aspect, Random rnd)
+    /// <param name="stepAt">Step per frame for frame i (variable speed; null = always <paramref name="step"/>).
+    /// The walk's shape is laid out in fixed sub-steps of the largest step, so slowing down travels the
+    /// same path more slowly; a step of 0 stands still.</param>
+    /// <param name="dims">Coefficient indices the walk moves in (null = all 12).</param>
+    public static WalkResult Walk(double[] start, int frames, double step, double jitter, FrameRule rule, double aspect, Random rnd,
+                                  Func<int, double>? stepAt = null, int[]? dims = null)
     {
         bool Usable(double[] x) => rule.Accepts(AttractorAnalysis.Quick(x, aspect));
         if (!Usable(start))
             throw new CliException("The start coefficients are not a usable attractor (escape, cycle, or fill / Lyapunov exponent below --min-fill / --min-lyap).");
+        double[] Dir() => dims is null ? RandomDirection(rnd) : InDims(RandomDirection(rnd), dims);
 
-        double[] c = start, d = RandomDirection(rnd);
+        double ds = step / SubSteps;
+        int need = frames * SubSteps + 3 * SmoothSigma;
+        double[]? pos = null; // sub-step position of every frame when the speed varies
+        if (stepAt != null)
+        {
+            double maxStep = Enumerable.Range(0, frames).Max(stepAt);
+            if (maxStep <= 0)
+                return new WalkResult(Enumerable.Range(0, frames).Select(_ => (double[])start.Clone()).ToList(), 0, 0, 0, 0);
+            ds = maxStep / SubSteps;
+            pos = new double[frames];
+            for (int f = 1; f < frames; f++)
+                pos[f] = pos[f - 1] + (stepAt(f - 1) + stepAt(f)) / 2 / ds;
+            need = (int)Math.Ceiling(pos[^1]) + 2 + 3 * SmoothSigma;
+        }
+
+        double[] c = start, d = Dir();
         var pts = new List<double[]> { c };
-        int turns = 0, deadEnds = 0, need = frames * SubSteps + 3 * SmoothSigma;
+        int turns = 0, deadEnds = 0;
         while (pts.Count < need)
         {
-            d = Normalize(Add(d, RandomDirection(rnd), jitter));
+            d = Normalize(Add(d, Dir(), jitter));
             double[]? next = null;
             for (int t = 0; t < MaxTurnTries && next == null; t++)
             {
-                double[] dd = t == 0 ? d : Normalize(Add(d, RandomDirection(rnd), 0.25 + 0.04 * t));
-                double[] cn = Add(c, dd, step / SubSteps);
+                double[] dd = t == 0 ? d : Normalize(Add(d, Dir(), 0.25 + 0.04 * t));
+                double[] cn = Add(c, dd, ds);
                 if (Usable(cn))
                 {
                     next = cn;
@@ -95,7 +125,7 @@ public static class OrbitPaths
             {
                 if (++deadEnds > MaxDeadEnds)
                     throw new CliException($"The walk got stuck after {pts.Count / SubSteps} frames; try another --seed or a smaller --step.");
-                d = RandomDirection(rnd);
+                d = Dir();
                 continue;
             }
             c = next;
@@ -105,13 +135,15 @@ public static class OrbitPaths
         var result = new List<double[]>(frames);
         for (int f = 0; f < frames; f++)
         {
-            int i = f * SubSteps;
+            int i = pos is null ? f * SubSteps : (int)Math.Floor(pos[f]);
+            double frac = pos is null ? 0 : pos[f] - i;
             var acc = new double[12];
             double ws = 0;
-            for (int k = -3 * SmoothSigma; k <= 3 * SmoothSigma; k++)
+            for (int k = -3 * SmoothSigma; k <= 3 * SmoothSigma + (pos is null ? 0 : 1); k++)
             {
                 int j = Math.Clamp(i + k, 0, pts.Count - 1);
-                double g = Math.Exp(-k * k / (2.0 * SmoothSigma * SmoothSigma));
+                double g = pos is null ? Math.Exp(-k * k / (2.0 * SmoothSigma * SmoothSigma))
+                    : Math.Exp(-(k - frac) * (k - frac) / (2.0 * SmoothSigma * SmoothSigma));
                 for (int q = 0; q < 12; q++)
                     acc[q] += g * pts[j][q];
                 ws += g;
@@ -128,12 +160,18 @@ public static class OrbitPaths
     /// The largest circle around <paramref name="c"/> (best of <paramref name="planes"/> random 2-planes) whose
     /// 60 samples are all usable; radius 0 when none is.
     /// </summary>
-    public static (double radius, double[] u, double[] v) BestLoop(double[] c, int planes, FrameRule rule, double aspect, Random rnd)
+    public static (double radius, double[] u, double[] v) BestLoop(double[] c, int planes, FrameRule rule, double aspect, Random rnd,
+                                                                    int[]? dims = null)
     {
         (double r, double[] u, double[] v) best = (0, new double[12], new double[12]);
         for (int p = 0; p < planes; p++)
         {
             double[] u = RandomDirection(rnd), v = RandomDirection(rnd);
+            if (dims != null)
+            {
+                u = InDims(u, dims);
+                v = InDims(v, dims);
+            }
             double dot = u.Zip(v, (x, y) => x * y).Sum();
             v = Normalize(Add(v, u, -dot));
             double r = 0;

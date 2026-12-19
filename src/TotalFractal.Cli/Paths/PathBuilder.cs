@@ -34,6 +34,21 @@ public sealed class PathOptions
 
     /// <summary>Camera keys and zoom applied over the smoothed auto camera (null = auto camera only).</summary>
     public CameraPlan? Camera { get; set; }
+
+    /// <summary>Hold per keyframe in frames (null = none).</summary>
+    public double[]? HoldFrames { get; set; }
+
+    /// <summary>Ease per keyframe: "in", "out", "inout" or null (null = none).</summary>
+    public string?[]? Eases { get; set; }
+
+    /// <summary>Length of an ease ramp in frames.</summary>
+    public double EaseFrames { get; set; } = 30;
+
+    /// <summary>Coefficient indices waypoints may move in (null = all 12).</summary>
+    public int[]? Dims { get; set; }
+
+    /// <summary>Dense samples per spline segment for pacing and the auto camera.</summary>
+    public int DensePerSegment { get; set; } = 96;
 }
 
 /// <summary>Per-dense-sample diagnostics of a built path (written to *_dense.csv).</summary>
@@ -52,13 +67,13 @@ public sealed record DenseSample(double U, float Score, double Visual, double Pa
 public sealed class PathBuilder
 {
     private const int ProbesPerSegment = 32;   // dead-segment detection resolution
-    private const int DensePerSegment = 96;    // pacing / camera resolution
     private const int WaypointCandidates = 48;
 
     private readonly Scorer _scorer;
     private readonly PathOptions _o;
     private readonly Action<string> _log;
     private readonly Random _rnd;
+    private readonly int DensePerSegment;      // pacing / camera resolution
 
     public PathBuilder(Scorer scorer, PathOptions options, Action<string> log)
     {
@@ -66,6 +81,7 @@ public sealed class PathBuilder
         _o = options;
         _log = log;
         _rnd = new Random(options.Seed);
+        DensePerSegment = options.DensePerSegment;
     }
 
     public (PathFile path, List<DenseSample> dense) Build(IReadOnlyList<(string id, QuadraticMap map)> keys)
@@ -143,7 +159,7 @@ public sealed class PathBuilder
                     anchors.Add((pf, keyArc[k]));
                 }
         anchors.Add((endF, 1));
-        double Target(double f)
+        double Linear(double f)
         {
             int a = 0;
             while (a < anchors.Count - 2 && anchors[a + 1].f <= f)
@@ -152,7 +168,19 @@ public sealed class PathBuilder
             var (f1, a1) = anchors[a + 1];
             return (f - f0) / (f1 - f0) * (a1 - a0) + a0;
         }
+        Func<double, double> Target = Linear;
         var keyFrames = keyArc.Select((ka, k) => k == 0 ? 0.0 : (!_o.Loop && k == keys.Count - 1) ? endF : FrameAt(anchors, ka)).ToArray();
+        double[]? departFrames = null;
+        if (_o.HoldFrames?.Any(h => h > 0) == true || _o.Eases?.Any(e => e != null) == true)
+        {
+            // Holds or eased stops: a timeline of cruise stretches, ramps and holds between the same anchors.
+            string?[] eases = _o.Eases ?? new string?[keys.Count];
+            var tl = new KeyTimeline(keyArc, _o.Loop, endF, _o.PinFrames, _o.HoldFrames ?? new double[keys.Count],
+                eases.Select(e => e is "in" or "inout").ToArray(), eases.Select(e => e is "out" or "inout").ToArray(), _o.EaseFrames);
+            Target = tl.ArcAt;
+            keyFrames = tl.Arrive;
+            departFrames = tl.Depart;
+        }
 
         var fu = new double[frames];
         var cx = new double[frames];
@@ -188,7 +216,7 @@ public sealed class PathBuilder
             Keyframes = keys.Select((k, i) => new PathKeyframe { Id = k.id, Coeffs = k.map.ToArray(), Frame = Math.Round(keyFrames[i], 3) }).ToList(),
             ControlPoints = ctrl,
         };
-        CameraTrack? track = _o.Camera is { IsIdentity: false } plan ? plan.Build(keyFrames) : null;
+        CameraTrack? track = _o.Camera is { IsIdentity: false } plan ? plan.Build(keyFrames, departFrames) : null;
         var maps = new List<QuadraticMap>(frames);
         var views = new List<(Vector2, float)>(frames);
         for (int f = 0; f < frames; f++)
@@ -273,10 +301,13 @@ public sealed class PathBuilder
         var cands = new List<float[]>(WaypointCandidates);
         for (int c = 0; c < WaypointCandidates; c++)
         {
-            double sd = scales[c % scales.Length] * len / Math.Sqrt(a.Length);
+            double sd = scales[c % scales.Length] * len / Math.Sqrt(_o.Dims?.Length ?? a.Length);
             var p = new float[a.Length];
             for (int k = 0; k < p.Length; k++)
-                p[k] = mid[k] + (float)(Gauss() * sd);
+            {
+                double g = Gauss() * sd;
+                p[k] = mid[k] + (float)(_o.Dims is null || _o.Dims.Contains(k) ? g : 0);
+            }
             cands.Add(p);
         }
 

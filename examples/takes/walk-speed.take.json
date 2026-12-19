@@ -1,0 +1,41 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "walk-speed",
+  "description": "Orbit view: a walk that starts at rest, speeds up to 0.3 coefficient units per second, cruises and comes to rest again. The colour map cross-fades from ember to neon, the picture brightens slowly, and the take fades out.",
+  "mode": "orbits",
+  "duration": 8,
+  "seed": 2,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-1-161672",
+      "coeffs": [-0.8325505657273115, 0.9357943015805419, 0.3404657639285856, 0.8989176927595017, 0.9666604376242778, 0.7043106635586873, -0.7915245180910101, 0.4099629472987553, 0.18120782551411913, -0.7078607974144914, 0.547086482191033, 1.0090050793294818]
+    },
+    "speed": {
+      "keys": [
+        [0, 0],
+        [3, 0.3],
+        [5, 0.3],
+        [8, 0]
+      ]
+    }
+  },
+  "look": {
+    "palette": {
+      "keys": [
+        [3, "ember"],
+        [5, "neon"]
+      ]
+    },
+    "exposureScale": {
+      "keys": [
+        [0, 1.6],
+        [8, 0.8]
+      ],
+      "ease": "linear"
+    }
+  },
+  "post": {
+    "fadeOut": 1.5
+  }
+}

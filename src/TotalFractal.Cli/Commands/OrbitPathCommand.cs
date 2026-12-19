@@ -74,7 +74,7 @@ public static class OrbitPathCommand
             Camera = new CameraSpec { Smooth = camSmooth },
             Look = new LookSpec
             {
-                Palette = Palettes.NameOf(colorMap),
+                Palette = PaletteSpec.Of(Palettes.NameOf(colorMap)),
                 Gamma = os.Gamma != 1f ? TakeResolver.ToDouble(os.Gamma) : null,
                 Knee = os.Knee != OrbitDensityRenderer.DefaultKnee ? TakeResolver.ToDouble(os.Knee) : null,
             },

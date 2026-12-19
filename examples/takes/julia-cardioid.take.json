@@ -1,0 +1,35 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "julia-cardioid",
+  "description": "Julia sets of z^2 + c while c runs once around the Mandelbrot set's main cardioid, just inside its edge (a seamless loop). The colour map cross-fades magma -> ice -> magma, the glow widens mid-take, and the take fades in and out.",
+  "mode": "escape",
+  "duration": 12,
+  "motion": {
+    "type": "curve",
+    "shape": {
+      "type": "cardioid",
+      "scale": 0.98,
+      "start": 180
+    }
+  },
+  "look": {
+    "palette": {
+      "keys": [
+        [2, "magma"],
+        [6, "ice"],
+        [10, "magma"]
+      ]
+    },
+    "colorScale": {
+      "keys": [
+        [0, 0.12],
+        [6, 0.25],
+        [12, 0.12]
+      ]
+    }
+  },
+  "post": {
+    "fadeIn": 1,
+    "fadeOut": 1
+  }
+}

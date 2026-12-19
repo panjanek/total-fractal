@@ -89,10 +89,12 @@ public static class Baker
 
     private static BakeResult BakeEscape(BakeSpec spec, Action<string> log)
     {
-        var keys = Maps(spec);
-        log("keyframes: " + string.Join(" ", keys.Select(x => x.id)));
         CameraPlan plan = spec.CameraPlan();
         using var scorer = new Scorer(spec.Aspect, maxIterations: spec.ScoreMaxIter);
+        if (spec.Curve is { } curve)
+            return EscapeCurve(spec, curve, scorer, plan, log);
+        var keys = Maps(spec);
+        log("keyframes: " + string.Join(" ", keys.Select(x => x.id)));
         if (spec.Motion == "static")
             return new BakeResult(spec, EscapeStatic(spec, keys[0], scorer, plan, log), null);
 
@@ -110,6 +112,40 @@ public static class Baker
             Linear = spec.Spline == "linear",
             PinFrames = spec.Keys.Any(k => k.T != null) ? spec.Keys.Select(k => k.T is { } t ? spec.FrameOf(t) : double.NaN).ToArray() : null,
             Camera = plan.IsIdentity ? null : plan,
+            HoldFrames = spec.Keys.Any(k => k.Hold != null) ? spec.Keys.Select(k => (k.Hold ?? 0) * spec.Fps).ToArray() : null,
+            Eases = spec.Keys.Any(k => k.Ease != null) ? spec.Keys.Select(k => k.Ease).ToArray() : null,
+            EaseFrames = (spec.EaseTime ?? 1) * spec.Fps,
+            Dims = spec.Dims,
+        };
+        var (path, dense) = new PathBuilder(scorer, o, log).Build(keys);
+        return new BakeResult(spec, path, dense);
+    }
+
+    /// <summary>
+    /// A shape in two coefficients, sampled into a spline (no waypoint repair: the path must stay on the
+    /// shape) and paced by visual change like keyframes.
+    /// </summary>
+    private static BakeResult EscapeCurve(BakeSpec spec, ResolvedCurve curve, Scorer scorer, CameraPlan plan, Action<string> log)
+    {
+        int[] dims = spec.CurveDims;
+        bool closed = curve.Closed;
+        int n = Math.Max(4, (int)Math.Round(curve.Samples * Math.Abs(curve.Turns)));
+        var keys = Enumerable.Range(0, closed ? n : n + 1).Select(i =>
+            ($"s{i + 1}", QuadraticMap.FromArray(curve.Coeffs(dims, curve.Theta((double)i / n)).Select(v => (float)v).ToArray()))).ToList();
+        log($"curve: {curve.Describe(dims)}, {keys.Count} spline points{(closed ? ", seamless loop" : "")}");
+        var o = new PathOptions
+        {
+            Frames = spec.Frames,
+            Fps = spec.Fps,
+            Loop = closed,
+            Dead = (float)spec.Dead,
+            RepairPasses = 0,
+            Pace = (float)spec.Pace,
+            CameraSmoothSeconds = (float)spec.CamSmooth,
+            Seed = spec.Seed,
+            Alpha = spec.Alpha,
+            Camera = plan.IsIdentity ? null : plan,
+            DensePerSegment = Math.Clamp(1536 / keys.Count, 16, 96),
         };
         var (path, dense) = new PathBuilder(scorer, o, log).Build(keys);
         return new BakeResult(spec, path, dense);
@@ -153,11 +189,14 @@ public static class Baker
     {
         double aspect = spec.Aspect, fps = spec.Fps;
         int frames = spec.Frames;
-        double step = spec.Speed / fps;
+        double step = spec.Speed.At(0) / fps;
+        Func<int, double>? StepAt(int offset) => spec.Speed.IsConstant ? null : f => spec.Speed.At((offset + f) / fps) / fps;
         var os = new OrbitSettings { Transient = spec.Transient, Plotted = spec.Plotted, RngSeed = spec.RngSeed };
         CameraPlan plan = spec.CameraPlan();
-        if (spec.Motion != "static")
+        if (spec.Motion is not ("static" or "curve"))
             log($"{spec.Motion}: " + string.Join(" ", spec.Keys.Select(k => k.Id)));
+        if (spec.Curve is { } curve)
+            return OrbitCurve(spec, curve, os, plan, log);
 
         var path = new PathFile
         {
@@ -175,7 +214,7 @@ public static class Baker
             case "walk":
             {
                 var rule = OrbitPaths.DefaultRule(StartStats(c0, aspect, spec.Keys[0].Id), spec.MinFill, spec.MinLyapunov);
-                var walk = OrbitPaths.Walk(c0, frames, step, spec.Jitter, rule, aspect, new Random(spec.Seed));
+                var walk = OrbitPaths.Walk(c0, frames, step, spec.Jitter, rule, aspect, new Random(spec.Seed), StepAt(0), spec.Dims);
                 log($"walk: {frames} frames, length {walk.Length:F2}, net displacement {walk.Displacement:F2} " +
                     $"(coefficient units), {walk.Turns} turns away from the edge, {walk.DeadEnds} dead ends");
                 path.Frames = OrbitPaths.Finish(walk.Frames, fps, false, aspect, spec.CamSmooth, rule, os, out unusable, Track(new[] { 0.0 }));
@@ -184,7 +223,7 @@ public static class Baker
             case "loop":
             {
                 var rule = OrbitPaths.DefaultRule(StartStats(c0, aspect, spec.Keys[0].Id), spec.MinFill, spec.MinLyapunov);
-                var (r, u, v) = OrbitPaths.BestLoop(c0, spec.Planes, rule, aspect, new Random(spec.Seed));
+                var (r, u, v) = OrbitPaths.BestLoop(c0, spec.Planes, rule, aspect, new Random(spec.Seed), spec.Dims);
                 r *= spec.Scale;
                 while (r > 0.005 && !OrbitPaths.LoopUsable(c0, u, v, r, 600, rule, aspect))
                     r *= 0.9;
@@ -209,6 +248,34 @@ public static class Baker
                 path.Frames = Tour(spec, step, os, plan, path, log, out unusable);
                 break;
         }
+        log(unusable == 0
+            ? "every frame has a usable attractor"
+            : $"{unusable} of {path.Frames.Count} frames are not usable by the orbit test (most still render fine; rendering dissolves over any that pop)");
+        return new BakeResult(spec, path, null);
+    }
+
+    /// <summary>A shape in two coefficients, evaluated exactly at every frame (uniform in angle).</summary>
+    private static BakeResult OrbitCurve(BakeSpec spec, ResolvedCurve curve, OrbitSettings os, CameraPlan plan, Action<string> log)
+    {
+        int[] dims = spec.CurveDims;
+        bool closed = curve.Closed;
+        int frames = spec.Frames;
+        var coeffs = Enumerable.Range(0, frames).Select(f => curve.Coeffs(dims, curve.Theta(f / (closed ? (double)frames : frames - 1)))).ToList();
+        AttractorStats st = AttractorAnalysis.Quick(coeffs[0], spec.Aspect);
+        if (!st.Chaotic)
+            throw new CliException($"curve: the shape's start point {OrbitOutput.Describe(st)} - not a strange attractor (move the shape, or its start angle).");
+        var rule = OrbitPaths.DefaultRule(st, spec.MinFill, spec.MinLyapunov);
+        log($"curve: {curve.Describe(dims)}{(closed ? ", seamless loop" : "")}");
+        var path = new PathFile
+        {
+            Fps = spec.Fps,
+            Aspect = spec.Aspect,
+            Panel = PathFile.PanelOrbits,
+            Loop = closed,
+            Keyframes = new() { new PathKeyframe { Id = "curve start", Coeffs = coeffs[0].Select(v => (float)v).ToArray(), Frame = 0 } },
+        };
+        path.Frames = OrbitPaths.Finish(coeffs, spec.Fps, closed, spec.Aspect, spec.CamSmooth, rule, os, out int unusable,
+                                        plan.IsIdentity ? null : plan.Build(new[] { 0.0 }));
         log(unusable == 0
             ? "every frame has a usable attractor"
             : $"{unusable} of {path.Frames.Count} frames are not usable by the orbit test (most still render fine; rendering dissolves over any that pop)");
@@ -267,7 +334,8 @@ public static class Baker
             double[] c = spec.Keys[i].Coeffs;
             var rule = OrbitPaths.DefaultRule(StartStats(c, aspect, spec.Keys[i].Id), spec.MinFill, spec.MinLyapunov);
             int len = lens[i] + (i < k - 1 ? x : 0);
-            var walk = OrbitPaths.Walk(c, len, step, spec.Jitter, rule, aspect, new Random(spec.Seed + 7919 * i));
+            var walk = OrbitPaths.Walk(c, len, step, spec.Jitter, rule, aspect, new Random(spec.Seed + 7919 * i),
+                spec.Speed.IsConstant ? null : f => spec.Speed.At((starts[i] + f) / fps) / fps, spec.Dims);
             log($"  {spec.Keys[i].Id}: {len} frames, length {walk.Length:F2}, {walk.Turns} turns");
             walks.Add(OrbitPaths.Finish(walk.Frames, fps, false, aspect, spec.CamSmooth, rule, os, out int bad, track, starts[i]));
             unusable += bad;

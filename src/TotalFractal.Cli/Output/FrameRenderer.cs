@@ -50,6 +50,15 @@ public sealed class FrameRenderer : IDisposable
 
     private RenderSettings _settings = new();
 
+    /// <summary>Change the iteration limit, colour map and colour scale for the next renders (animated looks).</summary>
+    public void SetLook(int maxIterations, int colorMap, float colorScale)
+    {
+        if (_settings.MaxIterations == maxIterations && _settings.ColorMap == colorMap && _settings.ColorScale == colorScale)
+            return;
+        _settings = new RenderSettings { MaxIterations = maxIterations, ColorMap = colorMap, ColorScale = colorScale };
+        _renderer.SetColorScale(colorScale);
+    }
+
     /// <summary>Render the escape/coeffs panel for one map and view into <paramref name="bgra"/> (bottom-up rows).</summary>
     public void Render(QuadraticMap map, Vector2 center, float halfHeight, byte[] bgra)
     {

@@ -1,0 +1,53 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "julia-holds",
+  "description": "A journey through four Julia sets just inside the main cardioid, given as c = a1 + i a7 on top of z^2. Waypoint repair stays in the c plane. The take rests on the first, third and last set, slowing into and out of each rest.",
+  "mode": "escape",
+  "duration": 14,
+  "seed": 4,
+  "motion": {
+    "type": "keyframes",
+    "base": "z2",
+    "dims": ["a1", "a7"],
+    "keys": [
+      {
+        "id": "c70",
+        "set": {
+          "a1": 0.3516,
+          "a7": 0.2999
+        },
+        "hold": 1.5
+      },
+      {
+        "id": "c115",
+        "set": {
+          "a1": -0.0491,
+          "a7": 0.6253
+        }
+      },
+      {
+        "id": "c160",
+        "set": {
+          "a1": -0.6415,
+          "a7": 0.3218
+        },
+        "hold": 2
+      },
+      {
+        "id": "c230",
+        "set": {
+          "a1": -0.4012,
+          "a7": -0.5732
+        },
+        "hold": 1.5
+      }
+    ]
+  },
+  "look": {
+    "palette": "inferno"
+  },
+  "post": {
+    "fadeIn": 0.5,
+    "fadeOut": 1
+  }
+}

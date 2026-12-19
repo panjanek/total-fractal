@@ -60,6 +60,7 @@ public static class RecipeSchema
                 double x => JsonValue.Create(x),
                 float f => JsonValue.Create(f),
                 bool b => JsonValue.Create(b),
+                ValueCurve c when c.IsConstant => JsonValue.Create(c.V[0]),
                 _ => null,
             };
             if (def != null)
@@ -75,7 +76,14 @@ public static class RecipeSchema
     private static JsonObject PropertySchema(PropertyInfo p)
     {
         if (p.GetCustomAttribute<SchemaEnumAttribute>() is { } e)
-            return new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(e.Values.Select(v => (JsonNode)v!).ToArray()) };
+        {
+            JsonObject en = new() { ["type"] = "string", ["enum"] = new JsonArray(e.Values.Select(v => (JsonNode)v!).ToArray()) };
+            if (p.PropertyType == typeof(PaletteSpec))
+                return PaletteSchema(en);
+            if (p.PropertyType != typeof(string))
+                return new JsonObject { ["type"] = "array", ["items"] = en, ["uniqueItems"] = true };
+            return en;
+        }
         if (p.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType == typeof(NumberOrStringConverter))
             return new JsonObject { ["type"] = new JsonArray("string", "number"), ["examples"] = new JsonArray("16:9", "4:3", "1:1", "21:9") };
         return TypeSchema(p.PropertyType);
@@ -98,6 +106,15 @@ public static class RecipeSchema
             return KeySchema();
         if (t == typeof(ViewSpec))
             return ViewSchema();
+        if (t == typeof(ValueCurve))
+            return CurveSchema();
+        if (t == typeof(Dictionary<string, double>))
+            return new JsonObject
+            {
+                ["type"] = "object",
+                ["patternProperties"] = new JsonObject { ["^a([1-9]|1[0-2])$"] = new JsonObject { ["type"] = "number" } },
+                ["additionalProperties"] = false,
+            };
         if (t.IsArray || (t.IsGenericType && typeof(IEnumerable).IsAssignableFrom(t)))
         {
             Type item = t.IsArray ? t.GetElementType()! : t.GetGenericArguments()[0];
@@ -115,6 +132,54 @@ public static class RecipeSchema
             ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "string" }, obj),
         };
     }
+
+    private static JsonObject CurveSchema() => new()
+    {
+        ["anyOf"] = new JsonArray(
+            new JsonObject { ["type"] = "number" },
+            new JsonObject
+            {
+                ["type"] = "object",
+                ["additionalProperties"] = false,
+                ["required"] = new JsonArray("keys"),
+                ["properties"] = new JsonObject
+                {
+                    ["keys"] = new JsonObject
+                    {
+                        ["type"] = "array", ["minItems"] = 1,
+                        ["items"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "number" }, ["minItems"] = 2, ["maxItems"] = 2 },
+                        ["description"] = "[t (seconds), value] pairs, t increasing.",
+                    },
+                    ["ease"] = new JsonObject
+                    {
+                        ["type"] = "string", ["enum"] = new JsonArray(ValueCurve.Eases.Select(v => (JsonNode)v!).ToArray()),
+                        ["description"] = "smooth: eased in and out at every key (default); linear; spline: monotone cubic through the keys (no stop at keys, no overshoot); step: jumps at keys.",
+                    },
+                },
+            }),
+    };
+
+    private static JsonObject PaletteSchema(JsonObject names) => new()
+    {
+        ["anyOf"] = new JsonArray(
+            names,
+            new JsonObject
+            {
+                ["type"] = "object",
+                ["additionalProperties"] = false,
+                ["required"] = new JsonArray("keys"),
+                ["properties"] = new JsonObject
+                {
+                    ["keys"] = new JsonObject
+                    {
+                        ["type"] = "array", ["minItems"] = 1,
+                        ["items"] = new JsonObject { ["type"] = "array", ["items"] = new JsonArray(new JsonObject { ["type"] = "number" }, names.DeepClone()), ["minItems"] = 2, ["maxItems"] = 2 },
+                        ["description"] = "[t (seconds), \"name\"] pairs: the picture cross-fades between consecutive keys with different maps.",
+                    },
+                    ["ease"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("smooth", "linear") },
+                },
+            }),
+    };
 
     private static JsonObject ViewSchema() => new()
     {

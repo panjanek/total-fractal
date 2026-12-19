@@ -199,27 +199,70 @@ Top level: `mode` (`escape` | `orbits`), `duration` (s, 30), `fps` (30), `aspect
 - `"file.csv#id"`: a candidate from `search` (escape) or `search --mode attractor` (orbits), relative to the recipe;
 - a bare id, with `motion.candidates` naming the file(s);
 - a preset (`"z2"`) or 12 comma-separated numbers;
-- an object `{ "id", "ref" or "coeffs", "t", "view" }`, where `t` pins the time and `view` adds a camera key.
+- an object `{ "id", "ref" or "coeffs", "set", "t", "hold", "ease", "view" }`:
+  - `t` pins the time and `view` adds a camera key;
+  - `set` overrides single coefficients, e.g. `{ "a1": -0.75, "a7": 0.1 }`, on top of `ref`/`coeffs`, or on
+    `motion.base` when the key has neither (with `"base": "z2"`, a1 and a7 are the real and imaginary
+    parts of c in z^2 + c);
+  - `hold` (keyframes) stays on the key for that many seconds, and `ease` (keyframes) is `in` (slow
+    arrival), `out` (slow departure), `inout` or `none`.
 
 **Motions:**
 
 | Mode | `type` | Fields (defaults) |
 |---|---|---|
-| escape | `keyframes` | `keys` (>= 2), `closed` (false), `spline` {`type`: `catmull-rom` / `linear`, `alpha` 0.5}, `pace` 0.75, `dead` 0.2, `repairPasses` 6, `scoreMaxIter` 2000 |
+| escape | `keyframes` | `keys` (>= 2), `closed` (false), `spline` {`type`: `catmull-rom` / `linear`, `alpha` 0.5}, `pace` 0.75, `dead` 0.2, `repairPasses` 6, `scoreMaxIter` 2000, `ease` (default for keys: none), `easeTime` 1 s, `dims`, `base` |
+| escape | `curve` | `shape`, `base` (z2), `dims` (a1, a7), `pace`, `scoreMaxIter` |
 | escape | `static` | `start`, `scoreMaxIter` |
-| orbits | `walk` | `start`, `speed` 0.15/s, `jitter` 0.08, `minFill` / `minLyapunov` (auto from the start) |
-| orbits | `loop` | `start`, `planes` 12, `scale` 0.9, `minFill`, `minLyapunov` |
-| orbits | `tour` | `keys` (>= 2), `speed`, `jitter`, `xfade` 1 s, `minFill`, `minLyapunov` |
+| orbits | `walk` | `start`, `speed` 0.15/s (number or curve), `jitter` 0.08, `minFill` / `minLyapunov` (auto from the start), `dims` |
+| orbits | `loop` | `start`, `planes` 12, `scale` 0.9, `minFill`, `minLyapunov`, `dims` (>= 2) |
+| orbits | `tour` | `keys` (>= 2), `speed` (number or curve), `jitter`, `xfade` 1 s, `minFill`, `minLyapunov`, `dims` |
+| orbits | `curve` | `shape`, `base` (required), `dims` (a1, a7), `minFill`, `minLyapunov` |
 | orbits | `static` | `start` |
 
+- **`dims`** (e.g. `["a1", "a7"]`): only these coefficients move. Walk, loop and tour directions stay
+  in them, and so do the keyframe waypoints that repair adds (the keys themselves are where you put them).
+- **`curve`** traces a `shape` in two coefficients (`dims`) over fixed `base` coefficients, once per
+  take (`turns` times; whole turns loop seamlessly). The shape fields are:
+  - `type`: `cardioid` (default) or `circle`;
+  - `scale` (cardioid, 0.98): the edge of the Mandelbrot set's main cardioid, times `scale`. With the
+    default base z2 and dims a1/a7, every frame is a connected Julia set close to the edge;
+  - `center` (circle; default: the base's values) and `radius` (circle, required);
+  - `turns` (1) and `start` (degrees; 0 is the cardioid's cusp at c = 1/4);
+  - `samples` (escape, 48 per turn): points the paced spline passes through.
+
+  Orbit curves are computed exactly every frame, at a constant angular speed.
+
 Pinned times: in `keyframes`, a key's `t` is when it is reached, and pacing by visual change
-distributes the time between pinned keys. The first key is at 0 and the last at the end, unless the
-spline is closed. In a `tour`, `t` is when that attractor's segment starts. Frame f shows time f / fps.
+distributes the time between pinned keys. The first key is at 0 and the last at the end (minus its
+hold), unless the spline is closed. In a `tour`, `t` is when that attractor's segment starts. Frame f
+shows time f / fps.
+
+Holds and eases (keyframes): between pinned keys the path runs at one cruise speed. An eased key
+slows down to it (or speeds up from it) over `easeTime` seconds, along a smoothstep. The stretches
+next to an eased key get the time that slowing down costs, so the speed through the other keys does
+not change. A key with a `hold` eases in and out unless its `ease` says otherwise. A camera view on
+a key is held through the key's hold.
+
+**Animated numbers.** Where the reference says "number or curve", a field takes a plain number or
+`{ "keys": [[t, value], ...], "ease": "smooth" }`:
+- `t` is in seconds. Before the first key the value is the first key's, and after the last it is the last key's.
+- `ease`: `smooth` (default) eases in and out at every key; `linear`; `spline` is a monotone cubic
+  through the keys (no stop at keys, no overshoot); `step` jumps.
+
+Animated fields:
+- `motion.speed` (walk, tour; 0 = stand still);
+- `camera.zoom`;
+- `look.colorScale`, `look.gamma`, `look.knee` and `look.exposureScale`;
+- `render.maxIter`.
+
+`look.palette` takes keys too: `{ "keys": [[2, "magma"], [6, "ice"]] }` cross-fades between
+consecutive keys with different maps.
 
 **Camera:**
 - `type`: `auto` (default), `keys` or `fixed`.
 - `smooth` (0.5 s): smoothing of the auto camera.
-- `zoom` (1): makes the auto camera closer (> 1) or wider (< 1).
+- `zoom` (1; number or curve): makes the auto camera closer (> 1) or wider (< 1).
 - `keys`: `[{ "t": 2, "view": ... }]`, for type `keys`.
 - `view`: the single view, for type `fixed`.
 - `interp`: `smooth` (eased; stops at each key), `linear`, or `zoom`. `zoom` uses the van Wijk-Nuij
@@ -235,24 +278,41 @@ camera type `auto`, motion keys that have a view become camera keys, and the key
 the auto camera. In the orbit view, exposure is measured in the final camera, so close-ups are not
 too dark.
 
-**Look** (render-time; never re-bakes):
-- `palette`: magma for escape, ice for orbits;
+**Look** (render-time; never re-bakes; numbers or curves):
+- `palette`: magma for escape, ice for orbits; or keys, for cross-fades;
 - escape: `colorScale` (0.12);
 - orbits: `gamma` (1), `knee` (0.6), `exposureScale` (1).
 
+`tfractal take` applies animated looks and fades. `frames --path x.bake.json` renders a bake with
+the look at t = 0.
+
 **Render:**
-- escape: `maxIter` (5000);
+- escape: `maxIter` (5000; number or curve);
 - orbits: `transient` (60), `plotted` (100), `rngSeed` (12345), `cycles` (`hide`).
 
-**Post:** `dissolve` (0.5 s): cross-dissolves over flashes.
+**Post:**
+- `dissolve` (0.5 s): cross-dissolves over flashes;
+- `fadeIn` and `fadeOut` (0 s): fade from and to black.
 
 **Profiles** (`profiles.json` next to the recipe, or `--profiles`): `{ "name": { "width", "height",
 "ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives.
 
-`examples/takes/` has four recipes with their coefficients inline:
+`examples/takes/` has seven recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
+- `julia-holds`: c-plane keys given by `set` on z2, waypoints kept in a1/a7, holds with eased stops, fades;
+- `julia-cardioid`: a curve motion around the main cardioid, with a palette cross-fade, an animated colour scale and fades;
 - `walk-closeup`: a walk with camera keys;
+- `walk-speed`: a walk that starts and ends at rest (speed curve), with a palette cross-fade and an exposure curve;
 - `static-pan-zoom`: one attractor, zoom path;
 - `tour-pinned`: a tour with pinned segments.
+
+An orbit curve, for example a small circle in a1/a7 around an attractor:
+
+```json
+"motion": { "type": "curve", "base": "runs/a1/attractors.csv#att-1-161672", "dims": ["a1", "a7"],
+            "shape": { "type": "circle", "radius": 0.04 } }
+```
+
+`recipe check` rates 24 points along the shape: the escape score, or how many are strange attractors.
 

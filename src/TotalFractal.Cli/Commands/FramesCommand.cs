@@ -133,15 +133,18 @@ public static class FramesCommand
             }
 
             FrameMix mix = plan[f];
+            FrameLook? look = job.Look?.Invoke(f);
             byte[] buf = pool.Rent();
-            RenderState(path.Frames[mix.A], buf);
+            RenderState(path.Frames[mix.A], buf, look);
             if (mix.W > 0f)
             {
                 byte[] other = pool.Rent();
-                RenderState(path.Frames[mix.B], other);
+                RenderState(path.Frames[mix.B], other, look);
                 Dissolves.Blend(buf, other, frameBytes, mix.W);
                 pool.Return(other);
             }
+            if (look is { Fade: < 1f } fl)
+                Fade(buf, frameBytes, fl.Fade);
             if (needPng && mp4 != null)
             {
                 byte[] copy = pool.Rent();
@@ -173,25 +176,54 @@ public static class FramesCommand
         mp4?.Complete();
 
         // A path state, plus the state it cross-dissolves towards if it has one (orbit tours).
-        void RenderState(PathFrame fr, byte[] target)
+        void RenderState(PathFrame fr, byte[] target, FrameLook? look)
         {
-            RenderPlain(fr.Coeffs, fr.View, fr.Exposure, target);
+            RenderPlain(fr.Coeffs, fr.View, fr.Exposure, target, look);
             if (fr.Mix is { W: > 0f } m)
             {
                 byte[] other = pool.Rent();
-                RenderPlain(m.Coeffs, m.View, m.Exposure, other);
+                RenderPlain(m.Coeffs, m.View, m.Exposure, other, look);
                 Dissolves.Blend(target, other, frameBytes, m.W);
                 pool.Return(other);
             }
         }
 
-        void RenderPlain(float[] coeffs, float[] view, float? exposure, byte[] target)
+        // One state with the frame's look; during a palette cross-fade the second map is blended in
+        // (orbits: a second tone-map pass over the same density; escape: a second render).
+        void RenderPlain(float[] coeffs, float[] view, float? exposure, byte[] target, FrameLook? look)
         {
+            if (look is not { } l)
+            {
+                if (orbit != null)
+                    orbit.Render(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), sampling!,
+                                 (exposure ?? double.NaN) * exposureScale, s.ColorMap, os!.Gamma, os.Knee, target);
+                else
+                    renderer!.Render(QuadraticMap.FromArray(coeffs), new Vector2(view[0], view[1]), view[2], target);
+                return;
+            }
             if (orbit != null)
-                orbit.Render(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), sampling!,
-                             (exposure ?? double.NaN) * exposureScale, s.ColorMap, os!.Gamma, os.Knee, target);
-            else
-                renderer!.Render(QuadraticMap.FromArray(coeffs), new Vector2(view[0], view[1]), view[2], target);
+            {
+                double used = orbit.Render(QuadraticMap.FromArray(coeffs), OrbitOutput.View(view), sampling!,
+                                           (exposure ?? double.NaN) * l.ExposureScale, l.ColorMap, l.Gamma, l.Knee, target);
+                if (l.Mix > 0f)
+                {
+                    byte[] other = pool.Rent();
+                    orbit.Resolve(used, l.ColorMap2, l.Gamma, l.Knee, other);
+                    Dissolves.Blend(target, other, frameBytes, l.Mix);
+                    pool.Return(other);
+                }
+                return;
+            }
+            renderer!.SetLook(l.MaxIter, l.ColorMap, l.ColorScale);
+            renderer.Render(QuadraticMap.FromArray(coeffs), new Vector2(view[0], view[1]), view[2], target);
+            if (l.Mix > 0f)
+            {
+                byte[] other = pool.Rent();
+                renderer.SetLook(l.MaxIter, l.ColorMap2, l.ColorScale);
+                renderer.Render(QuadraticMap.FromArray(coeffs), new Vector2(view[0], view[1]), view[2], other);
+                Dissolves.Blend(target, other, frameBytes, l.Mix);
+                pool.Return(other);
+            }
         }
         Exception? final = png?.Error ?? mp4?.Error;
         if (final != null)
@@ -201,7 +233,26 @@ public static class FramesCommand
                           $"({(done > 0 ? sw.Elapsed.TotalMilliseconds / done : 0):F0} ms/frame)");
         return cancel ? 130 : 0;
     }
+
+    /// <summary>Scale the colour channels towards black (BGRA; alpha kept).</summary>
+    private static void Fade(byte[] bgra, int bytes, float k)
+    {
+        int m = (int)Math.Round(Math.Clamp(k, 0f, 1f) * 256);
+        for (int i = 0; i < bytes; i += 4)
+        {
+            bgra[i] = (byte)(bgra[i] * m >> 8);
+            bgra[i + 1] = (byte)(bgra[i + 1] * m >> 8);
+            bgra[i + 2] = (byte)(bgra[i + 2] * m >> 8);
+        }
+    }
 }
+
+/// <summary>
+/// The look of one frame: colour map (and the map it cross-fades to, with weight Mix), escape colour
+/// scale and iteration limit, orbit tone map and exposure scale, and the fade factor (1 = full picture).
+/// </summary>
+public readonly record struct FrameLook(int ColorMap, int ColorMap2, float Mix, float ColorScale, int MaxIter,
+                                        float Gamma, float Knee, float ExposureScale, float Fade);
 
 /// <summary>How to render a path: size, quality, outputs and range (the 'frames' options, or a take's profile).</summary>
 public sealed class FrameJob
@@ -228,4 +279,7 @@ public sealed class FrameJob
     public bool Overwrite { get; set; }
     public int Writers { get; set; } = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
     public float Dissolve { get; set; } = 0.5f;
+
+    /// <summary>Per-frame look (animated look, palette cross-fades, fades); null = the path's settings throughout.</summary>
+    public Func<int, FrameLook>? Look { get; set; }
 }

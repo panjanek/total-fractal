@@ -144,6 +144,9 @@ Commands:
   recipe   tfractal recipe check FILE.take.json [--bake FILE]   validate, rate keys, timeline, bake status
            tfractal recipe schema [--out DIR]   write tfractal.take.schema.json and tfractal.profiles.schema.json
              (put "$schema": "<path>/tfractal.take.schema.json" in a recipe for editor completion and checks)
+           Recipes can animate numbers ({"keys": [[t, value], ...]}: speed, zoom, colour scale, exposure,
+           maxIter), cross-fade palettes, hold and ease at keyframes, move only some coefficients
+           ("dims"), trace a shape in two coefficients (motion "curve") and fade in/out - see README.
 
   bench    Render timings at 1080p and 4K (escape view) and 720p/1080p/4K (orbit view).
 """;

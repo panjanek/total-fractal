@@ -10,8 +10,42 @@ using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Recipes;
 
-/// <summary>A key with its coefficients looked up: label, coefficients, pinned time, camera view.</summary>
-public sealed record ResolvedKey(string Id, double[] Coeffs, double? T, ResolvedView? View);
+/// <summary>
+/// A key with its coefficients looked up: label, coefficients, pinned time, camera view, and (keyframes)
+/// hold seconds and ease. Hold and ease are left out of the JSON when unset, so recipes without them
+/// keep the hash they had before these existed.
+/// </summary>
+public sealed record ResolvedKey(string Id, double[] Coeffs, double? T, ResolvedView? View,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Hold = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ease = null);
+
+/// <summary>A curve motion: a shape in two coefficients over fixed base coefficients.</summary>
+public sealed record ResolvedCurve(string Type, double Scale, double Cx, double Cy, double Radius, double Turns,
+                                   double Start, int Samples, double[] Base)
+{
+    /// <summary>Whole turns make a seamless loop.</summary>
+    [JsonIgnore]
+    public bool Closed => Math.Abs(Turns) >= 1 && Math.Abs(Turns - Math.Round(Turns)) < 1e-9;
+
+    /// <summary>The shape at angle theta (radians) in its two coefficients.</summary>
+    public (double u, double v) At(double theta) => Type == "circle"
+        ? (Cx + Radius * Math.Cos(theta), Cy + Radius * Math.Sin(theta))
+        : (Scale * (Math.Cos(theta) / 2 - Math.Cos(2 * theta) / 4), Scale * (Math.Sin(theta) / 2 - Math.Sin(2 * theta) / 4));
+
+    /// <summary>Angle at fraction s (0..1) of the take.</summary>
+    public double Theta(double s) => (Start + 360 * Turns * s) * Math.PI / 180;
+
+    public double[] Coeffs(int[] dims, double theta)
+    {
+        var c = (double[])Base.Clone();
+        (c[dims[0]], c[dims[1]]) = At(theta);
+        return c;
+    }
+
+    public string Describe(int[] dims)
+        => (Type == "circle" ? $"circle r {Radius:G3} around ({Cx:G4}, {Cy:G4})" : $"cardioid x{Scale:G3}") +
+           $" in a{dims[0] + 1}/a{dims[1] + 1}, {Turns:G3} turn{(Math.Abs(Turns) == 1 ? "" : "s")} from {Start:G3} deg";
+}
 
 /// <summary>A view in world units, or "follow the auto camera".</summary>
 public sealed record ResolvedView(bool Auto, double Cx, double Cy, double Hh)
@@ -49,7 +83,7 @@ public sealed class BakeSpec
     public int ScoreMaxIter { get; init; }
 
     // orbits
-    public double Speed { get; init; }
+    public ValueCurve Speed { get; init; } = 0.15;
     public double Jitter { get; init; }
     public double? MinFill { get; init; }
     public double? MinLyapunov { get; init; }
@@ -62,10 +96,20 @@ public sealed class BakeSpec
 
     // camera
     public double CamSmooth { get; init; }
-    public double Zoom { get; init; }
+    public ValueCurve Zoom { get; init; } = 1.0;
     public string Interp { get; init; } = "smooth";
     public List<ResolvedCameraKey> CameraKeys { get; init; } = new();
     public bool AutoKeysForViewless { get; init; }
+
+    // phase-2 additions: left out of the JSON when unused so older recipes keep their hash
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? EaseTime { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? Dims { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResolvedCurve? Curve { get; init; }
 
     [JsonIgnore]
     public bool IsOrbits => Mode == "orbits";
@@ -73,6 +117,10 @@ public sealed class BakeSpec
     /// <summary>Frame position of the end of the timeline: the last frame, or one past it for seamless loops.</summary>
     [JsonIgnore]
     public double EndFrame => Closed || Motion == "loop" ? Frames : Frames - 1;
+
+    /// <summary>The curve's coefficient pair (default a1, a7: the c of z^2 + c).</summary>
+    [JsonIgnore]
+    public int[] CurveDims => Dims ?? new[] { 0, 6 };
 
     /// <summary>Seconds -> frame position: frame f shows time f / fps (t = duration clamps to the end of the timeline).</summary>
     public double FrameOf(double t) => Math.Min(t * Fps, EndFrame);
@@ -87,7 +135,7 @@ public sealed class BakeSpec
                 keyKeys.Add((i, Keys[i].View!.ToCam()));
             else if (anyKeyView && AutoKeysForViewless)
                 keyKeys.Add((i, null));
-        return new CameraPlan { Zoom = Zoom, Interp = Interp, Aspect = Aspect, FrameKeys = frameKeys, KeyframeKeys = keyKeys };
+        return new CameraPlan { Zoom = Zoom, Fps = Fps, Interp = Interp, Aspect = Aspect, FrameKeys = frameKeys, KeyframeKeys = keyKeys };
     }
 
     private static readonly JsonSerializerOptions HashJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -104,12 +152,14 @@ public static class TakeResolver
 {
     private static readonly Dictionary<string, string[]> MotionFields = new()
     {
-        ["escape/keyframes"] = new[] { "Candidates", "Keys", "Closed", "Spline", "Pace", "Dead", "RepairPasses", "ScoreMaxIter" },
-        ["escape/static"] = new[] { "Candidates", "Start", "ScoreMaxIter" },
-        ["orbits/walk"] = new[] { "Candidates", "Start", "Speed", "Jitter", "MinFill", "MinLyapunov" },
-        ["orbits/loop"] = new[] { "Candidates", "Start", "Planes", "Scale", "MinFill", "MinLyapunov" },
-        ["orbits/tour"] = new[] { "Candidates", "Keys", "Speed", "Jitter", "MinFill", "MinLyapunov", "Xfade" },
-        ["orbits/static"] = new[] { "Candidates", "Start" },
+        ["escape/keyframes"] = new[] { "Candidates", "Base", "Keys", "Closed", "Spline", "Pace", "Dead", "RepairPasses", "ScoreMaxIter", "Ease", "EaseTime", "Dims" },
+        ["escape/curve"] = new[] { "Candidates", "Base", "Dims", "Shape", "Pace", "ScoreMaxIter" },
+        ["escape/static"] = new[] { "Candidates", "Base", "Start", "ScoreMaxIter" },
+        ["orbits/walk"] = new[] { "Candidates", "Base", "Start", "Speed", "Jitter", "MinFill", "MinLyapunov", "Dims" },
+        ["orbits/loop"] = new[] { "Candidates", "Base", "Start", "Planes", "Scale", "MinFill", "MinLyapunov", "Dims" },
+        ["orbits/tour"] = new[] { "Candidates", "Base", "Keys", "Speed", "Jitter", "MinFill", "MinLyapunov", "Xfade", "Dims" },
+        ["orbits/curve"] = new[] { "Candidates", "Base", "Dims", "Shape", "MinFill", "MinLyapunov" },
+        ["orbits/static"] = new[] { "Candidates", "Base", "Start" },
     };
 
     private static readonly Dictionary<string, string[]> LookFields = new()
@@ -133,14 +183,36 @@ public static class TakeResolver
         float aspect = RecipeFile.ParseAspect(r.Aspect);
         int frames = (int)Math.Round(r.Duration * r.Fps);
         var lookup = new KeyLookup(baseDir, m.Candidates);
+        bool curve = m.Type == "curve";
+        KeySpec? baseSpec = m.Base ?? (curve && !orbits ? new KeySpec { Ref = "z2" } : null);
+        double[]? baseCoeffs = baseSpec is null ? null : lookup.Coeffs(baseSpec, "motion.base", null);
+        int[]? dims = m.Dims is null ? null : Dims(m.Dims);
 
-        List<KeySpec> keySpecs = m.Keys ?? new List<KeySpec> { m.Start! };
-        var keys = keySpecs.Select((k, i) => new ResolvedKey(
-            k.Id ?? lookup.DefaultId(k, i),
-            lookup.Coeffs(k, i),
-            k.T,
-            k.View is null ? null : View(k.View, aspect, $"motion key {i + 1} view"))).ToList();
+        List<KeySpec> keySpecs = m.Keys ?? (m.Start is null ? new List<KeySpec>() : new List<KeySpec> { m.Start });
+        var keys = keySpecs.Select((k, i) =>
+        {
+            string? ease = k.Ease ?? (k.Hold > 0 ? "inout" : m.Ease);
+            return new ResolvedKey(
+                k.Id ?? lookup.DefaultId(k, i),
+                lookup.Coeffs(k, $"motion key {i + 1}", baseCoeffs),
+                k.T,
+                k.View is null ? null : View(k.View, aspect, $"motion key {i + 1} view"),
+                k.Hold is > 0 ? k.Hold : null,
+                ease is null or "none" ? null : ease);
+        }).ToList();
         CheckPins(r, keys);
+
+        ResolvedCurve? rc = null;
+        if (curve)
+        {
+            if (baseCoeffs is null)
+                throw new CliException("a curve motion in orbits mode needs motion.base (the attractor the shape is drawn around).");
+            ShapeSpec sh = m.Shape ?? new ShapeSpec();
+            int[] cd = dims ?? new[] { 0, 6 };
+            double[] center = sh.Center ?? new[] { baseCoeffs[cd[0]], baseCoeffs[cd[1]] };
+            rc = new ResolvedCurve(sh.Type, sh.Type == "cardioid" ? sh.Scale ?? 0.98 : 0, sh.Type == "circle" ? center[0] : 0,
+                sh.Type == "circle" ? center[1] : 0, sh.Radius ?? 0, sh.Turns, sh.Start, orbits ? 0 : sh.Samples ?? 48, baseCoeffs);
+        }
 
         var camKeys = new List<ResolvedCameraKey>();
         CameraSpec c = r.Camera;
@@ -163,14 +235,17 @@ public static class TakeResolver
             Aspect = aspect,
             Seed = r.Seed,
             Keys = keys,
-            Closed = m.Closed ?? false,
+            Closed = rc?.Closed ?? m.Closed ?? false,
             Spline = m.Spline?.Type ?? "catmull-rom",
             Alpha = m.Spline?.Alpha ?? 0.5,
             Pace = m.Pace ?? 0.75,
             Dead = m.Dead ?? 0.2,
-            RepairPasses = m.RepairPasses ?? 6,
+            RepairPasses = curve ? 0 : m.RepairPasses ?? 6,
             ScoreMaxIter = orbits ? 0 : m.ScoreMaxIter ?? 2000,
             Speed = m.Speed ?? 0.15,
+            EaseTime = keys.Any(k => k.Ease != null) ? m.EaseTime ?? 1 : null,
+            Dims = dims,
+            Curve = rc,
             Jitter = m.Jitter ?? 0.08,
             MinFill = m.MinFill,
             MinLyapunov = m.MinLyapunov,
@@ -191,9 +266,9 @@ public static class TakeResolver
     /// <summary>Escape view render settings (look + iterations) with defaults.</summary>
     public static RenderSettings EscapeRender(TakeRecipe r) => new()
     {
-        MaxIterations = r.Render.MaxIter ?? 5000,
+        MaxIterations = (int)Math.Round(r.Render.MaxIter?.At(0) ?? 5000),
         ColorMap = Palette(r),
-        ColorScale = (float)(r.Look.ColorScale ?? Renderer.DefaultColorScale),
+        ColorScale = (float)(r.Look.ColorScale?.At(0) ?? Renderer.DefaultColorScale),
     };
 
     /// <summary>Orbit view settings (look + sampling) with defaults and the given point budget.</summary>
@@ -202,19 +277,27 @@ public static class TakeResolver
         PointsPerPixel = pointsPerPixel,
         Transient = r.Render.Transient ?? 60,
         Plotted = r.Render.Plotted ?? 100,
-        Gamma = (float)(r.Look.Gamma ?? 1),
-        Knee = (float)(r.Look.Knee ?? OrbitDensityRenderer.DefaultKnee),
+        Gamma = (float)(r.Look.Gamma?.At(0) ?? 1),
+        Knee = (float)(r.Look.Knee?.At(0) ?? OrbitDensityRenderer.DefaultKnee),
         RngSeed = r.Render.RngSeed ?? 12345,
         HideCycles = r.Render.Cycles != "show",
     };
 
-    public static int Palette(TakeRecipe r)
+    /// <summary>The colour map at the start of the take.</summary>
+    public static int Palette(TakeRecipe r) => r.Look.Palette is null ? DefaultPalette(r) : r.Look.Palette.Ids()[0];
+
+    public static int DefaultPalette(TakeRecipe r) => r.Mode == "orbits" ? 6 : 3;
+
+    /// <summary>"a1".."a12" -> coefficient indices.</summary>
+    public static int[] Dims(List<string> names)
     {
-        if (r.Look.Palette is null)
-            return r.Mode == "orbits" ? 6 : 3;
-        return Palettes.TryParse(r.Look.Palette, out int id)
-            ? id
-            : throw new CliException($"look.palette: unknown colour map '{r.Look.Palette}' ({string.Join(", ", Palettes.All.Select(p => p.Name))}).");
+        var d = names.Select(n => n.Length >= 2 && (n[0] is 'a' or 'A') && int.TryParse(n[1..], out int i) && i is >= 1 and <= 12
+            ? i - 1 : throw new CliException($"motion.dims: '{n}' is not a coefficient name (a1..a12).")).ToArray();
+        if (d.Distinct().Count() != d.Length)
+            throw new CliException("motion.dims: a coefficient is listed twice.");
+        if (d.Length == 0)
+            throw new CliException("motion.dims: list at least one coefficient.");
+        return d;
     }
 
     public static void Validate(TakeRecipe r)
@@ -242,21 +325,72 @@ public static class TakeResolver
         bool many = m.Type is "keyframes" or "tour";
         if (many && (m.Keys is null || m.Keys.Count < 2))
             throw new CliException($"a {m.Type} motion needs motion.keys with at least 2 keys.");
-        if (!many && m.Start is null)
+        if (!many && m.Type != "curve" && m.Start is null)
             throw new CliException($"a {m.Type} motion needs motion.start.");
+        var allKeys = (m.Keys ?? new List<KeySpec>()).Append(m.Start).Where(k => k != null).Select((k, i) => (k: k!, i)).ToList();
+        foreach (var (k, i) in allKeys)
+        {
+            string what = m.Keys != null ? $"motion key {i + 1}" : "motion.start";
+            if ((k.Hold != null || k.Ease != null) && m.Type != "keyframes")
+                throw new CliException($"{what}: hold and ease are for keyframes motions (walk and tour speed can be a curve instead).");
+            if (k.Hold < 0)
+                throw new CliException($"{what}: hold must be >= 0 seconds.");
+            if (k.Ease != null && !MotionSpec.KeyEases.Contains(k.Ease))
+                throw new CliException($"{what}: ease must be one of {string.Join(", ", MotionSpec.KeyEases)} (got '{k.Ease}').");
+            if (k.Set != null)
+                Dims(k.Set.Keys.ToList());
+        }
+        if (m.Ease != null && !MotionSpec.KeyEases.Contains(m.Ease))
+            throw new CliException($"motion.ease must be one of {string.Join(", ", MotionSpec.KeyEases)} (got '{m.Ease}').");
+        if (m.EaseTime <= 0)
+            throw new CliException("motion.easeTime must be positive.");
+        int[]? dims = m.Dims is null ? null : Dims(m.Dims);
+        if (m.Type == "loop" && dims?.Length < 2)
+            throw new CliException("motion.dims: a loop needs at least 2 coefficients (it turns in a plane).");
+        if (m.Type == "curve")
+        {
+            if (dims != null && dims.Length != 2)
+                throw new CliException("motion.dims: a curve is drawn in exactly 2 coefficients.");
+            ShapeSpec sh = m.Shape ?? new ShapeSpec();
+            if (r.Mode == "orbits" && m.Shape is null)
+                throw new CliException("an orbits curve needs motion.shape (e.g. {\"type\": \"circle\", \"radius\": 0.05}).");
+            if (sh.Type is not ("cardioid" or "circle"))
+                throw new CliException($"motion.shape.type must be cardioid or circle (got '{sh.Type}').");
+            if (sh.Type == "circle" && sh.Radius is not > 0)
+                throw new CliException("motion.shape: a circle needs radius > 0.");
+            if (sh.Type == "cardioid" && (sh.Radius != null || sh.Center != null))
+                throw new CliException("motion.shape: radius and center are for circles (a cardioid has scale).");
+            if (sh.Type == "circle" && sh.Scale != null)
+                throw new CliException("motion.shape: scale is for cardioids (a circle has center and radius).");
+            if (sh.Center is { Length: not 2 })
+                throw new CliException("motion.shape.center is [u, v] in the two coefficients.");
+            if (sh.Scale <= 0 || sh.Turns == 0 || sh.Samples < 4)
+                throw new CliException("motion.shape: scale > 0, turns not 0, samples >= 4.");
+            if (r.Mode == "orbits" && sh.Samples != null)
+                throw new CliException("motion.shape.samples is for escape mode (orbit curves are computed every frame).");
+        }
+        else if (m.Shape != null)
+            throw new CliException($"motion.shape is only used by curve motions (type is '{m.Type}').");
         if (m.Spline != null && (m.Spline.Type is not ("catmull-rom" or "linear") || m.Spline.Alpha is < 0 or > 1))
             throw new CliException("motion.spline: type catmull-rom or linear, alpha 0..1.");
-        if (m.Pace is < 0 or > 1 || m.RepairPasses < 0 || m.ScoreMaxIter < 1 || m.Speed <= 0 || m.Jitter < 0 ||
+        if (m.Pace is < 0 or > 1 || m.RepairPasses < 0 || m.ScoreMaxIter < 1 || m.Jitter < 0 ||
             m.Planes < 1 || m.Scale is <= 0 or > 1 || m.Xfade < 0 || m.MinFill < 0)
-            throw new CliException("motion: pace 0..1, repairPasses >= 0, scoreMaxIter >= 1, speed > 0, jitter >= 0, planes >= 1, scale 0..1, xfade >= 0, minFill >= 0.");
+            throw new CliException("motion: pace 0..1, repairPasses >= 0, scoreMaxIter >= 1, jitter >= 0, planes >= 1, scale 0..1, xfade >= 0, minFill >= 0.");
+        if (m.Speed != null)
+        {
+            m.Speed.Validate("motion.speed", 0, double.MaxValue);
+            if (m.Speed.Max <= 0)
+                throw new CliException("motion.speed must be above 0 somewhere (it is coefficient units per second).");
+        }
 
         CameraSpec c = r.Camera;
         if (c.Type is not ("auto" or "keys" or "fixed"))
             throw new CliException($"camera.type must be auto, keys or fixed (got '{c.Type}').");
         if (c.Interp is not ("smooth" or "linear" or "zoom"))
             throw new CliException($"camera.interp must be smooth, linear or zoom (got '{c.Interp}').");
-        if (c.Smooth < 0 || c.Zoom <= 0)
-            throw new CliException("camera.smooth must be >= 0 and camera.zoom > 0.");
+        if (c.Smooth < 0)
+            throw new CliException("camera.smooth must be >= 0.");
+        c.Zoom.Validate("camera.zoom", 0, double.MaxValue, minExclusive: true);
         bool keyViews = (m.Keys ?? new List<KeySpec>()).Append(m.Start).Any(k => k?.View != null);
         switch (c.Type)
         {
@@ -271,13 +405,18 @@ public static class TakeResolver
             throw new CliException($"camera.view is only used with camera type 'fixed' (type is '{c.Type}').");
         if (r.Render.Cycles is not (null or "hide" or "show"))
             throw new CliException("render.cycles must be hide or show.");
-        if (r.Render.MaxIter < 1 || r.Render.Transient < 0 || r.Render.Plotted < 1)
-            throw new CliException("render: maxIter >= 1, transient >= 0, plotted >= 1.");
-        if (r.Look.ColorScale <= 0 || r.Look.Gamma <= 0 || r.Look.Knee <= 0 || r.Look.ExposureScale <= 0)
-            throw new CliException("look: colorScale, gamma, knee and exposureScale must be positive.");
-        if (r.Post.Dissolve < 0)
-            throw new CliException("post.dissolve must be >= 0 seconds.");
-        Palette(r);
+        if (r.Render.Transient < 0 || r.Render.Plotted < 1)
+            throw new CliException("render: transient >= 0, plotted >= 1.");
+        r.Render.MaxIter?.Validate("render.maxIter", 1, 1_000_000);
+        r.Look.ColorScale?.Validate("look.colorScale", 0, double.MaxValue, minExclusive: true);
+        r.Look.Gamma?.Validate("look.gamma", 0, double.MaxValue, minExclusive: true);
+        r.Look.Knee?.Validate("look.knee", 0, double.MaxValue, minExclusive: true);
+        r.Look.ExposureScale?.Validate("look.exposureScale", 0, double.MaxValue, minExclusive: true);
+        r.Look.Palette?.Validate();
+        if (r.Post.Dissolve < 0 || r.Post.FadeIn < 0 || r.Post.FadeOut < 0)
+            throw new CliException("post: dissolve, fadeIn and fadeOut must be >= 0 seconds.");
+        if (r.Post.FadeIn + r.Post.FadeOut > r.Duration)
+            throw new CliException($"post: fadeIn + fadeOut ({r.Post.FadeIn + r.Post.FadeOut} s) is longer than the take ({r.Duration} s).");
     }
 
     /// <summary>Reject fields that are set but not used by this mode/type (typos and leftovers fail loudly).</summary>
@@ -294,6 +433,8 @@ public static class TakeResolver
     private static void CheckPins(TakeRecipe r, List<ResolvedKey> keys)
     {
         MotionSpec m = r.Motion;
+        if (keys.Count == 0)
+            return;
         if (m.Type is not ("keyframes" or "tour"))
         {
             if (keys[0].T != null)
@@ -303,17 +444,36 @@ public static class TakeResolver
         if (keys[0].T is { } t0 && t0 != 0)
             throw new CliException("the first key is always at t = 0.");
         bool lastAtEnd = m.Type == "keyframes" && !(m.Closed ?? false);
-        if (lastAtEnd && keys[^1].T is { } tn && Math.Abs(tn - r.Duration) > 1e-9)
-            throw new CliException($"the last key of an open keyframe spline is always at the end (t = {r.Duration}); leave its t out.");
-        double prev = 0;
-        for (int i = 1; i < keys.Count - (lastAtEnd ? 1 : 0); i++)
+        double lastHold = lastAtEnd ? keys[^1].Hold ?? 0 : 0;
+        if (lastAtEnd && keys[^1].T is { } tn && Math.Abs(tn - (r.Duration - lastHold)) > 1e-9)
+            throw new CliException($"the last key of an open keyframe spline is always reached at the end (t = {r.Duration}{(lastHold > 0 ? $" minus its hold = {r.Duration - lastHold}" : "")}); leave its t out.");
+        double prev = 0, held = keys[0].Hold ?? 0;
+        int prevKey = 0;
+        // "key 2 holds until 3 s" / "keys 1-3 hold 2.5 s in total, until 4 s"
+        string Held(int a, int b) => b - 1 == a ? $"key {a + 1} (at {prev:G4} s) holds until {prev + held:G4} s"
+            : $"keys {a + 1}-{b} hold {held:G4} s in total after key {a + 1} (at {prev:G4} s), until {prev + held:G4} s";
+        for (int i = 1; i < keys.Count; i++)
         {
-            if (keys[i].T is not { } t)
+            bool last = lastAtEnd && i == keys.Count - 1;
+            double? t = last ? r.Duration - lastHold : keys[i].T;
+            if (t is not { } ti)
+            {
+                held += keys[i].Hold ?? 0;
                 continue;
-            if (t <= prev || t >= r.Duration)
-                throw new CliException($"key {i + 1}: t = {t} must be after the previous pinned key ({prev}) and before the end ({r.Duration}).");
-            prev = t;
+            }
+            if (!last && ti >= r.Duration)
+                throw new CliException($"key {i + 1}: t = {ti} must be before the end ({r.Duration}).");
+            if (ti <= prev + held)
+                throw new CliException(last
+                    ? $"the holds do not fit: {Held(prevKey, i)}, but the last key must be reached by {ti:G4} s (the end minus its {lastHold:G4} s hold)."
+                    : held > 0 ? $"key {i + 1}: t = {ti} is too early: {Held(prevKey, i)}."
+                    : $"key {i + 1}: t = {ti} must be after the previous pinned key (key {prevKey + 1} at {prev:G4} s).");
+            prev = ti;
+            prevKey = i;
+            held = keys[i].Hold ?? 0;
         }
+        if (!lastAtEnd && m.Type == "keyframes" && prev + held >= r.Duration)
+            throw new CliException($"the holds do not fit: {Held(prevKey, keys.Count)}, which leaves no time to close the loop by {r.Duration} s.");
     }
 
     public static ResolvedView View(ViewSpec v, float aspect, string what)
@@ -363,11 +523,30 @@ public static class TakeResolver
             return $"key{i + 1}";
         }
 
-        public double[] Coeffs(KeySpec k, int i)
+        /// <summary>The key's coefficients (ref or coeffs, else the base) with its 'set' overrides applied.</summary>
+        public double[] Coeffs(KeySpec k, string what, double[]? baseCoeffs)
         {
-            string what = $"motion key {i + 1}";
-            if ((k.Coeffs != null) == (k.Ref != null))
-                throw new CliException($"{what}: give either ref or coeffs.");
+            if (k.Coeffs != null && k.Ref != null)
+                throw new CliException($"{what}: give either ref or coeffs, not both.");
+            double[] c;
+            if (k.Coeffs is null && k.Ref is null)
+            {
+                if (k.Set is null)
+                    throw new CliException($"{what}: give ref, coeffs or set.");
+                c = baseCoeffs ?? throw new CliException($"{what}: a key given only by 'set' needs motion.base to start from.");
+            }
+            else
+                c = Lookup(k, what);
+            if (k.Set is null)
+                return c;
+            c = (double[])c.Clone();
+            foreach (var (name, v) in k.Set)
+                c[Dims(new List<string> { name })[0]] = v;
+            return c;
+        }
+
+        private double[] Lookup(KeySpec k, string what)
+        {
             if (k.Coeffs != null)
                 return k.Coeffs.Length == 12 ? k.Coeffs : throw new CliException($"{what}: coeffs needs 12 numbers (a1..a12), got {k.Coeffs.Length}.");
             string s = k.Ref!.Trim();
