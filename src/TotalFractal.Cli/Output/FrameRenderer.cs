@@ -11,8 +11,8 @@ public enum Panel { Grid = 0, Escape = 1, Coeffs = 2 }
 /// <summary>Render settings shared by "render" and "frames" (and stored in path files).</summary>
 public sealed class RenderSettings
 {
-    public int MaxIterations { get; set; } = 500;
-    public int ColorMap { get; set; } = 3;          // 0 gradient, 1 monochrome, 2 viridis, 3 magma, 4 classic
+    public int MaxIterations { get; set; } = 5000;
+    public int ColorMap { get; set; } = 3;          // palette id, see TotalFractal.Rendering.Palettes (3 = magma)
     public float ColorScale { get; set; } = Renderer.DefaultColorScale;
 }
 

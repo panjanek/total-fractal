@@ -20,6 +20,8 @@ uniform ivec2 pair;
 
 const float R2 = 1.0e6;
 
+#include "periodic.glsl"
+
 void main()
 {
     ivec3 id = ivec3(gl_GlobalInvocationID);
@@ -44,6 +46,8 @@ void main()
     }
 
     int n = 0;
+    vec2 saved = vec2(x, y);
+    int lap = 8, lapCount = 0;
     for (; n < maxIter; ++n)
     {
         float nx = a[0] + a[1] * x + a[2] * y + a[3] * x * x + a[4] * x * y + a[5] * y * y;
@@ -52,6 +56,11 @@ void main()
         y = ny;
         if (!(x * x + y * y < R2)) // escaped (also catches NaN / Inf)
             break;
+        if (periodic(x, y, saved, lap, lapCount)) // settled on an attracting cycle: bounded
+        {
+            n = maxIter;
+            break;
+        }
     }
 
     float e = -1.0;

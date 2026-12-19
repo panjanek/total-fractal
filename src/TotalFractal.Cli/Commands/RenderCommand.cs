@@ -19,8 +19,8 @@ public static class RenderCommand
         int ss = a.Int("ss", 1);
         var settings = new RenderSettings
         {
-            MaxIterations = a.Int("maxiter", 500),
-            ColorMap = a.Int("colormap", 3),
+            MaxIterations = a.Int("maxiter", 5000),
+            ColorMap = a.ColorMap("colormap", 3),
             ColorScale = a.Float("color-scale", TotalFractal.Rendering.Renderer.DefaultColorScale),
         };
         float[]? view = a.Floats("view", 3);

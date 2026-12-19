@@ -59,6 +59,35 @@ them), `bench` (render timings).
   over ~0.5 s (`--cam-smooth`). `--loop` closes the path for seamless loops.
 - **Rendering** uses the GUI's own `Renderer` with in-shader supersampling (`--ss N` = N x N samples
   per pixel) and tiled dispatches, so heavy 4K frames stay under the Windows GPU watchdog.
+- **Iteration limit.** Many maps have a long chaotic transient: orbits wander for hundreds or thousands
+  of iterations before escaping. With a low limit those points are drawn as "inside", giving clouds
+  of black dots; the true picture is a smooth slow-escape glow. Renders default to `--maxiter 5000`
+  (scoring to 2000). A periodicity check stops orbits that have settled on a cycle, so solid black
+  interiors stay cheap at any limit.
+
+- **Dissolves.** Crossing a bifurcation can change the picture from one frame to the next: an
+  attracting cycle vanishes and a black set becomes a glowing slow-escape blob, or the other way
+  round. That is a real discontinuity, and no pacing smooths it. `frames` finds these jumps (frame
+  steps several times larger than their neighbourhood, confirmed by bisecting between the two frames)
+  and replaces each with a 0.5 s cross-dissolve between the states on either side (`--dissolve`,
+  0 = off). A 30 s path typically has 3-8.
+
+### Colour maps
+
+`--colormap NAME` on `render`, `path` (stored in the path file) or `frames` (overrides it). All but
+`classic` saturate towards one colour near the set, so they don't shimmer in motion.
+
+| Name | Look |
+|---|---|
+| `magma` (default) | black, purple, salmon, cream |
+| `inferno` | black, crimson, orange, yellow |
+| `ice` | navy, blue, cyan, white |
+| `ember` | black, copper, gold, cream |
+| `neon` | midnight, violet, pink, cyan |
+| `ink` | dark sepia set on paper |
+| `viridis`, `gradient`, `monochrome`, `classic` | the GUI's original maps |
+
+`--color-scale` (default 0.12) sets how quickly the colour ramp reaches its near-set end.
 
 Measured on an Intel Arc 140T iGPU: a 30 s 1080p video at `--ss 3` renders in ~20 s; 4K at `--ss 3`
 runs at ~85 ms per frame (PNG encoding on 8 threads).

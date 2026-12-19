@@ -21,7 +21,7 @@ public static class FramesCommand
         int ss = a.Int("ss", 2);
         RenderSettings s = path.Render;
         s.MaxIterations = a.Int("maxiter", s.MaxIterations);
-        s.ColorMap = a.Int("colormap", s.ColorMap);
+        s.ColorMap = a.ColorMap("colormap", s.ColorMap);
         s.ColorScale = a.Float("color-scale", s.ColorScale);
         string? outDir = a.Str("out");
         string? video = a.Str("video");
@@ -34,6 +34,7 @@ public static class FramesCommand
         int every = a.Int("every", 1);
         bool overwrite = a.Flag("overwrite");
         int writers = a.Int("writers", Math.Clamp(Environment.ProcessorCount / 2, 2, 8));
+        float dissolve = a.Float("dissolve", 0.5f);
         a.EnsureAllUsed();
 
         if (outDir is null && video is null)
@@ -47,6 +48,22 @@ public static class FramesCommand
         float aspect = (float)w / h;
         if (Math.Abs(aspect / path.Aspect - 1f) > 0.02f)
             Console.WriteLine($"note: path was framed for aspect {path.Aspect:F3}, rendering {aspect:F3} - framing keeps the half-height, so the sides differ.");
+
+        if (dissolve < 0f)
+            throw new CliException("--dissolve must be >= 0 seconds (0 = off).");
+        FrameMix[] plan = Dissolves.Plan(path.Frames.Count, path.Loop, Array.Empty<int>(), 0);
+        if (dissolve > 0f)
+        {
+            var dsw = Stopwatch.StartNew();
+            List<Dissolves.Jump> jumps = Dissolves.Detect(path, s.MaxIterations, out int candidates);
+            int half = Math.Max(1, (int)Math.Round(dissolve * path.Fps / 2));
+            plan = Dissolves.Plan(path.Frames.Count, path.Loop, jumps.Select(j => j.Frame), half);
+            Console.WriteLine(jumps.Count == 0
+                ? $"no bifurcation flashes found ({candidates} large steps checked, {dsw.Elapsed.TotalSeconds:F1}s)"
+                : $"{jumps.Count} bifurcation flash(es) -> {2 * half}-frame dissolves at frames " +
+                  string.Join(", ", jumps.Select(j => $"{j.Frame} ({j.Step / Math.Max(j.Baseline, 1e-6f):F0}x)")) +
+                  $" ({candidates - jumps.Count} fast but continuous steps left alone, {dsw.Elapsed.TotalSeconds:F1}s)");
+        }
 
         using var renderer = new FrameRenderer(w, h);
         renderer.Configure(s, ss);
@@ -76,9 +93,16 @@ public static class FramesCommand
                 continue;
             }
 
-            PathFrame fr = path.Frames[f];
+            FrameMix mix = plan[f];
             byte[] buf = pool.Rent();
-            renderer.Render(QuadraticMap.FromArray(fr.Coeffs), new Vector2(fr.View[0], fr.View[1]), fr.View[2], buf);
+            RenderState(path.Frames[mix.A], buf);
+            if (mix.W > 0f)
+            {
+                byte[] other = pool.Rent();
+                RenderState(path.Frames[mix.B], other);
+                Dissolves.Blend(buf, other, renderer.FrameBytes, mix.W);
+                pool.Return(other);
+            }
             if (needPng && mp4 != null)
             {
                 byte[] copy = pool.Rent();
@@ -108,6 +132,9 @@ public static class FramesCommand
 
         png?.Complete();
         mp4?.Complete();
+
+        void RenderState(PathFrame fr, byte[] target)
+            => renderer.Render(QuadraticMap.FromArray(fr.Coeffs), new Vector2(fr.View[0], fr.View[1]), fr.View[2], target);
         Exception? final = png?.Error ?? mp4?.Error;
         if (final != null)
             throw final as CliException ?? new CliException($"writing frames failed: {final.Message}");

@@ -14,7 +14,7 @@ public static class ScoreCommand
     {
         string? coeffs = a.Str("coeffs");
         string? keyfile = a.Str("keyfile");
-        int maxIter = a.Int("maxiter", 250);
+        int maxIter = a.Int("maxiter", 2000);
         float aspect = a.Aspect("aspect", 16f / 9f);
         string? sheet = a.Str("sheet");
         a.EnsureAllUsed();

@@ -152,14 +152,9 @@ public sealed class ParametersViewModel
         _selectedCoeffPair = pairs.First(p => p.I == 0 && p.J == 6);
         UpdateCoeffHighlights();
 
-        ColorMaps = new List<ColorMap>
-        {
-            new() { Label = "Gradient",   Id = 0 },
-            new() { Label = "Monochrome", Id = 1 },
-            new() { Label = "Viridis",    Id = 2 },
-            new() { Label = "Magma",      Id = 3 },
-            new() { Label = "Classic",    Id = 4 },
-        };
+        ColorMaps = TotalFractal.Rendering.Palettes.All
+            .Select(p => new ColorMap { Label = p.Label, Id = p.Id })
+            .ToList();
         _selectedColorMap = ColorMaps[0]; // Gradient (default)
 
         ToggleDisplayCommand = new RelayCommand(_ =>

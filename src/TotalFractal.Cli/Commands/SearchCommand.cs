@@ -18,7 +18,7 @@ public static class SearchCommand
             Priors.Validate(p);
         int n = a.Int("n", 5000);
         int seed = a.Int("seed", 1);
-        int maxIter = a.Int("maxiter", 250);
+        int maxIter = a.Int("maxiter", 2000);
         float aspect = a.Aspect("aspect", 16f / 9f);
         int sheetCount = a.Int("sheet", 64);
         int thumbW = a.Int("thumb", 256);

@@ -36,12 +36,12 @@ public static class PathCommand
         int? framesArg = a.Has("frames") ? a.Int("frames", 0) : null;
         float duration = a.Float("duration", 60f);
         o.Frames = framesArg ?? (int)Math.Round(duration * o.Fps);
-        int evalMaxIter = a.Int("eval-maxiter", 250);
+        int evalMaxIter = a.Int("eval-maxiter", 2000);
         float aspect = a.Aspect("aspect", 16f / 9f);
         var render = new RenderSettings
         {
-            MaxIterations = a.Int("maxiter", 500),
-            ColorMap = a.Int("colormap", 3),
+            MaxIterations = a.Int("maxiter", 5000),
+            ColorMap = a.ColorMap("colormap", 3),
             ColorScale = a.Float("color-scale", Renderer.DefaultColorScale),
         };
         string outPath = a.Str("out", "path.json");

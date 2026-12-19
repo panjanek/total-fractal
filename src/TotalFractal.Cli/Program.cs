@@ -68,17 +68,17 @@ Commands:
   render   One still image.
            --coeffs LIST|z2  --panel escape|coeffs|grid  --width 1920 --height 1080  --ss 1
            --view cx,cy,halfHeight (default: auto-framed for escape, 0,0,2.5 otherwise)
-           --maxiter 500  --colormap 0-4 (3 = magma)  --color-scale 0.12  --pair 1,7 (coeffs panel)
+           --maxiter 5000  --colormap magma|inferno|ice|ember|neon|ink|viridis|gradient|monochrome|classic  --color-scale 0.12  --pair 1,7 (coeffs panel)
            --thumbnails  grid: --axis 20 --points 1000 --iterations 1 --plotall --splat 1 --intensity 0.5
            --out render.png
 
   score    Metrics + auto-framed --view for given coefficient sets.
            --coeffs LIST and/or --keyfile FILE (one set per line, optional "label " prefix)
-           --maxiter 250  --aspect 16:9  --sheet thumbs.png
+           --maxiter 2000  --aspect 16:9  --sheet thumbs.png
 
   search   Random sampling of the coefficient space, scored on the GPU.
            --prior sprott|nearz2|norm|wide (comma list mixes them; default sprott)
-           --n 5000  --seed 1  --maxiter 250  --aspect 16:9  --sheet 64 (top N on sheet.png)
+           --n 5000  --seed 1  --maxiter 2000  --aspect 16:9  --sheet 64 (top N on sheet.png)
            --thumb 256 (thumbnail width)  --out DIR (required; writes candidates.csv, sheet.png)
 
   path     Trajectory through keyframes -> path.json (per-frame coefficients + camera).
@@ -89,7 +89,7 @@ Commands:
            --frames N or --duration 60 (seconds)  --fps 30  --loop (seamless loop back to the first key)
            --dead 0.2 (score treated as dead)  --repair-passes 6 (max; 0 = no waypoint repair)
            --pace 0.75 (share of visual vs. parameter speed)  --cam-smooth 0.5 (seconds)
-           --eval-maxiter 250  --aspect 16:9   render defaults stored in the file: --maxiter 500 --colormap 3 --color-scale 0.12
+           --eval-maxiter 2000  --aspect 16:9   render defaults stored in the file: --maxiter 5000 --colormap magma --color-scale 0.12
            --out path.json (also writes <name>_strip.png and <name>_dense.csv diagnostics)
 
   frames   Render a path to a PNG sequence and/or a video (ffmpeg on PATH or --ffmpeg).
@@ -97,6 +97,7 @@ Commands:
            --out DIR (frame_00000.png ...; existing frames are skipped unless --overwrite)
            --video out.mp4  --codec libx264|libx265  --crf 18  --ffmpeg PATH
            --start 0 --end N --every 1  --maxiter/--colormap/--color-scale override the path file
+           --dissolve 0.5 (seconds of cross-dissolve over bifurcation flashes; 0 = off)
 
   bench    Render timings at 1080p and 4K.
 """;

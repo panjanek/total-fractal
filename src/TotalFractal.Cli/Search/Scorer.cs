@@ -27,7 +27,7 @@ public sealed class Scorer : IDisposable
     public int Height => _eval.Height;
     public float Aspect { get; }
 
-    public Scorer(float aspect = 16f / 9f, int height = 90, int maxIterations = 250)
+    public Scorer(float aspect = 16f / 9f, int height = 90, int maxIterations = 2000)
     {
         Aspect = aspect;
         _eval = new EscapeBatchEvaluator(Math.Max(16, (int)Math.Round(height * aspect)), height, maxIterations);

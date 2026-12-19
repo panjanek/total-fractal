@@ -93,6 +93,18 @@ public sealed class CliArgs
             : throw new CliException($"--{name} expects a number, got '{s}'.");
     }
 
+    /// <summary>Colour map as a name (magma, ice, ...) or a numeric id; see <see cref="TotalFractal.Rendering.Palettes"/>.</summary>
+    public int ColorMap(string name, int fallback)
+    {
+        string? s = Str(name);
+        if (s is null)
+            return fallback;
+        return TotalFractal.Rendering.Palettes.TryParse(s, out int id)
+            ? id
+            : throw new CliException($"Unknown --{name} '{s}'. Choose from: " +
+                string.Join(", ", TotalFractal.Rendering.Palettes.All.Select(p => p.Name)) + " (or 0-9).");
+    }
+
     /// <summary>Aspect ratio as "16:9" or a number such as 1.7778.</summary>
     public float Aspect(string name, float fallback)
     {

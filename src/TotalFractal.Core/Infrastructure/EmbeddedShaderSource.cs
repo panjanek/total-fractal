@@ -15,8 +15,24 @@ public static class EmbeddedShaderSource
 {
     private static readonly Assembly Asm = typeof(EmbeddedShaderSource).Assembly;
 
-    /// <summary>Load a shader by file name, e.g. <c>Load("display.vert")</c>.</summary>
-    public static string Load(string fileName)
+    /// <summary>
+    /// Load a shader by file name, e.g. <c>Load("display.vert")</c>. Lines of the form
+    /// <c>#include "file.glsl"</c> are replaced by that file's text (GLSL has no include of its own),
+    /// so shaders can share code such as the colour maps.
+    /// </summary>
+    public static string Load(string fileName) => ExpandIncludes(LoadRaw(fileName), fileName, 0);
+
+    private static string ExpandIncludes(string source, string fileName, int depth)
+    {
+        if (depth > 8)
+            throw new InvalidOperationException($"Shader includes nested too deeply at '{fileName}'.");
+        return IncludeLine.Replace(source, m => ExpandIncludes(LoadRaw(m.Groups[1].Value), m.Groups[1].Value, depth + 1));
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex IncludeLine =
+        new(@"^[ \t]*#include[ \t]+""([^""]+)""[ \t]*\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);
+
+    private static string LoadRaw(string fileName)
     {
 #if DEBUG
         string? diskPath = TryFindOnDisk(fileName);
