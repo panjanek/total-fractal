@@ -1,0 +1,33 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-ghost-dying",
+  "description": "A cubic attractor dying: pushed along -a1 past its crisis, from a median escape of 2000 steps to 60. For cubic maps the push is measured only over start points in the attractor's basin.",
+  "mode": "ghost",
+  "duration": 8,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att7",
+      "coeffs": [-0.163048971, -0.272890926, -1.09088541, 0.736644214, 0.038099949, 0.464475831, 0.125327184, 0.900001532, -0.445004895, 0.274971794, 1.01144456, 0.998748531, 0.418188696, -0.459274359, -0.002695498, 0.741363377, 0.793286625, 0.447760899, -1.0665038, -0.042258749]
+    }
+  },
+  "ghost": {
+    "along": "-a1",
+    "escape": {
+      "keys": [
+        [
+          0,
+          2000
+        ],
+        [
+          7,
+          60
+        ]
+      ],
+      "ease": "spline"
+    }
+  },
+  "post": {
+    "fadeOut": 1
+  }
+}

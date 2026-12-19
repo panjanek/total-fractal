@@ -33,6 +33,10 @@ public sealed class TakeRecipe
     [SchemaEnum("escape", "orbits", "slice", "lyapunov", "ghost", "basins")] // the registered view modes (Modes.ViewModes)
     public string Mode { get; set; } = "";
 
+    [Description("The family of maps the take moves through: 'quadratic' (12 coefficients a1..a12) or 'cubic' (20: a13..a20 add the x^3, x^2 y, x y^2, y^3 terms of x' and y'). Quadratic keys and presets in a cubic take become cubic maps with those terms 0, so a cubic take can start from the quadratic library and grow cubic terms. Default: the family of the keys.")]
+    [SchemaEnum("quadratic", "cubic")]
+    public string? Family { get; set; }
+
     [Description("Length of the take in seconds.")]
     public double Duration { get; set; } = 30;
 
@@ -341,7 +345,7 @@ public sealed class PlaneSpec
     [Description("Half-height of the auto camera, in coefficient units. Default 1.2 (slice) or 0.3 (lyapunov). camera.zoom scales it.")]
     public double? Span { get; set; }
 
-    [Description("Start point [x, y] of every map's orbit. Default: each map's critical point (z = 0 for z^2 + c, as in the Mandelbrot set; the centre of the det J = 0 conic in general).")]
+    [Description("Start point [x, y] of every map's orbit. Default: each map's critical point (z = 0 for z^2 + c, as in the Mandelbrot set; the centre of the det J = 0 conic for quadratic maps; for cubic maps a stationary point of det J found by Newton's method from that centre and from the origin, z = 0 for z^3 + c).")]
     public double[]? Start { get; set; }
 }
 

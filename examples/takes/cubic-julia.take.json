@@ -1,0 +1,58 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-julia",
+  "description": "Julia sets of z^3 + c, three-fold symmetric: a journey through four values of c just inside the cubic Multibrot set's main component, resting on the first, third and last. Cubic family; base z3, c = a1 + i a7. dead is lowered to 0.1: cubic Julia sets score lower than quadratic ones (0.3-0.4), and at 0.2 the waypoint repair chased Cantor dust outside the set.",
+  "mode": "escape",
+  "family": "cubic",
+  "duration": 14,
+  "seed": 4,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "keys": [
+      {
+        "id": "c15",
+        "set": {
+          "a1": 0.4167,
+          "a7": 0.0207
+        },
+        "hold": 1.5
+      },
+      {
+        "id": "c60",
+        "set": {
+          "a1": 0.4557,
+          "a7": 0.485
+        }
+      },
+      {
+        "id": "c100",
+        "set": {
+          "a1": -0.1851,
+          "a7": 0.7036
+        },
+        "hold": 2
+      },
+      {
+        "id": "c140",
+        "set": {
+          "a1": -0.5168,
+          "a7": 0.2079
+        },
+        "hold": 1.5
+      }
+    ],
+    "dead": 0.1
+  },
+  "look": {
+    "palette": "inferno"
+  },
+  "post": {
+    "fadeIn": 0.5,
+    "fadeOut": 1
+  }
+}

@@ -30,6 +30,13 @@ public sealed class PathFile
     [JsonIgnore]
     public ViewMode Mode => ViewModes.Get(Panel);
 
+    /// <summary>
+    /// The map family of the frames ("cubic"); written by <see cref="Save"/> for families other than quadratic
+    /// only, so quadratic files are unchanged. On load it must match the frames; files without it take the
+    /// family of their frames' coefficient count.
+    /// </summary>
+    public string? Family { get; set; }
+
     public RenderSettings Render { get; set; } = new();
 
     /// <summary>Sampling and tone map of the orbit view (orbit paths only).</summary>
@@ -63,6 +70,8 @@ public sealed class PathFile
         string? dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
+        MapFamily? family = Frames.Count > 0 ? MapFamily.TryForCount(Frames[0].Coeffs.Length) : null;
+        Family = family is null || family == MapFamily.Quadratic ? null : family.Name;
         File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
     }
 
@@ -95,6 +104,8 @@ public sealed class PathFile
             if (f.Mix != null && (f.Mix.Coeffs?.Length != count || f.Mix.View is not { Length: 3 }))
                 throw new CliException($"{path}: frame {i}'s mix needs {count} coeffs (as frame 0) and a 3-number view.");
         }
+        if (p.Family != null && MapFamily.TryByName(p.Family)?.Count != p.Frames[0].Coeffs.Length)
+            throw new CliException($"{path}: family '{p.Family}', but the frames have {p.Frames[0].Coeffs.Length} coefficients.");
         if (p.Plane is { } pl && (pl.U.Length != p.Frames[0].Coeffs.Length || pl.V.Length != pl.U.Length))
             throw new CliException($"{path}: the plane's directions need as many components as the frames have coefficients.");
         return p;

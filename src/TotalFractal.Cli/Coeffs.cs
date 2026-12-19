@@ -9,9 +9,14 @@ namespace TotalFractal.Cli;
 /// </summary>
 public static class Coeffs
 {
+    /// <summary>Names <see cref="Parse"/> takes instead of numbers.</summary>
+    public static readonly string[] Presets = { "z2", "z3", "identity" };
+
+    public static bool IsPreset(string s) => s.Trim().ToLowerInvariant() is "z2" or "example" or "z3" or "identity";
+
     /// <summary>
     /// "a1,...,aN" (invariant-culture floats, N = 12 or 20) or a preset name: "z2" (z^2 + c, c = 0 - the
-    /// GUI default) or "identity".
+    /// GUI default), "z3" (z^3 + c, c = 0, cubic) or "identity".
     /// </summary>
     public static PolyMap Parse(string s, string what = "--coeffs")
     {
@@ -20,6 +25,8 @@ public static class Coeffs
             case "z2":
             case "example":
                 return PolyMap.Example;
+            case "z3":
+                return PolyMap.Z3;
             case "identity":
                 return PolyMap.Identity;
         }

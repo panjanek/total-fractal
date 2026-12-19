@@ -1,0 +1,23 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-walk",
+  "description": "Orbit view of a cubic strange attractor (sprott3 search, 94% of its neighbours at distance 0.15 are still attractors), walking through the 20-coefficient space.",
+  "mode": "orbits",
+  "duration": 10,
+  "seed": 2,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "sprott3-3-103155",
+      "coeffs": [-0.830583177, 0.98006544, -0.872387842, 1.143380266, 0.000447995, 0.6534267, -0.432138238, -0.191148889, -0.747663694, -0.228316017, 1.065396654, -0.173097125, -0.587695096, 0.470265298, -0.027749545, 0.351591127, 0.595093285, 0.104503256, 0.030674301, 0.079548552]
+    },
+    "speed": 0.15
+  },
+  "look": {
+    "palette": "ember"
+  },
+  "post": {
+    "fadeIn": 0.5,
+    "fadeOut": 1
+  }
+}

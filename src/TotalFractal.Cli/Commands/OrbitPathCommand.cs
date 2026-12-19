@@ -40,6 +40,7 @@ public static class OrbitPathCommand
         OrbitSettings os = OrbitOutput.ReadOverrides(a, new OrbitSettings());
         string outPath = a.Str("out", "path.json");
         string? saveRecipe = a.Str("save-recipe");
+        string? family = a.Str("family");
         a.EnsureAllUsed();
 
         if (frames < 2)
@@ -54,6 +55,7 @@ public static class OrbitPathCommand
         var recipe = new TakeRecipe
         {
             Mode = "orbits",
+            Family = family,
             Duration = frames / fps,
             Fps = fps,
             Aspect = aspectArg,

@@ -1,0 +1,45 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-odd-basins",
+  "description": "Basins of an odd cubic map (linear and cubic terms only, f(-z) = -f(z), so every picture is point-symmetric): two mirror-image cycles and a fixed point. The keyframes move three linear terms; the 4-cycles become 8-cycles, merge into 2-cycles and come back.",
+  "mode": "basins",
+  "duration": 8,
+  "seed": 5,
+  "motion": {
+    "type": "keyframes",
+    "base": {
+      "id": "odd3142",
+      "coeffs": [0.0, -0.954414288, 0.201708233, 0.0, 0.0, 0.0, 0.0, -0.967242151, 1.09509947, 0.0, 0.0, 0.0, 1.04305713, -0.229203569, -0.422581435, -0.508311582, 0.104823289, 0.487994762, 1.16268041, -0.489899766]
+    },
+    "dims": [
+      "a2",
+      "a8",
+      "a9"
+    ],
+    "keys": [
+      {
+        "id": "odd3142",
+        "coeffs": [0.0, -0.954414288, 0.201708233, 0.0, 0.0, 0.0, 0.0, -0.967242151, 1.09509947, 0.0, 0.0, 0.0, 1.04305713, -0.229203569, -0.422581435, -0.508311582, 0.104823289, 0.487994762, 1.16268041, -0.489899766],
+        "hold": 1
+      },
+      {
+        "id": "doubled",
+        "set": {
+          "a2": -1.03
+        }
+      },
+      {
+        "id": "two-cycles",
+        "set": {
+          "a8": -0.86,
+          "a9": 1.15
+        }
+      },
+      {
+        "id": "odd3142-back",
+        "coeffs": [0.0, -0.954414288, 0.201708233, 0.0, 0.0, 0.0, 0.0, -0.967242151, 1.09509947, 0.0, 0.0, 0.0, 1.04305713, -0.229203569, -0.422581435, -0.508311582, 0.104823289, 0.487994762, 1.16268041, -0.489899766],
+        "hold": 1
+      }
+    ]
+  }
+}

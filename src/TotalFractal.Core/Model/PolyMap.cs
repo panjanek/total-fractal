@@ -30,6 +30,16 @@ public sealed class PolyMap
     /// </summary>
     public static PolyMap Example => FromArray(new float[] { 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 2, 0 });
 
+    /// <summary>
+    /// The complex cubing map z' = z^3 + c (c = a1 + i*a7), a cubic map:
+    ///   x' = x^3 - 3 x y^2 + a1,  y' = 3 x^2 y - y^3 + a7  -> a13 = 1, a15 = -3, a18 = 3, a20 = -1, rest 0.
+    /// Its a1-a7 plane is the cubic Multibrot set (two lobes), its Julia sets have three-fold symmetry.
+    /// </summary>
+    public static PolyMap Z3 => FromArray(new float[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, -3, 0, 0, 3, 0, -1 });
+
+    /// <summary>This map as a map of <paramref name="family"/> (zeros for the terms it lacks).</summary>
+    public PolyMap Lift(MapFamily family) => family == Family ? this : FromArray(family.Lift(ToDoubles()));
+
     /// <summary>A map from its coefficients a1..aN (0-based array order); the count picks the family.</summary>
     public static PolyMap FromArray(IReadOnlyList<float> a) => new(a.ToArray());
 

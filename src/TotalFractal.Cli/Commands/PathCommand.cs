@@ -53,6 +53,7 @@ public static class PathCommand
         };
         string outPath = a.Str("out", "path.json");
         string? saveRecipe = a.Str("save-recipe");
+        string? family = a.Str("family");
         a.EnsureAllUsed();
 
         if (o.Frames < 2)
@@ -80,6 +81,7 @@ public static class PathCommand
         var recipe = new TakeRecipe
         {
             Mode = "escape",
+            Family = family,
             Duration = o.Frames / o.Fps,
             Fps = o.Fps,
             Aspect = aspectArg,

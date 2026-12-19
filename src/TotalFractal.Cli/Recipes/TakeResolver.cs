@@ -181,7 +181,7 @@ public static class TakeResolver
         BakeInputs inputs = mode.Motions.Inputs(r);
         float aspect = RecipeFile.ParseAspect(r.Aspect);
         int frames = (int)Math.Round(r.Duration * r.Fps);
-        var lookup = new KeyLookup(baseDir, m.Candidates);
+        var lookup = new KeyLookup(baseDir, m.Candidates, MapFamily.TryByName(r.Family));
         bool curve = m.Type == "curve";
         KeySpec? baseSpec = m.Base ?? (curve ? mode.Motions.DefaultCurveBase : null);
         double[]? baseCoeffs = baseSpec is null ? null : lookup.Coeffs(baseSpec, "motion.base", null);
@@ -201,11 +201,16 @@ public static class TakeResolver
         }).ToList();
         CheckPins(r, keys);
 
-        // One map family per take: the keys and the base have the same number of coefficients.
+        // One map family per take: the keys and the base have the same number of coefficients (with a
+        // recipe family, the lookup has lifted them to it). Lifted keys are longer, so a cubic take's bake
+        // hash differs from its quadratic twin's without a family field in the spec.
         IEnumerable<int> counts = keys.Select(k => k.Coeffs.Length);
         if (baseCoeffs is not null)
             counts = counts.Append(baseCoeffs.Length);
-        int count = Coeffs.SameCount(counts, "motion");
+        if (counts.Distinct().Count() > 1)
+            throw new CliException($"motion: the keys mix map families ({string.Join(" and ", counts.Distinct().Select(n => MapFamily.ForCount(n).Name))}); " +
+                                   $"set the family to {MapFamily.ForCount(counts.Max()).Name} (\"family\" in a recipe, --family for path) to lift the others to it.");
+        int count = Coeffs.SameCount(counts, "motion", MapFamily.TryByName(r.Family)?.Count ?? MapFamily.Quadratic.Count);
         if (dims?.FirstOrDefault(i => i >= count, -1) is int bad and >= 0)
             throw new CliException($"motion.dims: a{bad + 1}, but the take's maps have only {count} coefficients (a1..a{count}).");
 
@@ -322,6 +327,8 @@ public static class TakeResolver
         if (Math.Round(r.Duration * r.Fps) < 2)
             throw new CliException("A take needs at least 2 frames (duration x fps).");
         RecipeFile.ParseAspect(r.Aspect);
+        if (r.Family != null && MapFamily.TryByName(r.Family) is null)
+            throw new CliException($"family must be one of: {MapFamily.NamesText} (got '{r.Family}').");
 
         MotionSpec m = r.Motion;
         IReadOnlyDictionary<string, string[]> types = mode.Motions.Types;
@@ -515,7 +522,8 @@ public static class TakeResolver
     }
 
     /// <summary>Key references: "file#id", bare ids (motion.candidates), presets and coefficient lists.</summary>
-    private sealed class KeyLookup(string baseDir, string? candidates)
+    /// <summary>Looks up keys; with a <paramref name="family"/>, lifts each to it (a quadratic key in a cubic take).</summary>
+    private sealed class KeyLookup(string baseDir, string? candidates, MapFamily? family)
     {
         private readonly Dictionary<string, Dictionary<string, double[]>> _files = new(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, double[]>? _default;
@@ -547,6 +555,13 @@ public static class TakeResolver
             }
             else
                 c = Lookup(k, what);
+            if (family is not null && c.Length != family.Count)
+            {
+                if (c.Length > family.Count)
+                    throw new CliException($"{what}: a {MapFamily.ForCount(c.Length).Name} map ({c.Length} coefficients) in a {family.Name} take; " +
+                                           $"set family to {MapFamily.ForCount(c.Length).Name}.");
+                c = family.Lift(c);
+            }
             if (k.Set is null)
                 return c;
             c = (double[])c.Clone();
@@ -554,7 +569,7 @@ public static class TakeResolver
             {
                 int i = Dims(new List<string> { name })[0];
                 if (i >= c.Length)
-                    throw new CliException($"{what}: set {name}, but the map has only {c.Length} coefficients (a1..a{c.Length}).");
+                    throw new CliException($"{what}: set {name}, but the map has only {c.Length} coefficients (a1..a{c.Length})" + (c.Length < MapFamily.MaxCount ? "; set the family to cubic (\"family\" in a recipe, --family for path) to lift it." : "."));
                 c[i] = v;
             }
             return c;
@@ -569,7 +584,7 @@ public static class TakeResolver
             int hash = s.LastIndexOf('#');
             if (hash >= 0)
                 return Find(File(s[..hash], what), s[(hash + 1)..], s[..hash], what);
-            if (s.Contains(',') || s.ToLowerInvariant() is "z2" or "example" or "identity")
+            if (s.Contains(',') || TotalFractal.Cli.Coeffs.IsPreset(s))
                 return TotalFractal.Cli.Coeffs.Parse(s, what).ToArray().Select(ToDouble).ToArray();
             if (candidates is null)
                 throw new CliException($"{what}: '{s}' is a bare id - set motion.candidates, or write it as \"file.csv#{s}\".");

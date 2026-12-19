@@ -30,6 +30,14 @@
       ],
       "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set) or \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), \u0027ghost\u0027 (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape), \u0027basins\u0027 (every start point coloured by the attractor its orbit settles on: attracting cycles, the strange attractor, or escape)."
     },
+    "family": {
+      "type": "string",
+      "enum": [
+        "quadratic",
+        "cubic"
+      ],
+      "description": "The family of maps the take moves through: \u0027quadratic\u0027 (12 coefficients a1..a12) or \u0027cubic\u0027 (20: a13..a20 add the x^3, x^2 y, x y^2, y^3 terms of x\u0027 and y\u0027). Quadratic keys and presets in a cubic take become cubic maps with those terms 0, so a cubic take can start from the quadratic library and grow cubic terms. Default: the family of the keys."
+    },
     "duration": {
       "type": "number",
       "description": "Length of the take in seconds.",
@@ -1264,7 +1272,7 @@
           "items": {
             "type": "number"
           },
-          "description": "Start point [x, y] of every map\u0027s orbit. Default: each map\u0027s critical point (z = 0 for z^2 \u002B c, as in the Mandelbrot set; the centre of the det J = 0 conic in general)."
+          "description": "Start point [x, y] of every map\u0027s orbit. Default: each map\u0027s critical point (z = 0 for z^2 \u002B c, as in the Mandelbrot set; the centre of the det J = 0 conic for quadratic maps; for cubic maps a stationary point of det J found by Newton\u0027s method from that centre and from the origin, z = 0 for z^3 \u002B c)."
         }
       },
       "additionalProperties": false,

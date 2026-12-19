@@ -6,8 +6,9 @@ using TotalFractal.Rendering;
 namespace TotalFractal.Cli.Commands;
 
 /// <summary>
-/// tfractal search: sample the 12-D coefficient space of quadratic maps, auto-frame and score every sample
-/// on the GPU, write all of them to candidates.csv (best first) and the best ones to a contact sheet with IDs.
+/// tfractal search: sample the coefficient space of quadratic (12-D) or cubic (20-D) maps, auto-frame and score
+/// every sample on the GPU, write all of them to candidates.csv (best first) and the best ones to a contact
+/// sheet with IDs.
 /// </summary>
 public static class SearchCommand
 {
@@ -18,9 +19,14 @@ public static class SearchCommand
             return AttractorSearchCommand.Run(a);
         if (mode != "escape")
             throw new CliException("--mode must be escape (default) or attractor.");
-        string[] priors = a.Str("prior", "sprott").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        MapFamily? family = Family(a);
+        string[] priors = a.Str("prior", Priors.Default(family ?? MapFamily.Quadratic))
+                           .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (string p in priors)
             Priors.Validate(p);
+        family ??= Priors.FamilyOf(priors[0]);
+        if (priors.FirstOrDefault(p => Priors.FamilyOf(p) != family) is { } other)
+            throw new CliException($"--prior {other} samples {Priors.FamilyOf(other).Name} maps; a search writes maps of one family ({family.Name}).");
         int n = a.Int("n", 5000);
         int seed = a.Int("seed", 1);
         int maxIter = a.Int("maxiter", 2000);
@@ -62,7 +68,7 @@ public static class SearchCommand
 
         int good = results.Count(r => r.Score > 0.3f);
         int julia = results.Count(r => r.Score > 0.3f && r.Metrics.Family == "julia");
-        Console.WriteLine($"{n} samples ({string.Join("+", priors)}), {good} scored > 0.3 ({100.0 * good / n:F1}%: " +
+        Console.WriteLine($"{n} {(family == MapFamily.Quadratic ? "" : family.Name + " ")}samples ({string.Join("+", priors)}), {good} scored > 0.3 ({100.0 * good / n:F1}%: " +
                           $"{julia} julia, {good - julia} halo) in {sw.Elapsed.TotalSeconds:F1}s");
         Console.WriteLine($"wrote {csv}");
 
@@ -83,6 +89,13 @@ public static class SearchCommand
             Console.WriteLine($"wrote {sheet} (top {top.Count}; pick IDs for 'tfractal path --keys ...')");
         }
         return 0;
+    }
+
+    /// <summary>--family quadratic|cubic, or null when not given.</summary>
+    public static MapFamily? Family(CliArgs a)
+    {
+        string? s = a.Str("family");
+        return s is null ? null : MapFamily.TryByName(s) ?? throw new CliException($"--family must be one of: {MapFamily.NamesText}.");
     }
 
     private static IEnumerable<int> Interleave(List<int> a, List<int> b)

@@ -1,0 +1,28 @@
+{
+  "$schema": "./tfractal.take.schema.json",
+  "name": "cubic-lift",
+  "description": "A quadratic attractor grows cubic terms: a tour from a quadratic map (12 numbers, lifted to a cubic map with zero cubic terms by family: cubic) to a cubic variant of it found by 'search --mode attractor --prior lift'.",
+  "mode": "orbits",
+  "family": "cubic",
+  "duration": 8,
+  "seed": 1,
+  "motion": {
+    "type": "tour",
+    "keys": [
+      {
+        "id": "quadratic",
+        "coeffs": [-0.396644606, -1.065259129, 0.415093184, 1.198103312, -0.532708282, 1.046363547, 0.247387046, -0.304826898, -1.149278983, 0.707333167, -0.038923428, 0.899816166]
+      },
+      {
+        "id": "lift-1-15055",
+        "coeffs": [-0.396644606, -1.065259129, 0.415093184, 1.198103312, -0.532708282, 1.046363547, 0.247387046, -0.304826898, -1.149278983, 0.707333167, -0.038923428, 0.899816166, 0.088325385, 0.092983636, -0.152135647, 0.004958157, -0.032772803, 0.007496159, -0.023452883, -0.116507848]
+      }
+    ]
+  },
+  "look": {
+    "palette": "ice"
+  },
+  "post": {
+    "fadeOut": 1
+  }
+}

@@ -51,6 +51,27 @@ public sealed class MapFamily
     /// <summary>The family of a coefficient vector.</summary>
     public static MapFamily Of(IReadOnlyCollection<double> a) => ForCount(a.Count);
 
+    /// <summary>The family named <paramref name="name"/> ("quadratic", "cubic"; case ignored), or null.</summary>
+    public static MapFamily? TryByName(string? name)
+        => All.FirstOrDefault(f => string.Equals(f.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>"quadratic, cubic", for messages.</summary>
+    public static string NamesText => string.Join(", ", All.Select(f => f.Name));
+
+    /// <summary>
+    /// <paramref name="a"/> as a map of this family: the same map, with zeros for the higher-degree terms it
+    /// lacks. A map of a higher family than this one cannot be lowered (ArgumentException).
+    /// </summary>
+    public double[] Lift(IReadOnlyList<double> a)
+    {
+        if (a.Count > Count)
+            throw new ArgumentException($"A {ForCount(a.Count).Name} map is not a {Name} map.", nameof(a));
+        var r = new double[Count];
+        for (int i = 0; i < a.Count; i++)
+            r[i] = a[i];
+        return r;
+    }
+
     /// <summary>"12 (quadratic) or 20 (cubic) coefficients", for messages.</summary>
     public static string CountsText => string.Join(" or ", All.Select(f => $"{f.Count} ({f.Name})")) + " coefficients";
 

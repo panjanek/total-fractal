@@ -18,9 +18,17 @@ x' += a13 x^3 + a14 x^2 y + a15 x y^2 + a16 y^3
 y' += a17 x^3 + a18 x^2 y + a19 x y^2 + a20 y^3
 ```
 
+(a13 = 1, a15 = -3, a18 = 3, a20 = -1 is z^3 + c, the preset `z3`.)
+
 The number of coefficients names the map's family (12 quadratic, 20 cubic). Wherever the CLI takes
 coefficients (`--coeffs`, key files, recipe keys, path files, CSV files), it accepts either family, one
-family per take or path. Searches and presets are quadratic.
+family per take or path:
+- A recipe's `"family": "cubic"` (or `path --family cubic`) lifts quadratic keys and presets to cubic maps
+  with zero cubic terms, so a take can start on a quadratic attractor and grow cubic terms
+  (`examples/takes/cubic-lift.take.json`). Without it the keys must all be of one family, which is then the
+  take's family. Path files record `"family"` (absent = quadratic).
+- `search --family cubic` and `search --mode attractor --family cubic` sample cubic maps (see their
+  sections). The GUI is quadratic.
 
 ## Projects (`src/`)
 
@@ -42,7 +50,7 @@ step and Jacobian on the CPU. `Shaders/map.glsl` is the same step and Jacobian o
 term order. The shader loader defines `MAP_N` and `MAP_DEGREE` in front of it, and `FamilyPrograms`
 builds each shader once per family it is used with. A quadratic program does the same arithmetic, in the
 same order, as before families existed. Smooth escape counts divide by log(degree). Slice and Lyapunov views of cubic
-maps start from the critical point of the map's quadratic part.
+maps start from a critical point found by Newton's method (see [Parameter planes](#parameter-planes-slice-and-lyapunov-videos)).
 
 Build: `dotnet build src/TotalFractal.sln -c Release`. The CLI lands in
 `src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe` (or use
@@ -73,7 +81,16 @@ them), `bench` (render timings).
 
 - **Search priors.** The GUI slider range [-10, 10] is almost entirely dead (every pixel escapes at
   once). `sprott` (all coefficients in [-1.2, 1.2]) and `nearz2` (z^2 + c with perturbed coefficients)
-  give roughly 8-12% interesting samples.
+  give roughly 8-12% interesting samples. Cubic priors (`--family cubic` defaults to all three; about
+  11% score above 0.3):
+  - `nearz3` is z^3 + c perturbed: dendritic, three-armed sets;
+  - `sprott3` is a1..a12 in [-1.2, 1.2] with cubic terms in [-0.6, 0.6];
+  - `odd3` has only linear and cubic terms (f(-z) = -f(z)), giving point-symmetric sets.
+
+  The scorer needs no retuning for cubic maps, with one exception. Cubic Julia sets score lower than
+  quadratic ones (0.3-0.4), while Cantor dust outside the set can score 0.9 as halo. A keyframe take
+  through cubic Julia sets should set `dead` to 0.1, or the waypoint repair chases the dust
+  (`examples/takes/cubic-julia.take.json`).
 - **Scoring** runs on a small 160x90 escape-count image in each map's own auto-framed view and
   recognises two families: *julia* (a bounded set with a fractal boundary, by box-counting dimension)
   and *halo* (no bounded set but fractal slow-escape bands, e.g. island chains). Smooth blobs, empty
@@ -148,6 +165,15 @@ tfractal render --panel orbits --coeffs a1,...,a12 --width 1920 --height 1080 --
   "sheets". `robust` is the share of random neighbours at distance 0.15 that are still good attractors
   (computed for the top 500); `--rank robust` sorts by it. Robust attractors allow longer walks and
   larger loops. Coefficient sets from the escape view are a poor source: their orbits are rarely chaotic.
+- **Cubic attractors** (`--family cubic`, `--prior`):
+
+  | Prior | Samples | Chaotic | Notes |
+  |---|---|---|---|
+  | `sprott3` (default) | a1..a12 in ±range, cubic terms in ±`--cubic-range` (range/2) | ~1.6% | 77% escape |
+  | `odd3` | linear and cubic terms only | ~0.7% | point-symmetric; 71% settle on points or cycles, good for basins |
+  | `lift` | each of the top `--library-top` (500) attractors of a quadratic `--library attractors.csv`, plus cubic terms in ±0.2 | ~34% | cubic variants of known attractors |
+
+  Ids are `<prior>-<seed>-<n>` (`att-...` for the quadratic `sprott`).
 - **Paths.** Attractors are islands in coefficient space: a straight line between two of them stays
   chaotic only ~15% of the way. So paths stay local and switch attractors with dissolves:
   - `walk`: a momentum random walk (`--step 0.005` coefficient units per frame). It turns away from
@@ -203,7 +229,10 @@ trails along which they escape.
   `escape` steps (300). Higher is closer to the crisis and looks more like the attractor; lower is
   further past it, fainter, with more escape trails. `auto` picks whichever of +-a1, +-a7 reaches a
   crisis soonest (preferring directions where at least 75% of the starting points escape). A fixed
-  `push` (in coefficient units) replaces the search.
+  `push` (in coefficient units) replaces the search. For cubic maps the median counts only the
+  starting points that stay bounded before the push (the attractor's basin). Cubic basins are thin,
+  and the points outside them escape in a few steps at any push, so without this the search stopped at
+  a push of 0 (`examples/takes/cubic-ghost-dying.take.json`).
 - **What is drawn.** Seeds start uniformly over the living attractor's frame (x 1.5). Each orbit is run
   to its escape (|z|^2 > 1e4, at most `maxIter` 3000 steps); orbits that leave before `minEscape` (20)
   are dropped, and the rest are run again and every position until the escape is splatted. Orbits
@@ -270,6 +299,15 @@ tfractal render --panel lyapunov --coeffs a1,...,a12 --axes a4,a10 --span 0.6 --
   the conic's centre. For z^2 + c that is z = 0 (the Mandelbrot convention), and for z^2 + bz + c it
   is -b/2. The GUI's coefficients panel now starts there too; it used z = 0, which left panels black
   for pairs that keep a1 and a7 at 0 (the origin is then a fixed point of every map).
+
+  For cubic maps det J is a quartic, with up to nine stationary points, and every pixel searches for
+  one with Newton's method on grad det J = 0. It runs 12 steps, each at most 0.5 long. It starts from
+  the quadratic part's conic centre and from the origin, and keeps the end point where |det J| is
+  smaller (end points beyond |z| = 10 do not count).
+  - For z^3 + c and odd maps the start point is z = 0, which makes the a1/a7 slice of `z3` the cubic
+    Multibrot set (`examples/takes/cubic-multibrot-turn.take.json`).
+  - Starting from the conic centre alone, some maps near z^3 + c ended on far stationary points, and
+    their slices came out empty.
 - **Motions:** every family works.
   - `keyframes` run at constant parameter speed (the escape score's pacing and repair don't apply to
     a plane), with pins, holds and eases.
@@ -402,15 +440,16 @@ A minimal recipe:
 
 ### Recipe reference
 
-Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov` | `basins`), `duration` (s, 30), `fps` (30),
+Top level: `mode` (`escape` | `orbits` | `ghost` | `slice` | `lyapunov` | `basins`), `family` (`quadratic` |
+`cubic`; default the keys' family), `duration` (s, 30), `fps` (30),
 `aspect` (`"16:9"`), `seed` (motion seed), `motion`, `camera`, `look`, `render`, `post`, `ghost` (ghost),
 `plane` (slice and lyapunov), and optional `name`, `description`, `$schema`.
 
 **Keys** (in `motion.keys` or `motion.start`) are one of:
 - `"file.csv#id"`: a candidate from `search` (escape) or `search --mode attractor` (orbits), relative to the recipe;
 - a bare id, with `motion.candidates` naming the file(s);
-- a preset (`"z2"`) or 12 (quadratic) or 20 (cubic) comma-separated numbers; all keys of a take are
-  maps of one family;
+- a preset (`"z2"`, `"z3"`, `"identity"`) or 12 (quadratic) or 20 (cubic) comma-separated numbers; all
+  keys of a take are maps of one family, unless top-level `family` lifts them;
 - an object `{ "id", "ref" or "coeffs", "set", "t", "hold", "ease", "view" }`:
   - `t` pins the time and `view` adds a camera key;
   - `set` overrides single coefficients, e.g. `{ "a1": -0.75, "a7": 0.1 }`, on top of `ref`/`coeffs`, or on

@@ -98,11 +98,70 @@ public sealed class CoefficientPlane
     }
 
     /// <summary>
-    /// Centre of the critical conic det J = 0 of map <paramref name="a"/>: the start point of every pixel's
-    /// orbit (critical.glsl does the same per pixel on the GPU). (0, 0) for z^2 + c. Maps of higher degree use
-    /// the conic of their quadratic part, as critical.glsl does.
+    /// Centre of the critical curve det J = 0 of map <paramref name="a"/>, where grad det J = 0: the start point
+    /// of every pixel's orbit (critical.glsl does the same per pixel on the GPU). (0, 0) for z^2 + c and z^3 + c.
+    /// For a quadratic map the closed-form centre of the conic. For a cubic map Newton's method from the centre
+    /// of its quadratic part's conic and from the origin; of the two end points in |z| &lt; 10 the one where
+    /// |det J| is smaller (else the quadratic part's centre).
     /// </summary>
     public static (double x, double y) CriticalPoint(IReadOnlyList<double> a)
+    {
+        (double x0, double y0) = ConicCentre(a);
+        if (a.Count <= MapFamily.Quadratic.Count)
+            return (x0, y0);
+        var za = StationaryPoint(a, x0, y0);
+        var zb = StationaryPoint(a, 0, 0);
+        bool oka = za.x * za.x + za.y * za.y < 100, okb = zb.x * zb.x + zb.y * zb.y < 100; // also false for NaN
+        if (okb && (!oka || AbsDetJacobian(a, zb) < AbsDetJacobian(a, za)))
+            return zb;
+        return oka ? za : (x0, y0);
+    }
+
+    private static double AbsDetJacobian(IReadOnlyList<double> a, (double x, double y) z)
+    {
+        MapFamily.Jacobian(a as double[] ?? a.ToArray(), z.x, z.y, out double j11, out double j12, out double j21, out double j22);
+        return Math.Abs(j11 * j22 - j12 * j21);
+    }
+
+    /// <summary>Newton's method for grad det J = 0 from (x, y): 12 steps, each at most 0.5 long.</summary>
+    private static (double x, double y) StationaryPoint(IReadOnlyList<double> a, double x, double y)
+    {
+        for (int k = 0; k < 12; k++)
+        {
+            Jet j11 = Jet.Entry(a[1], 2 * a[3], a[4], 3 * a[12], 2 * a[13], a[14], x, y);
+            Jet j12 = Jet.Entry(a[2], a[4], 2 * a[5], a[13], 2 * a[14], 3 * a[15], x, y);
+            Jet j21 = Jet.Entry(a[7], 2 * a[9], a[10], 3 * a[16], 2 * a[17], a[18], x, y);
+            Jet j22 = Jet.Entry(a[8], a[10], 2 * a[11], a[17], 2 * a[18], 3 * a[19], x, y);
+            Jet d1 = j11 * j22, d2 = j12 * j21;
+            double gx = d1.X - d2.X, gy = d1.Y - d2.Y;
+            double hxx = d1.XX - d2.XX, hxy = d1.XY - d2.XY, hyy = d1.YY - d2.YY;
+            double det = hxx * hyy - hxy * hxy;
+            if (!(Math.Abs(det) > 1e-7 * (hxx * hxx + hxy * hxy + hyy * hyy)))
+                break;
+            double sx = (hyy * gx - hxy * gy) / det, sy = (hxx * gy - hxy * gx) / det;
+            double l = Math.Sqrt(sx * sx + sy * sy), f = l > 0.5 ? 0.5 / l : 1;
+            x -= f * sx;
+            y -= f * sy;
+        }
+        return (x, y);
+    }
+
+    /// <summary>A polynomial's value at a point with its first and second derivatives (for Newton on grad det J).</summary>
+    private readonly record struct Jet(double V, double X, double Y, double XX, double XY, double YY)
+    {
+        /// <summary>c + p x + q y + r x^2 + s x y + t y^2 at (x, y).</summary>
+        public static Jet Entry(double c, double p, double q, double r, double s, double t, double x, double y)
+            => new(c + p * x + q * y + r * x * x + s * x * y + t * y * y, p + 2 * r * x + s * y, q + s * x + 2 * t * y, 2 * r, s, 2 * t);
+
+        public static Jet operator *(Jet f, Jet g)
+            => new(f.V * g.V, f.X * g.V + f.V * g.X, f.Y * g.V + f.V * g.Y,
+                   f.XX * g.V + 2 * f.X * g.X + f.V * g.XX,
+                   f.XY * g.V + f.X * g.Y + f.Y * g.X + f.V * g.XY,
+                   f.YY * g.V + 2 * f.Y * g.Y + f.V * g.YY);
+    }
+
+    /// <summary>Centre of the conic det J = 0 of the map's quadratic part (closed form; the origin if it has none).</summary>
+    private static (double x, double y) ConicCentre(IReadOnlyList<double> a)
     {
         double c11 = a[1], p11 = 2 * a[3], q11 = a[4];
         double c12 = a[2], p12 = a[4], q12 = 2 * a[5];

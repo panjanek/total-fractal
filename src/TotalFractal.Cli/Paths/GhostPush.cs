@@ -13,6 +13,11 @@ public readonly record struct GhostFit(double Push, double Median, double Escape
 /// attractor (a boundary crisis): orbits started over the attractor's frame escape, but only after a
 /// median of about <c>target</c> steps, tracing the attractor's ghost meanwhile. Escape times come
 /// from <see cref="EscapeBatchEvaluator"/>: 64 pushes per dispatch, a 64x36 grid of start points each.
+/// For cubic maps only start points in the attractor's basin count - those that stay bounded at push 0:
+/// cubic attractors have thin basins, and start points outside them escape in a few steps at any push,
+/// which made the median look like a crisis before any push. Quadratic maps count every point, as they
+/// always have (their basins mostly cover the frame; where they don't, the push would move by a few per
+/// cent and every existing ghost take with it). One family per take, so the rule never switches mid-take.
 /// </summary>
 public sealed class GhostPush : IDisposable
 {
@@ -25,6 +30,12 @@ public sealed class GhostPush : IDisposable
 
     private readonly EscapeBatchEvaluator _ev;
     private readonly double _target;
+
+    // The basin mask of the last map measured (start points bounded at push 0), null = every point.
+    private double[]? _maskMap;
+    private Vector4 _maskRect;
+    private int _maskCap;
+    private bool[]? _mask;
 
     /// <param name="target">Median escape steps wanted.</param>
     public GhostPush(double target)
@@ -44,11 +55,33 @@ public sealed class GhostPush : IDisposable
         var rect = new Vector4((float)box.Cx - hw, (float)box.Cy - hh, (float)box.Cx + hw, (float)box.Cy + hh);
         var items = pushes.Select(p => (PolyMap.FromArray(c.Select((v, i) => (float)(v + p * dir[i])).ToArray()), rect)).ToList();
         float[][] esc = _ev.Evaluate(items);
+        bool[]? mask = BasinMask(c, rect);
         return esc.Select(e =>
         {
-            var sorted = e.Select(v => v < 0 ? double.PositiveInfinity : v).OrderBy(v => v).ToArray();
+            IEnumerable<float> points = mask is null ? e : e.Where((_, i) => mask[i]);
+            var sorted = points.Select(v => v < 0 ? double.PositiveInfinity : v).OrderBy(v => v).ToArray();
             return (sorted[sorted.Length / 2], sorted.Count(double.IsFinite) / (double)sorted.Length);
         }).ToArray();
+    }
+
+    /// <summary>
+    /// The start points of the grid over <paramref name="rect"/> that map <paramref name="c"/> keeps bounded
+    /// (within the escape cap), or null when that is all of them or none, or the map is quadratic (then every
+    /// point counts).
+    /// </summary>
+    private bool[]? BasinMask(double[] c, Vector4 rect)
+    {
+        if (c.Length <= MapFamily.Quadratic.Count)
+            return null;
+        int cap = _ev.MaxIterations;
+        if (_maskMap != null && _maskCap == cap && _maskRect == rect && _maskMap.SequenceEqual(c))
+            return _mask;
+        float[] e = _ev.Evaluate(new[] { (PolyMap.FromArray(c.Select(v => (float)v).ToArray()), rect) })[0];
+        bool[] inside = e.Select(v => v < 0).ToArray();
+        int n = inside.Count(b => b);
+        (_maskMap, _maskRect, _maskCap) = ((double[])c.Clone(), rect, cap);
+        _mask = n == 0 || n == inside.Length ? null : inside;
+        return _mask;
     }
 
     /// <summary>

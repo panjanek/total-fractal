@@ -78,7 +78,8 @@ Coefficients are comma-separated numbers: 12 (a1..a12) for the quadratic map
 or 20 (a1..a20) for a cubic map, which adds
   x' += a13 x^3 + a14 x^2 y + a15 x y^2 + a16 y^3
   y' += a17 x^3 + a18 x^2 y + a19 x y^2 + a20 y^3
-or the preset "z2" (z^2 + c with c = 0). Searches sample quadratic maps.
+or a preset: "z2" (z^2 + c with c = 0), "z3" (z^3 + c with c = 0), "identity".
+One family per take or path; a recipe's "family": "cubic" (path --family cubic) lifts quadratic keys.
 
 Commands:
   render   One still image.
@@ -113,7 +114,8 @@ Commands:
            --maxiter 2000  --aspect 16:9  --sheet thumbs.png
 
   search   Random sampling of the coefficient space, scored on the GPU.
-           --prior sprott|nearz2|norm|wide (comma list mixes them; default sprott)
+           --prior sprott|nearz2|norm|wide, or cubic: nearz3|sprott3|odd3 (comma list mixes priors of one family)
+           --family quadratic|cubic (default: the priors' family; cubic alone = nearz3,sprott3,odd3; else sprott)
            --n 5000  --seed 1  --maxiter 2000  --aspect 16:9  --sheet 64 (top N on sheet.png)
            --thumb 256 (thumbnail width)  --out DIR (required; writes candidates.csv, sheet.png)
            --mode attractor: strange attractors for the orbit view (CPU, one long orbit per sample)
@@ -121,6 +123,9 @@ Commands:
              --dmin 0 --dmax 3 --fmin 0.05 (dimension / fill filter)  --rank score|robust
              --robust-top 500 --robust-radius 0.15 --robust-samples 48  --sheet 48 --thumb 320 --colormap ice
              --out DIR (writes attractors.csv, sheet.png)
+             --family cubic  --prior sprott3 (default for cubic) | odd3 (linear + cubic terms only)
+                             | lift (--library attractors.csv of quadratic ones, --library-top 500)
+             --cubic-range (cubic terms uniform in [-r, r]; default range/2, 0.2 for lift)
 
   path     Trajectory through keyframes -> path.json (per-frame coefficients + camera).
            Keyframes, one of:
@@ -132,6 +137,7 @@ Commands:
            --pace 0.75 (share of visual vs. parameter speed)  --cam-smooth 0.5 (seconds)
            --eval-maxiter 2000  --aspect 16:9   render defaults stored in the file: --maxiter 5000 --colormap magma --color-scale 0.12
            --out path.json (also writes <name>_strip.png and <name>_dense.csv diagnostics)
+           --family cubic (lift quadratic keys to cubic maps; default the keys' family)
            --mode walk|loop|tour: orbit-view paths around attractors from 'search --mode attractor'
              start: --key ID --candidates attractors.csv, or --coeffs LIST; tour: --keys ID,ID,... or --keyfile FILE
              --duration 30 or --frames N  --fps 30  --cam-smooth 0.5  --aspect 16:9
