@@ -828,7 +828,10 @@ tfractal reel examples/reels/vortex.reel.json --profile final
   `--rerender` force them. The reel video is `<name>_<profile>.mp4` in the work folder (or `--video`).
 - **Profiles** come from `profiles.json` next to the reel (or `--profiles`), with the same overrides as
   `take`. `examples/reels/profiles.json` has `draft720`: 1280x720, ss 1, 16 points per pixel, iterations
-  x0.4; and `4k60`: 3840x2160 at 60 fps, ss 3, 64 points per pixel, full iterations, crf 12 (the clips are
+  x0.4; `fhd30`: 1920x1080 at the reel's 30 fps, ss 4, 128 points per pixel, full iterations, crf 14 (`vortex`
+  took 1 h 52 min on a GPU shared with other work: slices 42 min, Lyapunov 25, ghosts 22, orbits 11, escape 8,
+  basins 2, join 2; 576 MB); and
+  `4k60`: 3840x2160 at 60 fps, ss 3, 64 points per pixel, full iterations, crf 12 (the clips are
   encoded twice, once on their own and once in the join). A profile whose `fps` differs from the reel's
   keeps the same cuts and has work files of its own (`NN-name_60fps.*`). For `vortex` at `4k60`, 10 frames
   timed in the middle of each take came to about 8 h of rendering on one GPU (2.1 s a frame on average;

@@ -1,5 +1,6 @@
 {
   "$schema": "../takes/tfractal.profiles.schema.json",
   "draft720": { "width": 1280, "ss": 1, "ppp": 16, "crf": 23, "maxIterScale": 0.4 },
+  "fhd30": { "width": 1920, "ss": 4, "ppp": 128, "crf": 14 },
   "4k60": { "width": 3840, "ss": 3, "ppp": 64, "crf": 12, "fps": 60 }
 }
