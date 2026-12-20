@@ -1,0 +1,37 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "b01-basins-three-way",
+  "description": "A cubic map with a strange attractor, a 2-cycle and a 6-cycle side by side, walking slowly (0.04/s). The 6-cycle's basin dies after about 1.3 s, and the 2-cycle's islands reshape inside the strange set.",
+  "mode": "basins",
+  "duration": 6,
+  "seed": 13,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "sprott3-32-56263",
+      "coeffs": [
+        -0.843413019386778,
+        -0.33581752364328943,
+        0.5459055681461028,
+        0.6408487376947182,
+        -0.8079960653595608,
+        -0.2898862543934427,
+        -0.5849362936732063,
+        0.6324324899504112,
+        1.0567642293203454,
+        0.8192831942901402,
+        0.1964587821608684,
+        1.196351359782904,
+        0.08422339515957207,
+        -0.41696312418997433,
+        -0.12040293976683308,
+        -0.498057493147467,
+        -0.451467501302933,
+        -0.5962122794223075,
+        0.24026019277063204,
+        -0.5622359247702341
+      ]
+    },
+    "speed": 0.04
+  }
+}

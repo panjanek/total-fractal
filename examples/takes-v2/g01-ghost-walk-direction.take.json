@@ -1,0 +1,32 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "g01-ghost-walk-direction",
+  "description": "The ghost of a walking attractor (0.1/s): the map is pushed just past the edge where its attractor dies, so orbits trace it before escaping. Coloured by direction.",
+  "mode": "ghost",
+  "duration": 6,
+  "seed": 9,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-31-127582",
+      "coeffs": [
+        -0.9165708290955846,
+        -0.756916740702892,
+        0.6348287285467744,
+        0.5579339847704087,
+        0.19340792698478698,
+        -0.07556913852485318,
+        -0.7916800292170048,
+        -0.03463255932304667,
+        -0.6717333731575558,
+        0.23281251892112767,
+        0.5477928542288917,
+        1.1632140118457441
+      ]
+    },
+    "speed": 0.1
+  },
+  "look": {
+    "colorBy": "direction"
+  }
+}

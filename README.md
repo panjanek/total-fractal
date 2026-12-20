@@ -718,14 +718,21 @@ built-in's name changes only the fields it gives.
 - `cubic-lyapunov-feathers`: the Lyapunov map of the cubic-term plane a13/a20, following a walk;
 - `cubic-basins-three-way`: a strange attractor, a 2-cycle and a 6-cycle side by side, walking slowly.
 
+`examples/takes-v2/` has the whole 28-take showcase those were picked from, as rendered for a 1080p
+reel, with keys inline and names in reel order (`e` escape, `o` orbits, `g` ghost, `s` slice,
+`l` Lyapunov, `b` basins). Its orbit walks and tours move at a third of the showcase speed
+(0.027-0.04/s) and its loop uses `scale` 0.3, for a calmer animation. All 28 at `--profile final`
+(165 s) take about 45 minutes on an Arc 140T, two thirds of it in the six slice and Lyapunov takes.
+
 Tips for short (4-8 s) takes, from making the examples above:
 - An escape `curve` circle of radius 0.02-0.035 around a candidate stays alive; at 0.05 and more, circles
   cross dead or dusty stretches and bifurcation bands. `recipe check` scores every halo about the same, so
   look at the rendered strip as well.
 - Odd cubic maps stay point-symmetric when `dims` holds only odd terms: a2, a3, a8, a9 and a13-a20 for
   walks and tours, a13/a20 for circles.
-- Walks of 0.08-0.12/s give clear change in 6-8 s; basins need slower walks (0.04/s), because cycles beside a
-  strange attractor live only briefly. A map with cycles only is best held still and zoomed.
+- Walks of 0.08-0.12/s give clear change in 6-8 s; for a calm orbit view take a third of that (0.03-0.04/s).
+  Basins need slower walks (0.04/s), because cycles beside a strange attractor live only briefly. A map
+  with cycles only is best held still and zoomed.
 - Lyapunov planes through odd cubic maps are featureless; other cubic maps are rich in a13/a20.
 - On halos, ice needs a lower `colorScale` (about 0.06); `ink` suits escape and orbit views alike.
 

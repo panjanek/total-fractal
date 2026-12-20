@@ -1,0 +1,47 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "l03-lyapunov-cubic-feathers",
+  "description": "The Lyapunov map of the cubic-term plane a13/a20 around a cubic attractor, following a slow walk (0.08/s), in ice and magma. With look.edge 'split' and render.maxIter 900 its old feathered stripes come back, together with the speckle.",
+  "mode": "lyapunov",
+  "duration": 6,
+  "seed": 14,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "sprott3-32-51760",
+      "coeffs": [
+        0.40173147581598334,
+        -0.9695015429377097,
+        -0.7571051211827924,
+        0.3204093146698593,
+        -0.9046828585232993,
+        -0.6782626343324141,
+        0.3767215285341822,
+        0.4287543885543731,
+        0.8256395144507473,
+        -0.34757924487235925,
+        -0.9977027869772644,
+        -0.14080058584958347,
+        0.5736817762133114,
+        -0.06833609392323349,
+        -0.08837656001019131,
+        0.4408272954825439,
+        -0.30373892546805503,
+        -0.42457594975110885,
+        0.3627205234778675,
+        -0.06253848013586295
+      ]
+    },
+    "speed": 0.08
+  },
+  "plane": {
+    "axes": [
+      "a13",
+      "a20"
+    ]
+  },
+  "look": {
+    "palette": "ice",
+    "insidePalette": "magma"
+  }
+}

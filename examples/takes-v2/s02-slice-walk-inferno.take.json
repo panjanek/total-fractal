@@ -1,0 +1,40 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "s02-slice-walk-inferno",
+  "description": "The a2/a9 slice following an attractor's walk (0.12/s). Escape in inferno, bounded in ice.",
+  "mode": "slice",
+  "duration": 6,
+  "seed": 11,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-31-248312",
+      "coeffs": [
+        0.06306610054479264,
+        0.2743672143082912,
+        0.20304558901258077,
+        0.4739569787280434,
+        -0.11052355454793368,
+        -0.8382872486665319,
+        -1.0674403834470734,
+        0.8244518691787738,
+        0.0896450026378245,
+        1.0008565518077728,
+        -0.7082750467156408,
+        0.33513370898325645
+      ]
+    },
+    "speed": 0.12
+  },
+  "plane": {
+    "axes": [
+      "a2",
+      "a9"
+    ],
+    "span": 0.6
+  },
+  "look": {
+    "palette": "inferno",
+    "insidePalette": "ice"
+  }
+}

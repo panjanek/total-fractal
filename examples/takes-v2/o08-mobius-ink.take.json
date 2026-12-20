@@ -1,0 +1,54 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "o08-mobius-ink",
+  "description": "An odd cubic attractor like a twisted band, walking at 0.033/s in its odd terms, drawn in ink on paper.",
+  "mode": "orbits",
+  "duration": 6,
+  "seed": 8,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "odd3-33-189503",
+      "coeffs": [
+        0.0,
+        1.1493733059379145,
+        1.0908711455254216,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.1394082568303718,
+        -0.06238620190992314,
+        0.0,
+        0.0,
+        0.0,
+        -0.6779424243969574,
+        1.0832458644561682,
+        -0.3061877730796988,
+        -0.9570894597829736,
+        -1.139890167089128,
+        -0.14036789524386067,
+        -0.4907188561236108,
+        -0.7716516772153096
+      ]
+    },
+    "speed": 0.0333,
+    "dims": [
+      "a2",
+      "a3",
+      "a8",
+      "a9",
+      "a13",
+      "a14",
+      "a15",
+      "a16",
+      "a17",
+      "a18",
+      "a19",
+      "a20"
+    ]
+  },
+  "look": {
+    "palette": "ink"
+  }
+}

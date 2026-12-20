@@ -1,0 +1,46 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "e08-cubic-fern-mono",
+  "description": "A near-z^3 cubic map with fern-like fronds, circling 0.02 in a1/a7, in monochrome.",
+  "mode": "escape",
+  "duration": 4,
+  "motion": {
+    "type": "curve",
+    "base": {
+      "id": "nearz3-23-30",
+      "coeffs": [
+        0.3032876,
+        -0.2124871,
+        0.2659201,
+        0.05027182,
+        -0.0260543,
+        -0.09899556,
+        -0.7084523,
+        0.1914803,
+        -0.01144603,
+        0.3154604,
+        -0.5676842,
+        1.28101,
+        0.583402,
+        -0.1146636,
+        -3.414371,
+        0.2664534,
+        -0.1878757,
+        3.15207,
+        1.207872,
+        -1.109212
+      ]
+    },
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "shape": {
+      "type": "circle",
+      "radius": 0.02
+    }
+  },
+  "look": {
+    "palette": "monochrome"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "s03-cubic-split-ink",
+  "description": "The B-plane of z^3 + Az + B with both critical points, as A moves through 0.6+0.6i, -0.85+0.3i and -0.3-0.8i. Escape in ink, both orbits bounded in ice, and the two copies of the set in inferno and viridis.",
+  "mode": "slice",
+  "duration": 7,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "keys": [
+      {
+        "id": "A 0.6+0.6i",
+        "set": {
+          "a2": 0.6,
+          "a3": -0.6,
+          "a8": 0.6,
+          "a9": 0.6
+        }
+      },
+      {
+        "id": "A -0.85+0.3i",
+        "set": {
+          "a2": -0.85,
+          "a3": -0.3,
+          "a8": 0.3,
+          "a9": -0.85
+        }
+      },
+      {
+        "id": "A -0.3-0.8i",
+        "set": {
+          "a2": -0.3,
+          "a3": 0.8,
+          "a8": -0.8,
+          "a9": -0.3
+        }
+      }
+    ]
+  },
+  "plane": {
+    "span": 1.5,
+    "critical": "both"
+  },
+  "look": {
+    "palette": "ink",
+    "insidePalette": "ice",
+    "copyPalettes": [
+      "inferno",
+      "viridis"
+    ]
+  }
+}

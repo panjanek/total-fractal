@@ -1,0 +1,46 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "e06-cubic-yinyang-viridis",
+  "description": "An odd cubic map with a yin-yang shaped set, circling 0.02 in the cubic terms a13/a20, in viridis.",
+  "mode": "escape",
+  "duration": 5,
+  "motion": {
+    "type": "curve",
+    "base": {
+      "id": "odd3-24-1656",
+      "coeffs": [
+        0.0,
+        -1.140298,
+        0.8519874,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -0.2371145,
+        -0.6371159,
+        0.0,
+        0.0,
+        0.0,
+        0.8422456,
+        -1.017333,
+        -1.049343,
+        -0.8652349,
+        -0.8761146,
+        -0.7102942,
+        -0.1498506,
+        -0.0524689
+      ]
+    },
+    "dims": [
+      "a13",
+      "a20"
+    ],
+    "shape": {
+      "type": "circle",
+      "radius": 0.02
+    }
+  },
+  "look": {
+    "palette": "viridis"
+  }
+}

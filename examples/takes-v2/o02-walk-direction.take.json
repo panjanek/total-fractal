@@ -1,0 +1,32 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "o02-walk-direction",
+  "description": "A quadratic attractor walking at 0.04/s, coloured by the direction each point moves.",
+  "mode": "orbits",
+  "duration": 6,
+  "seed": 4,
+  "motion": {
+    "type": "walk",
+    "start": {
+      "id": "att-31-112383",
+      "coeffs": [
+        0.6617883053895963,
+        0.03611825613124209,
+        0.8305072834857309,
+        0.2720892611295399,
+        -0.12281294116881342,
+        -0.9702021828713836,
+        -0.8246719813089222,
+        -0.2776046808239095,
+        0.8399556027911397,
+        1.0777731645283164,
+        -0.8137131838191828,
+        0.9739685262432174
+      ]
+    },
+    "speed": 0.04
+  },
+  "look": {
+    "colorBy": "direction"
+  }
+}

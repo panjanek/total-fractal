@@ -1,0 +1,38 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "e02-halo-lace-ember",
+  "description": "A lace-like halo map circling 0.03 in a4/a10, in ember.",
+  "mode": "escape",
+  "duration": 6,
+  "motion": {
+    "type": "curve",
+    "base": {
+      "id": "sprott-21-3601",
+      "coeffs": [
+        -0.5580362,
+        -0.160718,
+        -0.1223639,
+        -1.060184,
+        -0.7254383,
+        0.9922445,
+        -0.8237889,
+        -0.04509866,
+        -0.07827318,
+        1.182626,
+        1.184567,
+        0.3487256
+      ]
+    },
+    "dims": [
+      "a4",
+      "a10"
+    ],
+    "shape": {
+      "type": "circle",
+      "radius": 0.03
+    }
+  },
+  "look": {
+    "palette": "ember"
+  }
+}

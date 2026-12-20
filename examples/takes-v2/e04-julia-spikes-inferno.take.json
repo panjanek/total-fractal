@@ -1,0 +1,38 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "e04-julia-spikes-inferno",
+  "description": "A spiky Julia-like map circling 0.035 in a4/a10, in inferno.",
+  "mode": "escape",
+  "duration": 5,
+  "motion": {
+    "type": "curve",
+    "base": {
+      "id": "sprott-21-662",
+      "coeffs": [
+        0.6318461,
+        -0.9884942,
+        0.004359245,
+        -0.1104426,
+        -0.3854477,
+        -0.03353965,
+        0.511869,
+        -1.095827,
+        -0.884611,
+        0.04741168,
+        -0.1148062,
+        -0.2361774
+      ]
+    },
+    "dims": [
+      "a4",
+      "a10"
+    ],
+    "shape": {
+      "type": "circle",
+      "radius": 0.035
+    }
+  },
+  "look": {
+    "palette": "inferno"
+  }
+}

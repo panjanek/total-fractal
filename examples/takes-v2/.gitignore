@@ -1,0 +1,5 @@
+# Outputs of running the examples in place (tfractal take / bake)
+*.bake.json
+*_strip.png
+*_dense.csv
+*.mp4
