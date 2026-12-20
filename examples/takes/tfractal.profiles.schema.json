@@ -44,6 +44,11 @@
         "type": "integer",
         "description": "Render every Nth frame (the video keeps the take\u0027s duration).",
         "default": 1
+      },
+      "maxIterScale": {
+        "type": "number",
+        "description": "escape, slice, lyapunov, basins, ghost: multiplies the take\u0027s iteration limit (render.maxIter or the mode\u0027s default), for quick drafts. Below 1 escape bands and slice and Lyapunov edges get grainier. Default 1.",
+        "default": 1
       }
     },
     "additionalProperties": false

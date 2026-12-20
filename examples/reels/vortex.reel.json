@@ -1,0 +1,38 @@
+{
+  "$schema": "../takes/tfractal.reel.schema.json",
+  "name": "vortex",
+  "description": "The takes-v2 showcase cut to 'Vortex' by Mehul Choudhary (free music, 214.8 s): 83.5 BPM, a bar of 8 beats = 5.75 s, bar lines from 0 s (measured: every section change of the song falls on them). Bars 16-19 are the quiet break (the orbit walks), bar 36 the outro; the dying ghost runs from bar 31 to the end.",
+  "music": {
+    "file": "D:/tmp/free-music/other/vortex-by-mehul-choudhary.mp3",
+    "bpm": 83.5,
+    "beatsPerBar": 8
+  },
+  "fps": 30,
+  "xfade": 0.5,
+  "fadeIn": 1,
+  "fadeOut": 3,
+  "work": "D:/tmp/total-fractal-files/reels/vortex",
+  "takes": [
+    { "take": "../takes-v2/e02-halo-lace-ember.take.json", "bars": 1 },
+    { "take": "../takes-v2/e05-cubic-swirl-neon.take.json", "bars": 1 },
+    { "take": "../takes-v2/b02-basins-spikes.take.json", "bars": 1 },
+    { "take": "../takes-v2/e01-halo-rings-ice.take.json", "bars": 1 },
+    { "take": "../takes-v2/e08-cubic-fern-mono.take.json", "bars": 2 },
+    { "take": "../takes-v2/s01-slice-turn-neon.take.json", "bars": 2 },
+    { "take": "../takes-v2/o01-walk-ice.take.json", "bars": 2 },
+    { "take": "../takes-v2/s03-cubic-split-ink.take.json", "bars": 2 },
+    { "take": "../takes-v2/b01-basins-three-way.take.json", "bars": 1 },
+    { "take": "../takes-v2/o04-spiral-stretch.take.json", "bars": 1 },
+    { "take": "../takes-v2/e04-julia-spikes-inferno.take.json", "bars": 2 },
+    { "take": "../takes-v2/o02-walk-direction.take.json", "bars": 2 },
+    { "take": "../takes-v2/o03-odd-ring-speed.take.json", "bars": 2 },
+    { "take": "../takes-v2/l02-lyapunov-walk-neon.take.json", "bars": 1 },
+    { "take": "../takes-v2/o05-loop-ember.take.json", "bars": 1 },
+    { "take": "../takes-v2/l01-lyapunov-flame-zoom.take.json", "bars": 1 },
+    { "take": "../takes-v2/s02-slice-walk-inferno.take.json", "bars": 2 },
+    { "take": "../takes-v2/b03-basins-cycles-only.take.json", "bars": 2 },
+    { "take": "../takes-v2/g01-ghost-walk-direction.take.json", "bars": 2 },
+    { "take": "../takes-v2/g03-ghost-odd-ice.take.json", "bars": 2 },
+    { "take": "../takes-v2/g02-ghost-dying-ember.take.json", "toEnd": true }
+  ]
+}

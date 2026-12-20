@@ -1,0 +1,7 @@
+# Outputs of running the reels in place (work folders, clips, bakes)
+*_work/
+*.bake.json
+*_strip.png
+*_dense.csv
+*.mp4
+*.stamp

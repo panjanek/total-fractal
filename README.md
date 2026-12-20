@@ -673,8 +673,10 @@ critical points of cubic maps, slice only).
 - `fadeIn` and `fadeOut` (0 s): fade from and to black.
 
 **Profiles** (`profiles.json` next to the recipe, or `--profiles`): `{ "name": { "width", "height",
-"ss", "ppp", "codec", "crf", "every" } }`. Height defaults to width / aspect. A profile with a
-built-in's name changes only the fields it gives.
+"ss", "ppp", "codec", "crf", "every", "maxIterScale" } }`. Height defaults to width / aspect. A profile with a
+built-in's name changes only the fields it gives. `maxIterScale` (default 1) multiplies the iteration
+limit of escape, slice, lyapunov, basins and ghost takes, for quick drafts (`--maxiter-scale` on the
+command line); below 1, slice and Lyapunov edges speckle again.
 
 `examples/takes/` has forty recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
@@ -746,3 +748,57 @@ An orbit curve, for example a small circle in a1/a7 around an attractor:
 `recipe check` rates 24 points along the shape: the escape score, how many are strange attractors, or
 (slice, lyapunov) whether the plane shows structure there.
 
+
+## Reels: takes cut to music
+
+A reel (`*.reel.json`) lists takes in order, each with a length in bars of a piece of music, and joins
+them into one video with the music as its soundtrack:
+
+```bash
+tfractal reel examples/reels/vortex.reel.json --profile draft720 --check   # print the timeline only
+tfractal reel examples/reels/vortex.reel.json --profile draft720           # render the clips and join them
+tfractal reel examples/reels/vortex.reel.json --profile final
+```
+
+```json
+{
+  "name": "vortex",
+  "music": { "file": "D:/music/vortex.mp3", "bpm": 83.5, "beatsPerBar": 8 },
+  "xfade": 0.5, "fadeIn": 1, "fadeOut": 3,
+  "work": "D:/renders/vortex",
+  "takes": [
+    { "take": "../takes-v2/e02-halo-lace-ember.take.json", "bars": 1 },
+    { "take": "../takes-v2/e08-cubic-fern-mono.take.json", "bars": 2 },
+    { "take": "../takes-v2/g02-ghost-dying-ember.take.json", "toEnd": true }
+  ]
+}
+```
+
+- **Cuts** fall on the bar grid: `music.offset` (the first bar line, default 0 s) plus whole bars of
+  `beatsPerBar` beats at `bpm`. They are rounded to frames from their exact times, so they never drift.
+  The last take can run `toEnd` (to `music.end`, or the end of the file). Without music, give every take
+  in `seconds`.
+- **Stretching:** every take is stretched to its slot plus half a cross-fade at each inner cut. Times scale
+  (key times, holds, eases, the keys of animated numbers and palettes, camera keys and smoothing, tour
+  cross-dissolves), speeds divide, and walk jitter shrinks with the square root. So a take shows the same
+  journey, slower or faster; curves, loops and morphs span the take anyway. Fades inside takes are dropped.
+- **Transitions:** `xfade` seconds of cross-fade centred on every cut (rounded to an even number of
+  frames; 0 = hard cuts), `fadeIn` from black and `fadeOut` to black at the ends. When `music.end` cuts the
+  music short, the music fades out with the picture.
+- **Work folder** (`work`, or `--work`; default `<reel>_work` next to the reel): each stretched take is
+  written there as a recipe of its own (`NN-name.take.json`, file references made absolute), then baked and
+  rendered there (`NN-name.bake.json`, `NN-name_<profile>.mp4`). Bakes and clips that are up to date (same
+  stretched recipe, same profile) are reused, so changing one take re-renders only that one; `--rebake` and
+  `--rerender` force them. The reel video is `<name>_<profile>.mp4` in the work folder (or `--video`).
+- **Profiles** come from `profiles.json` next to the reel (or `--profiles`), with the same overrides as
+  `take`. `examples/reels/profiles.json` has `draft720`: 1280x720, ss 1, 16 points per pixel, iterations
+  x0.4.
+
+To find a song's tempo and bar lines, look for the tempo whose beat grid collects the most onset energy
+over the whole song, then check that the song's section changes (jumps in loudness) fall on bar lines.
+The phase of such a grid holds still over the song only at the right tempo: for `vortex` that was 83.5
+BPM, not 84, which would drift 0.6 s by the middle.
+
+`examples/reels/vortex.reel.json` cuts the 28-take showcase (21 slots) to 'Vortex' by Mehul Choudhary
+(214.8 s, a free piece; not in the repo). Its bars are 8 beats (5.75 s): one-bar takes in the
+intro, two-bar walks in the quiet break (bars 16-19), and the dying ghost from bar 31 to the end.

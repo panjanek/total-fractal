@@ -30,6 +30,9 @@ public sealed class RenderProfile
     [Description("Render every Nth frame (the video keeps the take's duration).")]
     public int Every { get; set; } = 1;
 
+    [Description("escape, slice, lyapunov, basins, ghost: multiplies the take's iteration limit (render.maxIter or the mode's default), for quick drafts. Below 1 escape bands and slice and Lyapunov edges get grainier. Default 1.")]
+    public double MaxIterScale { get; set; } = 1;
+
     public (int w, int h) Size(float aspect)
     {
         int h = Height ?? Math.Max(16, 2 * (int)Math.Round(Width / aspect / 2));

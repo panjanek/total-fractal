@@ -1,0 +1,124 @@
+{
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional path or URL of the JSON schema, for editor completion (\u0027tfractal recipe schema\u0027)."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Reel format version. Currently 1.",
+      "default": 1
+    },
+    "name": {
+      "type": "string",
+      "description": "Optional label; names the output video (\u003Cname\u003E_\u003Cprofile\u003E.mp4)."
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free text."
+    },
+    "music": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Audio file (mp3, wav, flac, ...): absolute, or relative to the reel file."
+        },
+        "bpm": {
+          "type": "number",
+          "description": "Tempo in beats per minute.",
+          "default": 0
+        },
+        "beatsPerBar": {
+          "type": "integer",
+          "description": "Beats per bar: the unit takes\u0027 \u0027bars\u0027 count in. Default 4.",
+          "default": 4
+        },
+        "offset": {
+          "type": "number",
+          "description": "Time of the first bar line, seconds into the music (a pickup before it goes to the first take). Default 0.",
+          "default": 0
+        },
+        "end": {
+          "type": "number",
+          "description": "Where the reel ends, seconds into the music (it fades the music out there). Default: the end of the file."
+        }
+      },
+      "additionalProperties": false,
+      "description": "The soundtrack and the bar grid the cuts fall on. Without it, give every take in seconds."
+    },
+    "fps": {
+      "type": "number",
+      "description": "Frames per second of every take and of the reel. Default 30.",
+      "default": 30
+    },
+    "aspect": {
+      "type": [
+        "string",
+        "number"
+      ],
+      "examples": [
+        "16:9",
+        "4:3",
+        "1:1",
+        "21:9"
+      ],
+      "description": "Aspect ratio of every take (it replaces the takes\u0027 own): \u002216:9\u0022 or a number.",
+      "default": "16:9"
+    },
+    "xfade": {
+      "type": "number",
+      "description": "Cross-fade at every cut, in seconds, centred on the cut (each take runs half of it past its slot at either end). 0 = hard cuts. Default 0.5.",
+      "default": 0.5
+    },
+    "fadeIn": {
+      "type": "number",
+      "description": "Fade in from black at the start, seconds. Default 1.",
+      "default": 1
+    },
+    "fadeOut": {
+      "type": "number",
+      "description": "Fade out to black at the end, seconds. Default 3.",
+      "default": 3
+    },
+    "work": {
+      "type": "string",
+      "description": "Folder for the stretched take recipes, their bakes and clips, and the reel video: absolute, or relative to the reel file. Default: \u003Creel\u003E_work next to it. --work overrides it."
+    },
+    "takes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "take": {
+            "type": "string",
+            "description": "The take recipe (*.take.json), relative to the reel file."
+          },
+          "bars": {
+            "type": "number",
+            "description": "Length in bars of the music (music.bpm and music.beatsPerBar); may be fractional. Cuts stay on the bar grid."
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Length in seconds (reels without music, or no bar grid)."
+          },
+          "toEnd": {
+            "type": "boolean",
+            "description": "Last take only: run to the end of the reel (music.end, or the end of the music file)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One take of the reel: its recipe and how long it runs. Give exactly one of bars, seconds and toEnd."
+      },
+      "description": "The takes in order."
+    }
+  },
+  "additionalProperties": false,
+  "description": "tfractal reel: takes in order, cut on the bars of a piece of music (or at given lengths), each stretched to its slot, cross-faded, with the music as the soundtrack.",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "tfractal reel",
+  "required": [
+    "takes"
+  ]
+}

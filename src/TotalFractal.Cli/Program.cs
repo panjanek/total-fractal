@@ -37,6 +37,7 @@ internal static class Program
                 "frames" => FramesCommand.Run(args),
                 "take" => TakeCommand.Take(args),
                 "bake" => TakeCommand.Bake(args),
+                "reel" => ReelCommand.Run(args),
                 "recipe" => RecipeCommand.Run(args),
                 "bench" => BenchCommand.Run(args),
                 _ => throw new CliException($"Unknown command '{args.Command}'."),
@@ -71,6 +72,7 @@ Workflow with recipes (one *.take.json per camera take; see examples/takes and R
   tfractal recipe check x.take.json       validate, rate the keys, print the timeline
   tfractal take x.take.json --profile preview    bake if the recipe changed, then render x_preview.mp4
   (or: tfractal path ... --save-recipe x.take.json to turn a command-line experiment into a recipe)
+  tfractal reel x.reel.json --profile preview    takes cut on the bars of a song, cross-faded, with the music
 
 Coefficients are comma-separated numbers: 12 (a1..a12) for the quadratic map
   x' = a1 + a2 x + a3 y + a4 x^2 + a5 xy + a6 y^2
@@ -170,13 +172,22 @@ Commands:
              to the recipe or --profiles FILE adds/overrides profiles)
            --video FILE (default <recipe>_<profile>.mp4) and/or --out DIR (PNG frames)  --bake FILE (default <recipe>.bake.json)
            --rebake (always re-bake)  --frozen (never re-bake: render the existing bake as it is)
-           profile overrides: --width --height --ss --ppp --seeds --codec --crf --every
+           profile overrides: --width --height --ss --ppp --seeds --codec --crf --every --maxiter-scale
+             (profile field maxIterScale: multiplies the iteration limits, for quick drafts)
            --start 0 --end N --overwrite --writers N --ffmpeg PATH
 
   bake     Bake a recipe (per-frame path + strip) without rendering: tfractal bake FILE.take.json [--out FILE] [--force]
 
+  reel     Join takes into one video on a piece of music: tfractal reel FILE.reel.json --profile NAME
+           Each take gets a length in bars of the music (or seconds) and is stretched to it (times scale,
+           speeds divide); cuts fall on the bar grid with cross-fades centred on them. The stretched recipes,
+           their bakes and clips go to the work folder ("work" in the reel, or --work DIR); clips that are up
+           to date are reused. --check (print the timeline only)  --video FILE  --rebake  --rerender
+           profile overrides as for take; --profiles FILE (default profiles.json next to the reel)
+
   recipe   tfractal recipe check FILE.take.json [--bake FILE]   validate, rate keys, timeline, bake status
-           tfractal recipe schema [--out DIR]   write tfractal.take.schema.json and tfractal.profiles.schema.json
+           tfractal recipe schema [--out DIR]   write tfractal.take.schema.json, tfractal.reel.schema.json and
+             tfractal.profiles.schema.json
              (put "$schema": "<path>/tfractal.take.schema.json" in a recipe for editor completion and checks)
            Recipes can animate numbers ({"keys": [[t, value], ...]}: speed, zoom, colour scale, exposure,
            maxIter, plane turn), cross-fade palettes, hold and ease at keyframes, move only some coefficients

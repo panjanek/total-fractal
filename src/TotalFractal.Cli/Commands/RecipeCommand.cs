@@ -31,10 +31,12 @@ public static class RecipeCommand
         string dir = a.Str("out", ".");
         a.EnsureAllUsed();
         Directory.CreateDirectory(dir);
-        string take = Path.Combine(dir, "tfractal.take.schema.json"), prof = Path.Combine(dir, "tfractal.profiles.schema.json");
+        string take = Path.Combine(dir, "tfractal.take.schema.json"), prof = Path.Combine(dir, "tfractal.profiles.schema.json"),
+               reel = Path.Combine(dir, "tfractal.reel.schema.json");
         File.WriteAllText(take, RecipeSchema.ToJson(RecipeSchema.Take()) + Environment.NewLine);
+        File.WriteAllText(reel, RecipeSchema.ToJson(RecipeSchema.Reel()) + Environment.NewLine);
         File.WriteAllText(prof, RecipeSchema.ToJson(RecipeSchema.ProfileFile()) + Environment.NewLine);
-        Console.WriteLine($"wrote {take} and {prof}");
+        Console.WriteLine($"wrote {take}, {reel} and {prof}");
         Console.WriteLine("Point a recipe at it for completion and checks in your editor: \"$schema\": \"<relative path>/tfractal.take.schema.json\"");
         return 0;
     }

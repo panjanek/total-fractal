@@ -48,6 +48,7 @@ public static class TakeCommand
         p.Codec = a.Str("codec", p.Codec);
         p.Crf = a.Int("crf", p.Crf);
         p.Every = a.Int("every", p.Every);
+        p.MaxIterScale = a.Double("maxiter-scale", p.MaxIterScale);
         int? seeds = OrbitOutput.SeedsOverride(a);
         int start = a.Int("start", 0);
         int? end = a.Has("end") ? a.Int("end", 0) : null;
@@ -62,43 +63,70 @@ public static class TakeCommand
 
         TakeResolver.Validate(recipe);
         PathFile path = EnsureBake(recipe, recipePath, bakePath, rebake, frozen);
+        var job = new FrameJob
+        {
+            Seeds = seeds,
+            OutDir = outDir,
+            Video = video,
+            Ffmpeg = ffmpeg,
+            Start = start,
+            End = end,
+            Overwrite = overwrite,
+        };
+        if (writers is { } wr)
+            job.Writers = wr;
+        return Render(recipe, path, bakePath, p, $"{profileName}{(source != null ? $" ({source})" : "")}", job);
+    }
+
+    /// <summary>
+    /// Render a baked take: the look from the recipe as it is now (no re-bake needed for it), size and quality
+    /// from the profile. <paramref name="job"/> brings the outputs, range and ffmpeg; the rest is filled in here.
+    /// </summary>
+    public static int Render(TakeRecipe recipe, PathFile path, string bakePath, RenderProfile p, string profileLabel, FrameJob job)
+    {
         ViewMode mode = ViewModes.Get(recipe.Mode);
         if (path.Mode != mode)
             throw new CliException($"{bakePath} is a {path.Panel} bake but the recipe is {recipe.Mode} mode; re-bake it.");
 
-        // The look always comes from the recipe as it is now (no re-bake needed for it).
         mode.ApplyLook(path, recipe, p.Ppp);
         float aspect = RecipeFile.ParseAspect(recipe.Aspect);
         var (w, h) = p.Size(aspect);
-        var job = new FrameJob
-        {
-            Width = w,
-            Height = h,
-            Ss = p.Ss,
-            Orbits = path.Orbits,
-            Seeds = seeds,
-            ExposureScale = (float)(recipe.Look.ExposureScale?.At(0) ?? 1),
-            OutDir = outDir,
-            Video = video,
-            Codec = p.Codec,
-            Crf = p.Crf,
-            Ffmpeg = ffmpeg,
-            Fps = recipe.Fps,
-            Start = start,
-            End = end,
-            Every = p.Every,
-            Overwrite = overwrite,
-            Dissolve = (float)recipe.Post.Dissolve,
-            Look = LookTimeline.For(recipe, path.Frames.Count),
-        };
-        if (writers is { } wr)
-            job.Writers = wr;
-        Console.WriteLine($"profile {profileName}{(source != null ? $" ({source})" : "")}: {w}x{h}, " +
+        job.Width = w;
+        job.Height = h;
+        job.Ss = p.Ss;
+        job.Orbits = path.Orbits;
+        job.ExposureScale = (float)(recipe.Look.ExposureScale?.At(0) ?? 1);
+        job.Codec = p.Codec;
+        job.Crf = p.Crf;
+        job.Fps = recipe.Fps;
+        job.Every = p.Every;
+        job.Dissolve = (float)recipe.Post.Dissolve;
+        job.Look = LookTimeline.For(recipe, path.Frames.Count);
+        ScaleIterations(path, job, p.MaxIterScale);
+        Console.WriteLine($"profile {profileLabel}: {w}x{h}, " +
                           mode.DescribeQuality(p, path) +
                           $", {recipe.Look.Palette?.ToString() ?? Palettes.NameOf(path.Render.ColorMap)}, crf {p.Crf}{(p.Every > 1 ? $", every {p.Every}" : "")}" +
+                          (p.MaxIterScale != 1 ? $", iterations x{p.MaxIterScale:G3}" : "") +
                           (job.Look != null ? ", animated look" + (recipe.Post.FadeIn > 0 ? $", fade in {recipe.Post.FadeIn:G3} s" : "") +
                                               (recipe.Post.FadeOut > 0 ? $", fade out {recipe.Post.FadeOut:G3} s" : "") : ""));
         return FramesCommand.Render(path, job);
+    }
+
+    /// <summary>Profile maxIterScale: scales the iteration limit every mode renderer reads (the path's, or the per-frame look's).</summary>
+    private static void ScaleIterations(PathFile path, FrameJob job, double scale)
+    {
+        if (scale == 1)
+            return;
+        if (!(scale > 0))
+            throw new CliException($"maxIterScale must be positive (got {scale}).");
+        static int Scaled(int n, double s) => Math.Max(10, (int)Math.Round(n * s));
+        path.Render.MaxIterations = Scaled(path.Render.MaxIterations, scale);
+        if (job.Look is { } look)
+            job.Look = f =>
+            {
+                FrameLook l = look(f);
+                return l with { MaxIter = Scaled(l.MaxIter, scale) };
+            };
     }
 
     /// <summary>Load the bake if it is current (or frozen), otherwise bake the recipe and save it.</summary>

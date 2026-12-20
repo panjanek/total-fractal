@@ -24,6 +24,15 @@ public static class RecipeSchema
         return s;
     }
 
+    public static JsonObject Reel()
+    {
+        JsonObject s = ObjectSchema(typeof(ReelRecipe));
+        s["$schema"] = "http://json-schema.org/draft-07/schema#";
+        s["title"] = "tfractal reel";
+        s["required"] = new JsonArray("takes");
+        return s;
+    }
+
     public static JsonObject ProfileFile()
     {
         return new JsonObject
