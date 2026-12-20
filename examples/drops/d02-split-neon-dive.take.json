@@ -1,0 +1,68 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d02-split-neon-dive",
+  "description": "Cubic split slice diving 125x while A slides from -0.85+0.3i to -0.55+0.62i. Escape in neon, copies in ember and viridis.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "keys": [
+      {
+        "id": "A -0.85+0.3i",
+        "set": {
+          "a2": -0.85,
+          "a3": -0.3,
+          "a8": 0.3,
+          "a9": -0.85
+        },
+        "ease": "none"
+      },
+      {
+        "id": "A -0.55+0.62i",
+        "set": {
+          "a2": -0.55,
+          "a3": -0.62,
+          "a8": 0.62,
+          "a9": -0.55
+        },
+        "ease": "in"
+      }
+    ],
+    "easeTime": 2.5
+  },
+  "plane": {
+    "span": 1.5,
+    "critical": "both"
+  },
+  "look": {
+    "palette": "neon",
+    "insidePalette": "ember",
+    "copyPalettes": [
+      "ember",
+      "viridis"
+    ]
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0,
+          0,
+          1.5
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -0.4936667,
+          0.6463333,
+          0.012
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d01-split-ink-dive",
+  "description": "Cubic split slice (B-plane of z^3 + Az + B, both critical points) diving 125x into a lace of copies while A slides from 0.6+0.6i to 0.1+0.85i. Ink on paper, copies in inferno and viridis.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "keys": [
+      {
+        "id": "A +0.6+0.6i",
+        "set": {
+          "a2": 0.6,
+          "a3": -0.6,
+          "a8": 0.6,
+          "a9": 0.6
+        },
+        "ease": "none"
+      },
+      {
+        "id": "A +0.1+0.85i",
+        "set": {
+          "a2": 0.1,
+          "a3": -0.85,
+          "a8": 0.85,
+          "a9": 0.1
+        },
+        "ease": "in"
+      }
+    ],
+    "easeTime": 2.5
+  },
+  "plane": {
+    "span": 1.5,
+    "critical": "both"
+  },
+  "look": {
+    "palette": "ink",
+    "insidePalette": "ice",
+    "copyPalettes": [
+      "inferno",
+      "viridis"
+    ]
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0,
+          0,
+          1.5
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -0.3858889,
+          0.8421111,
+          0.012
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d05-split-ice-deep",
+  "description": "Cubic split slice diving 625x while A slides from 0.9-0.2i to 0.75+0.35i. Ice, copies in ember and viridis.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "keys": [
+      {
+        "id": "A +0.9-0.2i",
+        "set": {
+          "a2": 0.9,
+          "a3": 0.2,
+          "a8": -0.2,
+          "a9": 0.9
+        },
+        "ease": "none"
+      },
+      {
+        "id": "A +0.75+0.35i",
+        "set": {
+          "a2": 0.75,
+          "a3": -0.35,
+          "a8": 0.35,
+          "a9": 0.75
+        },
+        "ease": "in"
+      }
+    ],
+    "easeTime": 2.5
+  },
+  "plane": {
+    "span": 1.5,
+    "critical": "both"
+  },
+  "look": {
+    "palette": "ice",
+    "insidePalette": "ember",
+    "copyPalettes": [
+      "ember",
+      "viridis"
+    ]
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0,
+          0,
+          1.5
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          0.2228,
+          0.7353333,
+          0.0024
+        ]
+      }
+    ]
+  }
+}

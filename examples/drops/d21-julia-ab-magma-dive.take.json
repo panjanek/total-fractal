@@ -1,0 +1,69 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d21-julia-ab-magma-dive",
+  "description": "Julia set of z^3 + Az + B, A = 0.1+0.85i, with B sliding onto the edge of connectedness the d01 slice dives into (-0.2636-0.1302i); the camera dives 125x. Magma.",
+  "mode": "escape",
+  "family": "cubic",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "keys": [
+      {
+        "id": "B -0.233617-0.100183i",
+        "set": {
+          "a2": 0.1,
+          "a3": -0.85,
+          "a8": 0.85,
+          "a9": 0.1,
+          "a1": -0.233617,
+          "a7": -0.100183
+        },
+        "ease": "none"
+      },
+      {
+        "id": "B -0.263617-0.130183i",
+        "set": {
+          "a2": 0.1,
+          "a3": -0.85,
+          "a8": 0.85,
+          "a9": 0.1,
+          "a1": -0.263617,
+          "a7": -0.130183
+        },
+        "ease": "in"
+      }
+    ],
+    "repairPasses": 0,
+    "easeTime": 2.5
+  },
+  "look": {
+    "palette": "magma"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0.0348201,
+          0.0273621,
+          1.1460824
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -0.363593,
+          0.4323008,
+          0.0090719
+        ]
+      }
+    ]
+  }
+}

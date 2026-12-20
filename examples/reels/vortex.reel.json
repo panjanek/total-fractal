@@ -1,7 +1,7 @@
 {
   "$schema": "../takes/tfractal.reel.schema.json",
   "name": "vortex",
-  "description": "The takes-v2 showcase cut to 'Vortex' by Mehul Choudhary (free music, 214.8 s): 83.5 BPM, a bar of 8 beats = 5.75 s, bar lines from 0 s (measured: every section change of the song falls on them). Bars 16-19 are the quiet break (the orbit walks), bar 36 the outro; the dying ghost runs from bar 31 to the end.",
+  "description": "The takes-v2 showcase cut to 'Vortex' by Mehul Choudhary (free music, 214.8 s): 83.5 BPM, a bar of 8 beats = 5.75 s, bar lines from 0 s (measured: every section change of the song falls on them). Five fast-zoom drops from examples/drops land on strong bar lines: bar 2 (0:11.5), bars 14 and 15 (1:20.5, 1:26.2), and the two culminations, bar 24 (2:18.0) and bar 28 (2:41.0). Bars 16-19 are the quiet break (the orbit walks), bar 36 the outro; the dying ghost, slowly zooming in, runs from bar 32 to the end.",
   "music": {
     "file": "D:/tmp/free-music/other/vortex-by-mehul-choudhary.mp3",
     "bpm": 83.5,
@@ -15,7 +15,7 @@
   "takes": [
     { "take": "../takes-v2/e02-halo-lace-ember.take.json", "bars": 1 },
     { "take": "../takes-v2/e05-cubic-swirl-neon.take.json", "bars": 1 },
-    { "take": "../takes-v2/b02-basins-spikes.take.json", "bars": 1 },
+    { "take": "../drops/d02-split-neon-dive.take.json", "bars": 1 },
     { "take": "../takes-v2/e01-halo-rings-ice.take.json", "bars": 1 },
     { "take": "../takes-v2/e08-cubic-fern-mono.take.json", "bars": 2 },
     { "take": "../takes-v2/s01-slice-turn-neon.take.json", "bars": 2 },
@@ -23,16 +23,19 @@
     { "take": "../takes-v2/s03-cubic-split-ink.take.json", "bars": 2 },
     { "take": "../takes-v2/b01-basins-three-way.take.json", "bars": 1 },
     { "take": "../takes-v2/o04-spiral-stretch.take.json", "bars": 1 },
-    { "take": "../takes-v2/e04-julia-spikes-inferno.take.json", "bars": 2 },
+    { "take": "../drops/d04-split-inferno-twins.take.json", "bars": 1 },
+    { "take": "../drops/d06-flame-neon-dive.take.json", "bars": 1 },
     { "take": "../takes-v2/o02-walk-direction.take.json", "bars": 2 },
     { "take": "../takes-v2/o03-odd-ring-speed.take.json", "bars": 2 },
     { "take": "../takes-v2/l02-lyapunov-walk-neon.take.json", "bars": 1 },
     { "take": "../takes-v2/o05-loop-ember.take.json", "bars": 1 },
     { "take": "../takes-v2/l01-lyapunov-flame-zoom.take.json", "bars": 1 },
-    { "take": "../takes-v2/s02-slice-walk-inferno.take.json", "bars": 2 },
-    { "take": "../takes-v2/b03-basins-cycles-only.take.json", "bars": 2 },
-    { "take": "../takes-v2/g01-ghost-walk-direction.take.json", "bars": 2 },
+    { "take": "../takes-v2/s02-slice-walk-inferno.take.json", "bars": 1 },
+    { "take": "../drops/d22-julia-ab-neon-dive.take.json", "bars": 2 },
+    { "take": "../takes-v2/b03-basins-cycles-only.take.json", "bars": 1 },
+    { "take": "../takes-v2/g01-ghost-walk-direction.take.json", "bars": 1 },
+    { "take": "../drops/d21-julia-ab-magma-dive.take.json", "bars": 2 },
     { "take": "../takes-v2/g03-ghost-odd-ice.take.json", "bars": 2 },
-    { "take": "../takes-v2/g02-ghost-dying-ember.take.json", "toEnd": true }
+    { "take": "takes/g02-ghost-dying-ember-zoom.take.json", "toEnd": true }
   ]
 }

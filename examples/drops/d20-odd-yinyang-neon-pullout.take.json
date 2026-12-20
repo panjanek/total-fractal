@@ -1,0 +1,85 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d20-odd-yinyang-neon-pullout",
+  "description": "An odd cubic yin-yang (odd3-61-12605) pulling out 25x while a2/a9 move by (0.03, 0.03). Neon.",
+  "mode": "escape",
+  "family": "cubic",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": {
+      "id": "odd3-61-12605",
+      "coeffs": [
+        0.0,
+        0.9939036,
+        -0.01371121,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -0.2122209,
+        0.0003211498,
+        0.0,
+        0.0,
+        0.0,
+        -0.0329771,
+        -1.07275,
+        -0.6384084,
+        0.1498903,
+        -1.080941,
+        1.181319,
+        -0.2951077,
+        0.3726467
+      ]
+    },
+    "dims": [
+      "a2",
+      "a9"
+    ],
+    "keys": [
+      {
+        "id": "odd3-61-12605",
+        "set": {
+          "a2": 0.9939036,
+          "a9": 0.0003211498
+        },
+        "ease": "out"
+      },
+      {
+        "id": "odd3-61-12605 moved",
+        "set": {
+          "a2": 1.023904,
+          "a9": 0.030321
+        },
+        "ease": "none"
+      }
+    ],
+    "repairPasses": 0,
+    "easeTime": 2.5
+  },
+  "look": {
+    "palette": "neon"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          1.2848924,
+          0.9316126,
+          0.070656
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          0,
+          2e-07,
+          1.7664
+        ]
+      }
+    ]
+  }
+}

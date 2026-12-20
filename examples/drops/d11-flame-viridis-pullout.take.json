@@ -1,0 +1,76 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d11-flame-viridis-pullout",
+  "description": "An a1/a7 slice turning 40 degrees toward a2/a8 while the camera pulls out 16x. Viridis, bounded in magma.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-31-146038",
+      "coeffs": [
+        1.199265990033404,
+        0.04469824044252668,
+        -0.5115258612258013,
+        -1.1155214912796028,
+        -0.7166406062974783,
+        -0.8965608178156245,
+        0.01090563219548466,
+        0.17497948583913017,
+        0.08528144754715328,
+        -0.5585680768632181,
+        0.7844897052200929,
+        0.8411345778224685
+      ]
+    }
+  },
+  "plane": {
+    "axes": [
+      "a1",
+      "a7"
+    ],
+    "toward": [
+      "a2",
+      "a8"
+    ],
+    "turn": {
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          5.0,
+          40
+        ]
+      ]
+    },
+    "span": 0.8
+  },
+  "look": {
+    "palette": "viridis",
+    "insidePalette": "magma"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0.932229,
+          0.5349797,
+          0.05
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          0.9474908,
+          0.1208171,
+          0.8
+        ]
+      }
+    ]
+  }
+}

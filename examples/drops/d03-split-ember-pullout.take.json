@@ -1,0 +1,68 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d03-split-ember-pullout",
+  "description": "Cubic split slice pulling out 125x from deep in the copies while A slides from -0.3-0.8i to 0.55-0.55i. Ember, copies in neon and viridis.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "keys": [
+      {
+        "id": "A -0.3-0.8i",
+        "set": {
+          "a2": -0.3,
+          "a3": 0.8,
+          "a8": -0.8,
+          "a9": -0.3
+        },
+        "ease": "out"
+      },
+      {
+        "id": "A +0.55-0.55i",
+        "set": {
+          "a2": 0.55,
+          "a3": 0.55,
+          "a8": -0.55,
+          "a9": 0.55
+        },
+        "ease": "none"
+      }
+    ],
+    "easeTime": 2.5
+  },
+  "plane": {
+    "span": 1.5,
+    "critical": "both"
+  },
+  "look": {
+    "palette": "ember",
+    "insidePalette": "ice",
+    "copyPalettes": [
+      "neon",
+      "viridis"
+    ]
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0.5943333,
+          0.799,
+          0.012
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          0,
+          0,
+          1.5
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d07-flame-inferno-dive",
+  "description": "An a2/a9 slice turning 35 degrees toward a3/a8 while the camera dives 16x. Inferno, bounded in ice.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-31-297591",
+      "coeffs": [
+        -0.9039948763810074,
+        1.1769021436464517,
+        -1.1669158235038237,
+        1.0839801471140145,
+        -0.6726757907647061,
+        1.1057499769636197,
+        0.8189607223584134,
+        -0.36190097143962097,
+        -0.7856837062098476,
+        0.24567425988878788,
+        0.11657238067899475,
+        -0.07972067058073389
+      ]
+    }
+  },
+  "plane": {
+    "axes": [
+      "a2",
+      "a9"
+    ],
+    "toward": [
+      "a3",
+      "a8"
+    ],
+    "turn": {
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          5.0,
+          35
+        ]
+      ]
+    },
+    "span": 0.6
+  },
+  "look": {
+    "palette": "inferno",
+    "insidePalette": "ice"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          1.1769022,
+          -0.7856837,
+          0.6
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -0.0548436,
+          -0.8792404,
+          0.0375
+        ]
+      }
+    ]
+  }
+}

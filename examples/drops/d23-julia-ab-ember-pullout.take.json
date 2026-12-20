@@ -1,0 +1,69 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d23-julia-ab-ember-pullout",
+  "description": "Julia set of z^3 + Az + B, A = 0.4+0.25i, B leaving the d04 boundary point (0.3483+0.6332i); the camera pulls out 125x. Ember.",
+  "mode": "escape",
+  "family": "cubic",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "keys": [
+      {
+        "id": "B +0.348261+0.633172i",
+        "set": {
+          "a2": 0.4,
+          "a3": -0.25,
+          "a8": 0.25,
+          "a9": 0.4,
+          "a1": 0.348261,
+          "a7": 0.633172
+        },
+        "ease": "out"
+      },
+      {
+        "id": "B +0.378261+0.603172i",
+        "set": {
+          "a2": 0.4,
+          "a3": -0.25,
+          "a8": 0.25,
+          "a9": 0.4,
+          "a1": 0.378261,
+          "a7": 0.603172
+        },
+        "ease": "none"
+      }
+    ],
+    "repairPasses": 0,
+    "easeTime": 2.5
+  },
+  "look": {
+    "palette": "ember"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          -0.4201508,
+          0.1434712,
+          0.0100169
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -0.0461219,
+          0.0984234,
+          1.2393926
+        ]
+      }
+    ]
+  }
+}

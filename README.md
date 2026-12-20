@@ -726,6 +726,29 @@ reel, with keys inline and names in reel order (`e` escape, `o` orbits, `g` ghos
 (0.027-0.04/s) and its loop uses `scale` 0.3, for a calmer animation. All 28 at `--profile final`
 (165 s) take about 45 minutes on an Arc 140T, two thirds of it in the six slice and Lyapunov takes.
 
+`examples/drops/` has 15 five-second fast zooms (16x to 625x, in or out) made for drops and culminations,
+with the coefficients moving during the zoom:
+- cubic split slices: the B-plane of z^3 + Az + B with both critical points, while A slides;
+- flame slices of quadratic attractor maps, with the plane turning;
+- odd cubic escape sets, pulling out;
+- Julia sets of z^3 + Az + B whose B sits on the edge of connectedness.
+
+Their zoom targets were found by a probe:
+1. Render a frame and score its windows for fine structure. The score is gradient energy after a slight
+   blur, so grain and flat or black areas score low.
+2. Zoom 5x into the best window and repeat. Each level is scored with the coefficients of the moment the
+   camera gets there.
+3. Check every finished path at 10 frames for flat stretches.
+
+What holds detail at depth:
+- The conformal maps (the split slices and the z^3 + Az + B Julia sets) stay detailed at 625x and more.
+- Flame slices go smooth or grainy past about 20x.
+- General cubic escape sets turn into smooth stripes by 25x to 125x.
+
+Ease the keyframes into the deep end: give a dive's last key `"ease": "in"` and a pull-out's first key
+`"ease": "out"`. Two keys alone move at an even pace to the last frame, so the deep view sweeps through
+fast-moving structure.
+
 Tips for short (4-8 s) takes, from making the examples above:
 - An escape `curve` circle of radius 0.02-0.035 around a candidate stays alive; at 0.05 and more, circles
   cross dead or dusty stretches and bifurcation bands. `recipe check` scores every halo about the same, so
@@ -799,6 +822,9 @@ over the whole song, then check that the song's section changes (jumps in loudne
 The phase of such a grid holds still over the song only at the right tempo: for `vortex` that was 83.5
 BPM, not 84, which would drift 0.6 s by the middle.
 
-`examples/reels/vortex.reel.json` cuts the 28-take showcase (21 slots) to 'Vortex' by Mehul Choudhary
-(214.8 s, a free piece; not in the repo). Its bars are 8 beats (5.75 s): one-bar takes in the
-intro, two-bar walks in the quiet break (bars 16-19), and the dying ghost from bar 31 to the end.
+`examples/reels/vortex.reel.json` cuts the 28-take showcase and five drops from `examples/drops` (24 slots)
+to 'Vortex' by Mehul Choudhary (214.8 s, a free piece; not in the repo). Its bars are 8 beats (5.75 s):
+- one-bar takes in the intro;
+- two-bar walks in the quiet break (bars 16-19);
+- drops on the strong bar lines: bar 2, bars 14-15, and the two culminations at bars 24 and 28;
+- the dying ghost, slowly zooming in, from bar 32 to the end (a variant in `examples/reels/takes/`).

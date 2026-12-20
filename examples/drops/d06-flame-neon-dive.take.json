@@ -1,0 +1,76 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d06-flame-neon-dive",
+  "description": "The slice-turn-neon map (a1/a7 turning 40 degrees toward a4/a10) with the camera diving 16x into a flame edge. Neon, bounded in ember.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-31-202040",
+      "coeffs": [
+        0.8691345176050135,
+        0.11531170891379555,
+        -1.1704633198540952,
+        -0.5611247406160108,
+        -0.4660845790366105,
+        -0.8366332074797866,
+        0.18173366700379825,
+        0.9668029445068925,
+        1.00365725970066,
+        -1.0410396917914226,
+        -0.6962484260537886,
+        -0.19000393887516295
+      ]
+    }
+  },
+  "plane": {
+    "axes": [
+      "a1",
+      "a7"
+    ],
+    "toward": [
+      "a4",
+      "a10"
+    ],
+    "turn": {
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          5.0,
+          40
+        ]
+      ]
+    },
+    "span": 0.8
+  },
+  "look": {
+    "palette": "neon",
+    "insidePalette": "ember"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0.8691345,
+          0.1817337,
+          0.8
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          1.2381662,
+          0.0645778,
+          0.05
+        ]
+      }
+    ]
+  }
+}

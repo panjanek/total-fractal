@@ -1,0 +1,68 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d04-split-inferno-twins",
+  "description": "The cubic Multibrot set splitting into two Mandelbrot copies (A from 0.05 to 0.4+0.25i) while the camera dives 125x into the seam. Inferno, copies in ember and viridis.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "keys": [
+      {
+        "id": "A +0.05+0i",
+        "set": {
+          "a2": 0.05,
+          "a3": -0.0,
+          "a8": 0.0,
+          "a9": 0.05
+        },
+        "ease": "none"
+      },
+      {
+        "id": "A +0.4+0.25i",
+        "set": {
+          "a2": 0.4,
+          "a3": -0.25,
+          "a8": 0.25,
+          "a9": 0.4
+        },
+        "ease": "in"
+      }
+    ],
+    "easeTime": 2.5
+  },
+  "plane": {
+    "span": 1.5,
+    "critical": "both"
+  },
+  "look": {
+    "palette": "inferno",
+    "insidePalette": "ice",
+    "copyPalettes": [
+      "ember",
+      "viridis"
+    ]
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0,
+          0,
+          1.5
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -0.0003333,
+          -1.0141111,
+          0.012
+        ]
+      }
+    ]
+  }
+}

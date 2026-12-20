@@ -18,7 +18,10 @@ public static class Retime
         if (!(take.Duration > 0))
             throw new CliException("take duration must be positive.");
         TakeRecipe r = Clone(take);
-        double f = duration / take.Duration;
+        double old = take.Duration, f = duration / old;
+        // Points in time map as t / old * duration rather than t * f: a key at the old end then lands exactly
+        // on the new end (t * f can overshoot it by a rounding error, and keys past the end are rejected).
+        Func<double, double> at = t => t / old * duration;
         r.Duration = duration;
         r.Fps = fps;
         r.Aspect = aspect;
@@ -26,7 +29,7 @@ public static class Retime
         MotionSpec m = r.Motion;
         foreach (KeySpec k in m.Keys ?? new List<KeySpec>())
         {
-            k.T *= f;
+            k.T = k.T is double t ? at(t) : null;
             k.Hold *= f;
         }
         bool walks = m.Type is "walk" or "tour";
@@ -34,35 +37,35 @@ public static class Retime
             m.EaseTime = (m.EaseTime ?? 1) * f;
         if (walks)
         {
-            m.Speed = Rate(m.Speed ?? 0.15, f);
+            m.Speed = Rate(m.Speed ?? 0.15, f, at);
             m.Jitter = (m.Jitter ?? 0.08) / Math.Sqrt(f);
         }
         if (m.Type == "tour")
             m.Xfade = (m.Xfade ?? 1) * f;
-        m.Blend = Times(m.Blend, f);
-        m.Radius = Times(m.Radius, f);
-        m.Angle = Times(m.Angle, f);
+        m.Blend = Times(m.Blend, at);
+        m.Radius = Times(m.Radius, at);
+        m.Angle = Times(m.Angle, at);
 
         CameraSpec c = r.Camera;
         c.Smooth *= f;
-        c.Zoom = Times(c.Zoom, f)!;
+        c.Zoom = Times(c.Zoom, at)!;
         foreach (CameraKey k in c.Keys ?? new List<CameraKey>())
-            k.T *= f;
+            k.T = at(k.T);
 
         LookSpec l = r.Look;
         if (l.Palette is { IsConstant: false } p)
-            l.Palette = new PaletteSpec { T = p.T.Select(t => t * f).ToArray(), Names = p.Names, Ease = p.Ease };
-        l.ColorScale = Times(l.ColorScale, f);
-        l.Gamma = Times(l.Gamma, f);
-        l.Knee = Times(l.Knee, f);
-        l.ExposureScale = Times(l.ExposureScale, f);
-        r.Render.MaxIter = Times(r.Render.MaxIter, f);
+            l.Palette = new PaletteSpec { T = p.T.Select(at).ToArray(), Names = p.Names, Ease = p.Ease };
+        l.ColorScale = Times(l.ColorScale, at);
+        l.Gamma = Times(l.Gamma, at);
+        l.Knee = Times(l.Knee, at);
+        l.ExposureScale = Times(l.ExposureScale, at);
+        r.Render.MaxIter = Times(r.Render.MaxIter, at);
         if (r.Plane != null)
-            r.Plane.Turn = Times(r.Plane.Turn, f);
+            r.Plane.Turn = Times(r.Plane.Turn, at);
         if (r.Ghost != null)
         {
-            r.Ghost.Escape = Times(r.Ghost.Escape, f);
-            r.Ghost.Push = Times(r.Ghost.Push, f);
+            r.Ghost.Escape = Times(r.Ghost.Escape, at);
+            r.Ghost.Push = Times(r.Ghost.Push, at);
         }
         r.Post.FadeIn = 0;
         r.Post.FadeOut = 0;
@@ -85,11 +88,11 @@ public static class Retime
     private static TakeRecipe Clone(TakeRecipe r)
         => JsonSerializer.Deserialize<TakeRecipe>(JsonSerializer.Serialize(r, RecipeFile.Json), RecipeFile.Json)!;
 
-    /// <summary>A curve with its key times scaled (a constant stays as it is).</summary>
-    private static ValueCurve? Times(ValueCurve? v, double f)
-        => v is null || v.IsConstant ? v : new ValueCurve { T = v.T.Select(t => t * f).ToArray(), V = v.V, Ease = v.Ease };
+    /// <summary>A curve with its key times moved by <paramref name="at"/> (a constant stays as it is).</summary>
+    private static ValueCurve? Times(ValueCurve? v, Func<double, double> at)
+        => v is null || v.IsConstant ? v : new ValueCurve { T = v.T.Select(at).ToArray(), V = v.V, Ease = v.Ease };
 
-    /// <summary>A rate (per second) for a take f times as long: key times scale, values divide.</summary>
-    private static ValueCurve Rate(ValueCurve v, double f)
-        => v.IsConstant ? ValueCurve.Constant(v.V[0] / f) : new ValueCurve { T = v.T.Select(t => t * f).ToArray(), V = v.V.Select(x => x / f).ToArray(), Ease = v.Ease };
+    /// <summary>A rate (per second) for a take f times as long: key times move by <paramref name="at"/>, values divide by f.</summary>
+    private static ValueCurve Rate(ValueCurve v, double f, Func<double, double> at)
+        => v.IsConstant ? ValueCurve.Constant(v.V[0] / f) : new ValueCurve { T = v.T.Select(at).ToArray(), V = v.V.Select(x => x / f).ToArray(), Ease = v.Ease };
 }

@@ -1,0 +1,76 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d08-flame-magma-pullout",
+  "description": "An a1/a7 slice turning 40 degrees toward a5/a11 while the camera pulls out 16x. Magma, bounded in neon.",
+  "mode": "slice",
+  "duration": 5.0,
+  "motion": {
+    "type": "static",
+    "start": {
+      "id": "att-31-202631",
+      "coeffs": [
+        0.2772001634711399,
+        1.1002788986546355,
+        -0.9258976264511689,
+        -0.21367199822034316,
+        -0.8787112957233149,
+        0.30001579108648746,
+        -0.29464647355240137,
+        -0.2440401028115489,
+        -1.1165748729913378,
+        1.195517203954755,
+        0.2823324061382248,
+        0.7753651039560163
+      ]
+    }
+  },
+  "plane": {
+    "axes": [
+      "a1",
+      "a7"
+    ],
+    "toward": [
+      "a5",
+      "a11"
+    ],
+    "turn": {
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          5.0,
+          40
+        ]
+      ]
+    },
+    "span": 0.8
+  },
+  "look": {
+    "palette": "magma",
+    "insidePalette": "neon"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          -0.1305776,
+          -0.6468687,
+          0.05
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -0.3523982,
+          -0.0442701,
+          0.8
+        ]
+      }
+    ]
+  }
+}

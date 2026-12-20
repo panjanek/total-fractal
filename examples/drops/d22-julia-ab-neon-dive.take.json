@@ -1,0 +1,69 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d22-julia-ab-neon-dive",
+  "description": "Julia set of z^3 + Az + B, A = -0.55+0.62i, B sliding onto the d02 boundary point (-0.4951+0.6578i); the camera dives 125x. Neon.",
+  "mode": "escape",
+  "family": "cubic",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": "z3",
+    "dims": [
+      "a1",
+      "a7"
+    ],
+    "keys": [
+      {
+        "id": "B -0.46505+0.627839i",
+        "set": {
+          "a2": -0.55,
+          "a3": -0.62,
+          "a8": 0.62,
+          "a9": -0.55,
+          "a1": -0.46505,
+          "a7": 0.627839
+        },
+        "ease": "none"
+      },
+      {
+        "id": "B -0.49505+0.657839i",
+        "set": {
+          "a2": -0.55,
+          "a3": -0.62,
+          "a8": 0.62,
+          "a9": -0.55,
+          "a1": -0.49505,
+          "a7": 0.657839
+        },
+        "ease": "in"
+      }
+    ],
+    "repairPasses": 0,
+    "easeTime": 2.5
+  },
+  "look": {
+    "palette": "neon"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0.0831395,
+          0.1303704,
+          0.8904691
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          0.4941392,
+          -0.2049447,
+          0.0072604
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "../takes/tfractal.take.schema.json",
+  "name": "d17-odd-dragons-magma-pullout",
+  "description": "Twin odd cubic dragons (odd3-61-8545) pulling out 25x while a2/a9 move by (-0.03, 0.02). Magma.",
+  "mode": "escape",
+  "family": "cubic",
+  "duration": 5.0,
+  "motion": {
+    "type": "keyframes",
+    "base": {
+      "id": "odd3-61-8545",
+      "coeffs": [
+        0.0,
+        0.9814601,
+        0.3447908,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.7837522,
+        -1.156381,
+        0.0,
+        0.0,
+        0.0,
+        0.1484858,
+        0.8302388,
+        1.057585,
+        -0.1502042,
+        -0.7216541,
+        0.04467916,
+        0.103852,
+        -0.3431538
+      ]
+    },
+    "dims": [
+      "a2",
+      "a9"
+    ],
+    "keys": [
+      {
+        "id": "odd3-61-8545",
+        "set": {
+          "a2": 0.9814601,
+          "a9": -1.156381
+        },
+        "ease": "out"
+      },
+      {
+        "id": "odd3-61-8545 moved",
+        "set": {
+          "a2": 0.95146,
+          "a9": -1.136381
+        },
+        "ease": "none"
+      }
+    ],
+    "repairPasses": 0,
+    "easeTime": 2.5
+  },
+  "look": {
+    "palette": "magma"
+  },
+  "camera": {
+    "type": "keys",
+    "interp": "zoom",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          -0.1206681,
+          -0.0472493,
+          0.0392533
+        ]
+      },
+      {
+        "t": 5.0,
+        "view": [
+          -4e-07,
+          1e-07,
+          0.9813334
+        ]
+      }
+    ]
+  }
+}
