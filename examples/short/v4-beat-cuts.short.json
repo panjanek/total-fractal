@@ -1,0 +1,26 @@
+{
+  "name": "v4-beat-cuts",
+  "description": "Maximum pace: hook on the dust dive, one 7-beat rainbow ghost for the title, then a cut on every beat for the first bar after the drop (8 worlds in 5.7 s), every 2 beats for the next two bars, and two 4-beat dust dives to finish, the last leading into the hook.",
+  "shots": [
+    { "clip": "20-d22-julia-ab-neon-dive", "t": 7.7, "beats": 1 },
+    { "clip": "22-g01-ghost-walk-direction", "t": 0.6, "beats": 7 },
+    { "clip": "03-d02-split-neon-dive", "t": 2.0, "beats": 1, "in": "flash" },
+    { "clip": "18-l01-lyapunov-flame-zoom", "t": 4.0, "beats": 1 },
+    { "clip": "14-o02-walk-direction", "t": 2.0, "speed": 3, "beats": 1 },
+    { "clip": "10-b01-basins-three-way", "t": 2.0, "speed": 2, "beats": 1 },
+    { "clip": "13-d06-flame-neon-dive", "t": 3.5, "beats": 1 },
+    { "clip": "11-o04-spiral-stretch", "t": 2.0, "speed": 2, "beats": 1 },
+    { "clip": "02-e05-cubic-swirl-neon", "t": 1.0, "speed": 3, "beats": 1 },
+    { "clip": "12-d04-split-inferno-twins", "src": "portrait", "t": 2.5, "beats": 1 },
+    { "clip": "09-s03-cubic-split-ink", "src": "portrait", "t": 0.5, "speed": 2, "beats": 2 },
+    { "clip": "16-l02-lyapunov-walk-neon", "t": 2.0, "speed": 2, "beats": 2 },
+    { "clip": "17-o05-loop-ember", "t": 2.0, "speed": 2, "beats": 2 },
+    { "clip": "06-d17-odd-dragons-magma-pullout", "t": 1.0, "reverse": true, "beats": 2 },
+    { "clip": "21-b03-basins-cycles-only", "t": 2.0, "speed": 2, "beats": 2 },
+    { "clip": "04-e01-halo-rings-ice", "t": 2.0, "speed": 2, "beats": 2 },
+    { "clip": "08-o01-walk-ice", "t": 1.0, "speed": 2, "beats": 2 },
+    { "clip": "05-e08-cubic-fern-mono", "t": 1.0, "speed": 3, "beats": 2 },
+    { "clip": "23-d21-julia-ab-magma-dive", "t": 7.5, "beats": 4 },
+    { "clip": "20-d22-julia-ab-neon-dive", "end": 7.7, "beats": 4 }
+  ]
+}

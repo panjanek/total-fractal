@@ -1,0 +1,20 @@
+{
+  "name": "v1-drop-dive",
+  "description": "Hook on the peak of the neon dust dive (1 beat); two dark orbit/ghost shots carry the title through the build; the drop lands on the portrait twins dive with a flash; then a 2-4 beat montage of every mode, and the last shot is the same dive leading into the hook, so the loop is seamless.",
+  "shots": [
+    { "clip": "20-d22-julia-ab-neon-dive", "t": 7.4, "beats": 1 },
+    { "clip": "14-o02-walk-direction", "t": 0, "speed": 2, "beats": 3 },
+    { "clip": "25-g02-ghost-dying-ember-zoom", "t": 20, "speed": 2, "beats": 4 },
+    { "clip": "12-d04-split-inferno-twins", "src": "portrait", "t": 1.2, "beats": 4, "in": "flash" },
+    { "clip": "18-l01-lyapunov-flame-zoom", "t": 2.9, "beats": 4 },
+    { "clip": "21-b03-basins-cycles-only", "t": 1.0, "speed": 2, "beats": 2 },
+    { "clip": "11-o04-spiral-stretch", "t": 0.5, "speed": 2, "beats": 2 },
+    { "clip": "03-d02-split-neon-dive", "t": 1.3, "beats": 4 },
+    { "clip": "09-s03-cubic-split-ink", "src": "portrait", "t": 0.5, "speed": 2, "beats": 2 },
+    { "clip": "04-e01-halo-rings-ice", "t": 1.0, "speed": 2, "beats": 2 },
+    { "clip": "13-d06-flame-neon-dive", "t": 2.2, "beats": 4 },
+    { "clip": "15-o03-odd-ring-speed", "t": 3.0, "speed": 3, "beats": 2 },
+    { "clip": "16-l02-lyapunov-walk-neon", "t": 1.0, "speed": 2, "beats": 2 },
+    { "clip": "20-d22-julia-ab-neon-dive", "end": 7.4, "beats": 4 }
+  ]
+}

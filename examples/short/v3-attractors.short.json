@@ -1,0 +1,23 @@
+{
+  "name": "v3-attractors",
+  "description": "Strange attractors first: hook on the rainbow orbit walk at 3x, orbits and ghosts (sped up 2-3x) make most of the cut, with 2-beat accents of the dust dive, Lyapunov, basins, the swirl, the flame and both portrait slices; ends on the same orbit walk leading into the hook.",
+  "shots": [
+    { "clip": "14-o02-walk-direction", "t": 6.0, "speed": 3, "beats": 1 },
+    { "clip": "08-o01-walk-ice", "t": 0, "speed": 2, "beats": 3 },
+    { "clip": "24-g03-ghost-odd-ice", "t": 0, "speed": 2, "beats": 4 },
+    { "clip": "20-d22-julia-ab-neon-dive", "t": 7.0, "beats": 2, "in": "flash" },
+    { "clip": "11-o04-spiral-stretch", "t": 0, "speed": 2, "beats": 2 },
+    { "clip": "22-g01-ghost-walk-direction", "t": 0, "speed": 2, "beats": 2 },
+    { "clip": "18-l01-lyapunov-flame-zoom", "t": 3.5, "beats": 2 },
+    { "clip": "17-o05-loop-ember", "t": 1.0, "speed": 2, "beats": 2 },
+    { "clip": "21-b03-basins-cycles-only", "t": 0, "speed": 2, "beats": 2 },
+    { "clip": "15-o03-odd-ring-speed", "t": 0, "speed": 3, "beats": 2 },
+    { "clip": "02-e05-cubic-swirl-neon", "t": 0, "speed": 3, "beats": 2 },
+    { "clip": "13-d06-flame-neon-dive", "t": 3.0, "beats": 2 },
+    { "clip": "12-d04-split-inferno-twins", "src": "portrait", "t": 1.5, "beats": 2 },
+    { "clip": "25-g02-ghost-dying-ember-zoom", "t": 18, "speed": 2, "beats": 4 },
+    { "clip": "09-s03-cubic-split-ink", "src": "portrait", "t": 0, "speed": 2, "beats": 2 },
+    { "clip": "08-o01-walk-ice", "t": 6.0, "speed": 2, "beats": 2 },
+    { "clip": "14-o02-walk-direction", "end": 6.0, "speed": 2, "beats": 4 }
+  ]
+}

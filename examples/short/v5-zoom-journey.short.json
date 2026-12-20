@@ -1,0 +1,17 @@
+{
+  "name": "v5-zoom-journey",
+  "description": "One long journey inward: after the hook (flame dive) and the slowly zooming ember ghost under the title, every shot after the drop moves into the picture (the dragons pull-out runs backwards), joined by 6-frame dissolves so the dives read as one continuous fall; basins and an orbit walk are a short breath in the middle. Ends on the flame dive leading into the hook.",
+  "shots": [
+    { "clip": "13-d06-flame-neon-dive", "t": 3.6, "beats": 1 },
+    { "clip": "25-g02-ghost-dying-ember-zoom", "t": 19, "speed": 2, "beats": 7 },
+    { "clip": "06-d17-odd-dragons-magma-pullout", "t": 0.8, "reverse": true, "beats": 4, "in": "flash" },
+    { "clip": "12-d04-split-inferno-twins", "src": "portrait", "t": 0.6, "beats": 4, "in": "dissolve" },
+    { "clip": "18-l01-lyapunov-flame-zoom", "t": 2.4, "beats": 4, "in": "dissolve" },
+    { "clip": "21-b03-basins-cycles-only", "t": 0.3, "speed": 2, "beats": 2, "in": "dissolve" },
+    { "clip": "14-o02-walk-direction", "t": 0.3, "speed": 2, "beats": 2, "in": "dissolve" },
+    { "clip": "23-d21-julia-ab-magma-dive", "t": 6.5, "beats": 4, "in": "dissolve" },
+    { "clip": "20-d22-julia-ab-neon-dive", "t": 5.8, "beats": 4, "in": "dissolve" },
+    { "clip": "03-d02-split-neon-dive", "t": 1.2, "beats": 4, "in": "dissolve" },
+    { "clip": "13-d06-flame-neon-dive", "end": 3.6, "beats": 4, "in": "dissolve" }
+  ]
+}

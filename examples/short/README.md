@@ -1,0 +1,72 @@
+# Vertical shorts from the vortex reel
+
+Five 9:16 cuts (1080x1920, 28.7 s) for YouTube Shorts, Instagram Reels and TikTok, made only from the clips
+`tfractal reel examples/reels/vortex.reel.json --profile fhd30` left in its work folder. Nothing in the C# is
+involved: `make_short.py` (Python with numpy and Pillow, plus ffmpeg) cuts, turns and joins the clips and lays
+the music under them.
+
+```powershell
+python examples/short/make_short.py examples/short/v1-drop-dive.short.json
+python examples/short/make_short.py examples/short/v1-drop-dive.short.json --scale 0.5    # quick 540x960 look
+python examples/short/make_short.py examples/short/v1-drop-dive.short.json --board-only   # storyboard only
+```
+
+The video and a storyboard (`<name>_board.jpg`, the middle frame of every shot) go to
+`D:\tmp\total-fractal-files\reels\vortex\short`.
+
+## How a shot becomes vertical
+
+- **Turned** (`"src": "fhd"`, the default): the whole 1920x1080 reel frame turned a quarter (`"rotate": "cw"` or
+  `"ccw"`) is exactly 1080x1920, with no scaling and nothing cropped. The pictures have no natural "up", so this
+  suits almost every take.
+- **Portrait** (`"src": "portrait"`): for takes whose subject already stands upright in the middle of the frame
+  (the cubic split at 0:58, the split twins at 1:20), a fresh 1080x1920 render from the reel's own bake. The CLI
+  keeps the half-height when the aspect changes, so this is the middle vertical band of the reel frame at full
+  resolution, for the cost of a 1080p frame (`s03` 10 min, `d04` 8 min):
+
+  ```powershell
+  ./src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe take D:/tmp/total-fractal-files/reels/vortex/12-d04-split-inferno-twins.take.json --frozen --bake D:/tmp/total-fractal-files/reels/vortex/12-d04-split-inferno-twins.bake.json --profile fhd30 --profiles examples/reels/profiles.json --width 1080 --height 1920 --video D:/tmp/total-fractal-files/reels/vortex/short/src/12-d04-split-inferno-twins_portrait.mp4
+  ```
+
+- **Band** (`"src": "band"`): the middle 608x1080 of the reel frame scaled up 1.78x, as a stand-in until a
+  portrait render exists.
+
+## The music and the cut
+
+The music runs from bar 7 of the song (40.24 s) for 40 beats (5 bars of 8, 28.7 s): one bar of build (quieter
+from 43 s), the drop on beat 8 (45.99 s in the song, 5.73 s into the short), then four loud bars to the end of
+the phrase at 68.98 s. Every cut lands on a beat.
+
+All five share a shape that suits shorts: a one-beat hook of the most dynamic picture first, then dark orbit or
+ghost shots under the title until the drop, a hard cut with a white flash on the drop, a montage of every mode
+(Lyapunov, orbits and ghosts, escape, basins, slices), and a last shot that leads straight into the hook, so the
+platform's loop has no seam.
+
+| Version | Hook | Pace after the drop | Character |
+|---|---|---|---|
+| `v1-drop-dive` | neon dust dive | 2-4 beats | the all-round cut |
+| `v2-lyapunov-led` | Lyapunov flame zoom | 4 beats | calmer, every world readable |
+| `v3-attractors` | rainbow orbit walk at 3x | 2 beats, mostly orbits/ghosts | matches the title |
+| `v4-beat-cuts` | neon dust dive | 1 beat for a bar, then 2 | 18 worlds, highest energy |
+| `v5-zoom-journey` | flame dive | 4 beats, 6-frame dissolves | one continuous fall inward |
+
+## Shot fields
+
+`clip` (the work-folder stem, `NN-name`), `t` (seconds into the clip, its 8-frame handles included) or `end`
+(where the shot stops instead: the last shot of every version has `end` equal to the hook's `t`, which makes the
+loop exact), `beats`, `src`, `rotate`, `speed` (whole numbers avoid judder), `reverse` (plays the window
+backwards: the dragons pull-out becomes a dive), `in` (`cut`, `flash` or `dissolve` with `frames`). The script
+prints, for every shot, where that moment is in the reel, and refuses a shot that runs off its clip.
+
+## From the 4K60 reel
+
+Times are in seconds, so the same compositions cut the same moments from the clips of another profile and
+rate, turned and scaled down to 1080x1920 (sharper than the 1080p clips, and 60 fps):
+
+```powershell
+python examples/short/make_short.py examples/short/v1-drop-dive.short.json --profile 4k60 --fps 60
+```
+
+The portrait takes need 60 fps renders of their own: the `take` line above on the reel's `NN-name_60fps` work
+files (recipe and bake), written as `<clip>_60fps_portrait.mp4`. Or use `"src": "band"`: from a 4K frame the
+band is 1215x2160 and is scaled down, so it needs no upscaling.

@@ -1,0 +1,17 @@
+{
+  "name": "v2-lyapunov-led",
+  "description": "Calmer: hook on the Lyapunov flame zoom, then mostly 4-beat holds so each world can be read; magma dust dive on the drop; Lyapunov, orbits, basins, slices and the ember ghost; ends on the same Lyapunov zoom leading into the hook.",
+  "shots": [
+    { "clip": "18-l01-lyapunov-flame-zoom", "t": 4.3, "beats": 1 },
+    { "clip": "22-g01-ghost-walk-direction", "t": 0, "speed": 2, "beats": 3 },
+    { "clip": "17-o05-loop-ember", "t": 0, "speed": 2, "beats": 4 },
+    { "clip": "23-d21-julia-ab-magma-dive", "t": 7.0, "beats": 4, "in": "flash" },
+    { "clip": "16-l02-lyapunov-walk-neon", "t": 0.3, "speed": 2, "beats": 4 },
+    { "clip": "14-o02-walk-direction", "t": 4.0, "speed": 2, "beats": 4 },
+    { "clip": "10-b01-basins-three-way", "t": 0, "speed": 2, "beats": 4 },
+    { "clip": "12-d04-split-inferno-twins", "src": "portrait", "t": 0.3, "beats": 4 },
+    { "clip": "19-s02-slice-walk-inferno", "t": 0, "speed": 2, "beats": 4 },
+    { "clip": "25-g02-ghost-dying-ember-zoom", "t": 22, "speed": 2, "beats": 4 },
+    { "clip": "18-l01-lyapunov-flame-zoom", "end": 4.3, "beats": 4 }
+  ]
+}
