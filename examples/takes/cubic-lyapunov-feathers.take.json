@@ -1,7 +1,7 @@
 {
   "$schema": "./tfractal.take.schema.json",
   "name": "cubic-lyapunov-feathers",
-  "description": "The Lyapunov map of the cubic-term plane a13/a20 around a cubic attractor, following a slow walk: feathered stripes of stable and chaotic maps.",
+  "description": "The Lyapunov map of the cubic-term plane a13/a20 around a cubic attractor, following a slow walk: chaotic maps in ice beside a broad glowing edge of chaos, with thin stable streaks in magma. With look.edge \"split\" and render.maxIter 900 that edge breaks into feathered stripes: the sign of exponents near 0, which shift with maxIter (and the escape edge speckles).",
   "mode": "lyapunov",
   "duration": 6,
   "seed": 14,

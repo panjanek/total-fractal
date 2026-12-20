@@ -353,6 +353,9 @@ public sealed class PlaneSettings
     /// <summary>Draw a cross at the frame's own coefficients.</summary>
     public bool Marker { get; set; }
 
+    /// <summary>Lyapunov: how the stable and chaotic sides meet at exponent 0 - glow, split or dark; null = glow.</summary>
+    public string? Edge { get; set; }
+
     public TotalFractal.Model.CoefficientPlane Geometry() => new(U, V, TowardU, TowardV);
 
     private static double[] Unit(int i)

@@ -23,7 +23,7 @@ public abstract class PlaneMode : ViewMode
     public abstract PlaneKind Kind { get; }
     public override RenderStyle Style => RenderStyle.Gather;
     public override MotionFamily Motions { get; }
-    public override string[] LookFields { get; } = { "Palette", "ColorScale", "InsidePalette", "Marker", "CopyPalettes" };
+    public override string[] LookFields { get; } = { "Palette", "ColorScale", "InsidePalette", "Marker", "CopyPalettes", "Edge" };
 
     /// <summary>Palettes of the two critical points' copies when the recipe names none (ember, viridis).</summary>
     public static readonly int[] DefaultCopyMaps = { 7, 2 };
@@ -57,6 +57,12 @@ public abstract class PlaneMode : ViewMode
             throw new CliException("plane.start is a point [x, y].");
         if (r.Look.InsidePalette is { } ip)
             InsideId(ip);
+        if (r.Look.Edge is { } edge)
+        {
+            if (Kind != PlaneKind.Lyapunov)
+                throw new CliException("look.edge is for lyapunov mode (how its stable and chaotic sides meet).");
+            EdgeOf(edge, "look.edge");
+        }
         bool both = BothCritical(p.Critical, "plane.critical");
         if (both && Kind != PlaneKind.Slice)
             throw new CliException("plane.critical 'both' is for slices (a Lyapunov map follows one orbit).");
@@ -146,6 +152,19 @@ public abstract class PlaneMode : ViewMode
 
     public static string InsideName(int id) => id < 0 ? "none" : Palettes.NameOf(id);
 
+    /// <summary>"glow" (or null), "split", "dark" -> the Lyapunov edge mode.</summary>
+    public static LyapunovEdge EdgeOf(string? name, string what = "edge")
+        => name?.Trim().ToLowerInvariant() switch
+        {
+            null or "glow" => LyapunovEdge.Glow,
+            "split" => LyapunovEdge.Split,
+            "dark" => LyapunovEdge.Dark,
+            _ => throw new CliException($"{what} must be glow, split or dark (got '{name}')."),
+        };
+
+    /// <summary>The edge mode as stored in a path file: null for the default (glow).</summary>
+    public static string? EdgeName(LyapunovEdge e) => e == LyapunovEdge.Glow ? null : e.ToString().ToLowerInvariant();
+
     public override void ApplyLook(PathFile path, TakeRecipe r, float pointsPerPixel)
     {
         path.Render = new RenderSettings
@@ -158,6 +177,7 @@ public abstract class PlaneMode : ViewMode
         path.Plane.InsideMap = r.Look.InsidePalette is { } ip ? InsideId(ip) : DefaultInside;
         path.Plane.Marker = r.Look.Marker ?? false;
         path.Plane.CopyMaps = r.Look.CopyPalettes is { } cp ? CopyIds(cp, "look.copyPalettes") : null;
+        path.Plane.Edge = EdgeName(EdgeOf(r.Look.Edge, "look.edge"));
     }
 
     public override void Prepare(PathFile path) => path.Plane ??= new PlaneSettings { InsideMap = DefaultInside };
@@ -169,6 +189,12 @@ public abstract class PlaneMode : ViewMode
             p.InsideMap = InsideId(ip);
         if (a.Str("copy-palettes") is { } cp)
             p.CopyMaps = CopyIds(cp.Split(','), "--copy-palettes");
+        if (a.Str("edge") is { } edge)
+        {
+            if (Kind != PlaneKind.Lyapunov)
+                throw new CliException("--edge is for lyapunov paths.");
+            p.Edge = EdgeName(EdgeOf(edge, "--edge"));
+        }
         if (a.Str("marker") is { } m)
             p.Marker = m.ToLowerInvariant() switch
             {
@@ -214,6 +240,7 @@ public abstract class PlaneMode : ViewMode
         => $", colour scale {EscapeMode.V(r.Look.ColorScale, DefaultColorScale)}, inside {r.Look.InsidePalette ?? InsideName(DefaultInside)}" +
            (BothCritical(r.Plane?.Critical, "plane.critical")
                ? $", copies {string.Join("/", r.Look.CopyPalettes ?? DefaultCopyMaps.Select(Palettes.NameOf).ToList())}" : "") +
+           (Kind == PlaneKind.Lyapunov ? $", edge {r.Look.Edge ?? "glow"}" : "") +
            (r.Look.Marker == true ? ", marker" : "");
 
     public override string DescribeRender(BakeSpec spec, TakeRecipe r)
@@ -285,6 +312,7 @@ public abstract class PlaneMode : ViewMode
                 Start = _p.Start is { } st ? (st[0], st[1]) : null,
                 MarkerSize = (marker ?? _p.Marker) ? Math.Max(6f, 0.022f * height) : 0f,
                 BothCritical = _p.Critical == "both",
+                Edge = EdgeOf(_p.Edge, "plane.edge"),
             };
             int[] copies = _p.CopyMaps ?? DefaultCopyMaps;
             _r.CopyMaps = (copies[0], copies[1]);
@@ -292,6 +320,7 @@ public abstract class PlaneMode : ViewMode
 
         public string Describe()
             => $"{_name} {_p.Label}, ss {_r.Supersample}, maxiter {_maxIterOverride ?? _s.MaxIterations}, colormap {Palettes.NameOf(_s.ColorMap)}, inside {InsideName(_p.InsideMap)}" +
+               (_r.Kind == PlaneKind.Lyapunov ? $", edge {_r.Edge.ToString().ToLowerInvariant()}" : "") +
                (_r.BothCritical ? $", both critical points, copies {Palettes.NameOf(_r.CopyMaps.First)}/{Palettes.NameOf(_r.CopyMaps.Second)}" : "");
 
         public void Render(FrameState state, FrameLook? look, byte[] bgra)
@@ -329,12 +358,16 @@ public sealed class SliceMode : PlaneMode
     public override int DefaultPalette(TakeRecipe r) => 3;  // magma
     public override int DefaultInside => 6;                 // ice
     public override double DefaultSpan => 1.2;
-    public override int DefaultMaxIter => 600;
+
+    // High enough that maps whose critical orbit lingers near the edge before escaping are not cut off and
+    // drawn as interior (speckle along the edge at 600); bounded orbits that settle on a cycle stop early.
+    public override int DefaultMaxIter => 4000;
 }
 
 /// <summary>
 /// The Lyapunov map: each map's largest Lyapunov exponent along its critical orbit. Chaotic maps take
-/// the palette, stable ones the inside palette (brightest at the edge of chaos), escaping ones a dim grey.
+/// the palette, stable ones the inside palette (brightest at the edge of chaos), escaping ones a dim grey;
+/// look.edge sets how the two sides meet.
 /// </summary>
 public sealed class LyapunovMode : PlaneMode
 {
@@ -344,7 +377,12 @@ public sealed class LyapunovMode : PlaneMode
     public override int DefaultInside => 5;                 // inferno
     public override double DefaultSpan => 0.3;
     public override double DefaultColorScale => 0.5;
-    public override int DefaultMaxIter => 900;
+
+    // Near the edge of chaos orbits wander for thousands of steps before they settle on a cycle, and
+    // near a crisis before they escape; at 900 many were cut off and drawn chaotic (speckle). Measured
+    // against a float64 reference: 9-14% of pixels wrong at 900, under 2% at 3600-4000. Cycles stop
+    // early, so a frame costs well under twice as much.
+    public override int DefaultMaxIter => 4000;
 }
 
 /// <summary>

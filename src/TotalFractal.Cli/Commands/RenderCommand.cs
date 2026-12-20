@@ -163,6 +163,10 @@ public static class RenderCommand
             throw new CliException("--critical both needs a cubic map (a quadratic map has one critical point).");
         if (copies != null && !both)
             throw new CliException("--copy-palettes colours the copies of --critical both.");
+        string? edge = a.Str("edge");
+        if (edge != null && mode.Kind != PlaneKind.Lyapunov)
+            throw new CliException("--edge is for --panel lyapunov.");
+        LyapunovEdge edgeMode = PlaneMode.EdgeOf(edge, "--edge");
         bool marker = a.Flag("marker");
         int seed = a.Int("seed", 1);
         string outPath = a.Str("out", "render.png");
@@ -206,7 +210,7 @@ public static class RenderCommand
             {
                 Label = label, U = g.U, V = g.V, TowardU = g.TowardU, TowardV = g.TowardV,
                 Start = start is null ? null : new double[] { start[0], start[1] }, InsideMap = inside, Marker = marker,
-                Critical = both ? "both" : null, CopyMaps = copies,
+                Critical = both ? "both" : null, CopyMaps = copies, Edge = PlaneMode.EdgeName(edgeMode),
             },
         };
         using IModeRenderer r = mode.CreateRenderer(path, new FrameJob { Width = w, Height = h, Ss = ss });

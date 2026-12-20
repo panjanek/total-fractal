@@ -99,8 +99,10 @@ Commands:
            slice / lyapunov (a plane of maps through --coeffs; --view is in coefficient units, default centred on the map):
              --axes a1,a7 (the plane)  --toward a4,a10|random --turn 0 (degrees towards them; random uses --seed 1)
              --span 1.2 (slice) / 0.3 (lyapunov) (half-height)  --start x,y (default: each map's critical point)
-             --maxiter 600 / 900  --colormap magma / ice  --inside-palette ice / inferno (or none)  --marker
+             --maxiter 4000  --colormap magma / ice  --inside-palette ice / inferno (or none)  --marker
              --color-scale 0.12 (slice: escape ramp) / 0.5 (lyapunov: exponent at which colours saturate)
+             --edge glow|split|dark (lyapunov: how the stable and chaotic sides meet at exponent 0; split = a
+               hard jump, which shows the noisy sign of near-zero exponents as speckle)
              --critical one|both (cubic slices: also the second critical point's orbit; the copies of the set
              that only one point keeps take --copy-palettes, default ember,viridis)
            basins (each start point coloured by the attractor it ends on; auto-framed on the points that stay
@@ -160,6 +162,7 @@ Commands:
              --exposure-scale 1 (> 1 darker, < 1 brighter); --ss/--maxiter are not used
            ghost paths: --ppp/--seeds/--gamma/--knee/--rng/--min-escape/--color-by/--exposure-scale/--maxiter
            slice / lyapunov paths: --inside-palette NAME|none  --marker on|off  --copy-palettes A,B (critical both)
+             --edge glow|split|dark (lyapunov)
            basins paths: --cycle-palettes LIST --escape-palette NAME|none --phase-shade --settle
 
   take     Render a recipe: bake it when it is missing or stale, then render with a quality profile.

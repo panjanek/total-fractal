@@ -314,6 +314,10 @@ public sealed class LookSpec
     [Description("slice and lyapunov: draw a cross where the frame's own coefficients sit in the plane (the centre, unless the camera is fixed). Default false.")]
     public bool? Marker { get; set; }
 
+    [Description("lyapunov: how the stable and chaotic sides meet at exponent 0, where many maps (orbits on invariant circles, long mode-locked cycles) have an exponent of about 0 whose measured sign is noise. 'glow' (default): the chaotic side starts from the stable side's edge colour, so the edge of chaos is a smooth bright band. 'split': the palettes meet with a jump, which paints that sign as speckle, or at low maxIter as stripes that change with it. 'dark': both sides fade to black at 0 (the classic Lyapunov-fractal look; superstable lines brightest).")]
+    [SchemaEnum("glow", "split", "dark")]
+    public string? Edge { get; set; }
+
     [Description("orbits: what sets the colour. 'density' (default): the palette at the brightness. 'speed' (step length), 'direction' (step direction) or 'stretch' (local expansion): the palette at the mean of that attribute over the points in each pixel, with the density as brightness. Speed and stretch are equalised over the whole take. Palette defaults: spectral for speed and stretch, classic (a hue wheel) for direction. ghost: 'density' or 'direction'.")]
     [SchemaEnum("density", "speed", "direction", "stretch")]
     public string? ColorBy { get; set; }
@@ -322,7 +326,7 @@ public sealed class LookSpec
 [Description("Mode settings that are not quality.")]
 public sealed class RenderSpec
 {
-    [Description("escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there. basins: steps an orbit may take to settle (default 1000; a number or a curve).")]
+    [Description("escape, slice, lyapunov: iteration limit (defaults 5000, 4000, 4000; lyapunov averages the exponent over the last two thirds). In slice and lyapunov a low limit speckles edges: maps whose orbit lingers before it escapes, or before it settles on a cycle, are cut off and drawn as bounded or chaotic. A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there. basins: steps an orbit may take to settle (default 1000; a number or a curve).")]
     public ValueCurve? MaxIter { get; set; }
 
     [Description("ghost: orbits that escape in fewer steps are not drawn (they only add haze). Default 20. Affects the bake (exposure).")]

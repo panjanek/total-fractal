@@ -15,6 +15,22 @@ public enum PlaneKind
 }
 
 /// <summary>
+/// How a Lyapunov map colours the edge of chaos, where many maps have an exponent of about 0 (orbits on
+/// invariant circles, long mode-locked cycles) whose measured sign is noise. Values match edge in plane.comp.
+/// </summary>
+public enum LyapunovEdge
+{
+    /// <summary>The chaotic side starts from the stable side's edge colour: the edge glows, the sign noise does not show.</summary>
+    Glow = 0,
+
+    /// <summary>The palettes meet with a jump at exponent 0: the sign of near-zero exponents shows as speckle or stripes.</summary>
+    Split = 1,
+
+    /// <summary>Both sides fade to black at exponent 0 (the classic Lyapunov-fractal look; superstable lines brightest).</summary>
+    Dark = 2,
+}
+
+/// <summary>
 /// GPU renderer of parameter-plane views (plane.comp): every pixel is a map, base + u e1 + v e2, iterated
 /// from its critical point or a fixed start. Gather style: one value per sample, with supersampling.
 /// Rendered in tiles so a long Lyapunov average stays below the Windows GPU watchdog. Output rows are
@@ -22,8 +38,13 @@ public enum PlaneKind
 /// </summary>
 public sealed class PlaneRenderer : IDisposable
 {
-    /// <summary>Map steps per dispatch (samples x iterations).</summary>
-    private const long StepsPerDispatch = 128_000_000;
+    /// <summary>
+    /// Map steps per dispatch (samples x iterations), counting every sample as running to maxIter. About
+    /// 80 ms of a fully chaotic tile on an Arc 140T (~1.3e10 Lyapunov steps/s), far below the 2 s watchdog.
+    /// With 128M, a 1080p ss 3 frame at maxIter 4000 went out as ~700 tiles of 56 px that kept the GPU
+    /// half idle (6.6 s a frame; 2.9 s now).
+    /// </summary>
+    private const long StepsPerDispatch = 1_000_000_000;
 
     public int Width { get; }
     public int Height { get; }
@@ -58,6 +79,9 @@ public sealed class PlaneRenderer : IDisposable
 
     /// <summary>Arm length in pixels of the cross marking a plane point (0 = no marker).</summary>
     public float MarkerSize { get; set; }
+
+    /// <summary>Lyapunov: how the stable and chaotic sides meet at exponent 0.</summary>
+    public LyapunovEdge Edge { get; set; } = LyapunovEdge.Glow;
 
     private readonly FamilyPrograms _programs = new("plane.comp", "plane");
     private readonly int _pixels;
@@ -101,6 +125,7 @@ public sealed class PlaneRenderer : IDisposable
         program.SetInt("critical", BothCritical ? 1 : 0); // not in quadratic programs (location -1: ignored)
         program.SetIVec2("copyModes", CopyMaps.First, CopyMaps.Second);
         program.SetFloat("colorScale", ColorScale);
+        program.SetInt("edge", (int)Edge);
         GL.Uniform3(program.GetUniformLocation("marker"), (float)(marker?.u ?? 0), (float)(marker?.v ?? 0), marker is null ? 0f : MarkerSize);
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 6, _pixels);
 

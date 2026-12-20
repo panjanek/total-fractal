@@ -1252,6 +1252,15 @@
           "type": "boolean",
           "description": "slice and lyapunov: draw a cross where the frame\u0027s own coefficients sit in the plane (the centre, unless the camera is fixed). Default false."
         },
+        "edge": {
+          "type": "string",
+          "enum": [
+            "glow",
+            "split",
+            "dark"
+          ],
+          "description": "lyapunov: how the stable and chaotic sides meet at exponent 0, where many maps (orbits on invariant circles, long mode-locked cycles) have an exponent of about 0 whose measured sign is noise. \u0027glow\u0027 (default): the chaotic side starts from the stable side\u0027s edge colour, so the edge of chaos is a smooth bright band. \u0027split\u0027: the palettes meet with a jump, which paints that sign as speckle, or at low maxIter as stripes that change with it. \u0027dark\u0027: both sides fade to black at 0 (the classic Lyapunov-fractal look; superstable lines brightest)."
+        },
         "colorBy": {
           "type": "string",
           "enum": [
@@ -1307,7 +1316,7 @@
               }
             }
           ],
-          "description": "escape, slice, lyapunov: iteration limit (defaults 5000, 600, 900; lyapunov averages the exponent over the last two thirds). A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there. basins: steps an orbit may take to settle (default 1000; a number or a curve)."
+          "description": "escape, slice, lyapunov: iteration limit (defaults 5000, 4000, 4000; lyapunov averages the exponent over the last two thirds). In slice and lyapunov a low limit speckles edges: maps whose orbit lingers before it escapes, or before it settles on a cycle, are cut off and drawn as bounded or chaotic. A number or a curve (rounded). ghost: the longest orbit followed (default 3000; a number); orbits still bounded then are drawn to there. basins: steps an orbit may take to settle (default 1000; a number or a curve)."
         },
         "minEscape": {
           "type": "integer",

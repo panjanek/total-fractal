@@ -9,8 +9,19 @@
 // (lambda > 0) take the palette, stable ones the inside palette (brightest at the edge of chaos), and
 // escaping ones a dim blue-grey.
 //
-// Orbits that settle on an attracting cycle stop early: after the cycle is found, 64 more steps measure
-// its exponent. Writes packed BGRA (bytes B, G, R, A), row 0 = bottom.
+// Orbits that settle on an attracting cycle stop early: once the cycle is found, its exponent is measured
+// over whole periods (at least 64 steps). A fixed 64-step window misread cycles longer than that: the
+// stretching varies along a cycle, so the window's average depended on where it started (and could even
+// come out positive), which speckled stable regions pixel by pixel.
+//
+// The edge of chaos (lyapunov, uniform edge): many maps there have lambda ~ 0 - orbits on invariant
+// circles, long mode-locked cycles - and their measured exponent is a tiny number of either sign. A colour
+// map that jumps between the two palettes at lambda = 0 paints that sign as salt-and-pepper noise (and, at
+// a given maxIter, as stripes that change with it). "glow" (0) starts the chaotic side from the stable
+// side's edge colour and blends into the palette over EDGE_W * colorScale; "dark" (2) brings both sides
+// down to black at lambda = 0; "split" (1) is the plain jump.
+//
+// Writes packed BGRA (bytes B, G, R, A), row 0 = bottom.
 //
 // Cubic slices can follow both critical points (critical = 1): where both orbits stay bounded, the inside
 // palette; where only one does, that point's copy of the set, coloured by the other orbit's escape time in
@@ -33,8 +44,10 @@ uniform int colorMode;      // palette: escape side (slice), chaotic side (lyapu
 uniform int insideMode;     // palette of bounded orbits (slice interior, lyapunov stable side); -1 = black
 uniform float colorScale;   // slice: escape ramp steepness; lyapunov: exponent at which colours saturate
 uniform vec3 marker;        // plane point to mark (u, v) and its arm length in pixels (0 = none)
+uniform int edge;           // lyapunov colours at lambda = 0: 0 glow, 1 split, 2 dark
 
 const float R2 = 1.0e6;     // bailout radius^2, as escape.comp
+const float EDGE_W = 0.1;   // width of the glow / dark edge, in units of colorScale
 
 #include "palette.glsl"
 #include "periodic.glsl"
@@ -79,6 +92,39 @@ float escapeCount(float a[MAP_N], vec2 p)
 }
 #endif
 
+// Lyapunov colours of a bounded orbit's exponent: the stable side (inside palette, brightest at
+// lambda = 0), the chaotic side (palette), and the two joined by the edge mode.
+vec3 lyapunovStable(float lambda, float s)
+{
+    if (insideMode < 0)
+        return vec3(0.0);
+    float e = 1.0 - clamp(-lambda / (2.0 * s), 0.0, 1.0);
+    return paletteRamp(0.92 * e * e, insideMode);
+}
+
+vec3 lyapunovChaotic(float lambda, float s)
+{
+    return paletteRamp(0.35 + 0.65 * pow(clamp(lambda / s, 0.0, 1.0), 0.6), colorMode);
+}
+
+vec3 lyapunovColor(float lambda)
+{
+    float s = max(colorScale, 1.0e-4);
+    float w = EDGE_W * s;
+    if (edge == 1)
+        return lambda > 0.0 ? lyapunovChaotic(lambda, s) : lyapunovStable(lambda, s);
+    if (edge == 2)
+    {
+        // Both sides rise from black: brighter the further from the edge (superstable lines brightest).
+        float k = 0.1 + 0.85 * (1.0 - exp(-abs(lambda) / (0.5 * s)));
+        vec3 c = lambda > 0.0 ? paletteRamp(k, colorMode) : insideMode < 0 ? vec3(0.0) : paletteRamp(k, insideMode);
+        return c * smoothstep(0.0, w, abs(lambda));
+    }
+    if (lambda <= 0.0)
+        return lyapunovStable(lambda, s);
+    return mix(lyapunovStable(0.0, s), lyapunovChaotic(lambda, s), smoothstep(0.0, w, lambda));
+}
+
 vec3 shade(float u, float v)
 {
     float a[MAP_N];
@@ -103,7 +149,8 @@ vec3 shade(float u, float v)
     int extra = -1;          // steps left once a cycle is found
     bool escaped = false;
     int n = 0;
-    for (; n < maxIter; ++n)
+    int limit = maxIter;     // extended past maxIter to finish measuring a cycle found late
+    for (; n < limit; ++n)
     {
         if (needLambda)
         {
@@ -136,7 +183,11 @@ vec3 shade(float u, float v)
             {
                 if (!needLambda)
                     break;
-                extra = 64;   // on a cycle: measure its exponent from here
+                // On a cycle: measure its exponent from here, over whole periods. The orbit has just
+                // returned to the point saved lapCount + 1 steps ago: the period, or a multiple of it.
+                int period = lapCount + 1;
+                extra = period * max(1, (64 + period - 1) / period);
+                limit = max(limit, n + extra + 1);
                 lsum = 0.0;
                 lcount = 0;
             }
@@ -150,13 +201,7 @@ vec3 shade(float u, float v)
     {
         if (escaped)
             return vec3(0.10, 0.11, 0.16) * clamp(log(1.0 + float(n)) / log(61.0), 0.0, 1.0);
-        float s = max(colorScale, 1.0e-4);
-        if (lambda > 0.0)
-            return paletteRamp(0.35 + 0.65 * pow(clamp(lambda / s, 0.0, 1.0), 0.6), colorMode);
-        if (insideMode < 0)
-            return vec3(0.0);
-        float e = 1.0 - clamp(-lambda / (2.0 * s), 0.0, 1.0);
-        return paletteRamp(0.92 * e * e, insideMode);
+        return lyapunovColor(lambda);
     }
 
 #if MAP_DEGREE >= 3

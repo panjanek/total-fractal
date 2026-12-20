@@ -276,8 +276,33 @@ critical point.
   - escaping ones are a dim blue-grey.
 
   `colorScale` is the exponent at which colours saturate (0.5). The exponent is averaged over the
-  last two thirds of `maxIter` (900). Orbits that settle on a cycle stop early, once 64 more steps
-  have measured its exponent. The a4/a10 and a2/a9 planes around strange attractors are the richest.
+  last two thirds of `maxIter` (4000). Orbits that settle on a cycle stop early, once whole periods of
+  it (at least 64 steps) have measured its exponent. The a4/a10 and a2/a9 planes around strange
+  attractors are the richest.
+
+  `look.edge` (`--edge`) sets how the two sides meet at exponent 0:
+  - `glow` (default): the chaotic side starts from the stable side's edge colour, so the edge of chaos
+    is a smooth bright band;
+  - `split`: the palettes meet with a jump;
+  - `dark`: both sides fade to black at 0, the classic Lyapunov-fractal look, with superstable lines
+    brightest.
+
+**Why edges used to speckle.** A float64 reference over the speckled band of a Lyapunov map
+showed three causes, all fixed by the defaults above:
+- About half the maps along the edge of chaos really have an exponent of about 0. Their orbits run
+  around an invariant circle, or around a long mode-locked cycle, with periods up to thousands of
+  steps. The measured exponent is a tiny number of either sign there, and a colour jump at 0 (`split`)
+  paints that sign as salt-and-pepper noise. At low `maxIter` the same sign shows as stripes that
+  change with `maxIter`.
+- Near the edge, orbits wander for thousands of steps before they settle on a cycle. Near a crisis
+  they wander as long before they escape. At 600-900 steps many were cut off and drawn chaotic or
+  bounded, which speckled every edge of slices and Lyapunov maps. Wrong pixels: 9-14% at 900, under
+  2% at 3600-4000.
+- A cycle's exponent was measured over a fixed 64-step window. The stretching varies along a cycle,
+  so for longer cycles the window's average depended on where it started, and about one cycle in six
+  even came out chaotic.
+
+Supersampling alone only blurs this speckle into a halo.
 
 ```powershell
 # The Mandelbrot set, as a slice of z2 in a1/a7:
@@ -321,7 +346,7 @@ tfractal render --panel lyapunov --coeffs a1,...,a12 --axes a4,a10 --span 0.6 --
     their slices came out empty.
 
   Cost: the twelve Newton runs per pixel make a 1080p cubic slice about 155 ms, against 120-135 ms
-  with a fixed `start`.
+  with a fixed `start` (measured at the old `maxIter` of 600).
 - **Both critical points** (`plane.critical: "both"`, cubic slices). A cubic map has two critical
   points, and a slice through one orbit shows only half the story. With `both`, every pixel also runs
   the orbit of the second critical point c2: the most critical other end, at least 0.05 from c1.
@@ -348,12 +373,16 @@ tfractal render --panel lyapunov --coeffs a1,...,a12 --axes a4,a10 --span 0.6 --
 - **Flashes** are found in small renders of every frame, as in the orbit view.
 - **Speed** (Arc 140T, a plane about a third chaotic, which is the slow case):
 
-  | Mode | 1080p ss 1 | 1080p ss 3 | 4K ss 3 |
+  | Mode (maxIter 4000) | 1080p ss 1 | 1080p ss 3 | 4K ss 3 |
   |---|---|---|---|
-  | slice | 85 ms | 420 ms | 1.4 s |
-  | lyapunov | 105 ms | 580 ms | 1.9 s |
+  | slice | 160 ms | 1.5 s | 5.6 s |
+  | lyapunov | 175 ms | 1.5 s | 5.6 s |
 
-  Chaotic regions alias into stripes and speckle at ss 1; the final profiles use ss 3.
+  Chaotic maps run every iteration, so the cost follows the chaotic share of the plane. Some real takes
+  at 1080p ss 3: `slice-turn` 0.8 s, `lyapunov-walk` 1.4 s, `lyapunov-flame-zoom` 3 s a frame (2.5-4
+  times the old 600 / 900 iterations). A preview frame (720p ss 1) takes 50-180 ms. A lower
+  `render.maxIter` buys speed back at the price of speckled edges. Fine structure still aliases at
+  ss 1; the final profiles use ss 3.
 
 ## Degree morph: z^2 + c into z^3 + c
 
@@ -614,7 +643,8 @@ too dark.
 - slice: `colorScale` (0.12), `insidePalette` (ice), `marker` (false), `copyPalettes` (ember, viridis; with
   `plane.critical` `both`: the first and the second critical point's copies of the set);
 - lyapunov: `colorScale` (0.5, the exponent at which colours saturate), `insidePalette` (inferno),
-  `marker` (false);
+  `edge` (`glow`; or `split`, `dark`: how the stable and chaotic sides meet at exponent 0), `marker`
+  (false);
 - basins: `palette` (neon, the strange set), `colorScale` (0.035), `cyclePalettes` (ember, ice, viridis,
   inferno: one per tracked cycle, round again after the last), `escapePalette` (magma, or `none`),
   `phaseShade` (0.7, 0..1).
@@ -632,7 +662,7 @@ critical points of cubic maps, slice only).
 
 **Render:**
 - escape: `maxIter` (5000; number or curve);
-- slice, lyapunov: `maxIter` (600 / 900; number or curve);
+- slice, lyapunov: `maxIter` (4000; number or curve; lower limits speckle the edges);
 - basins: `maxIter` (1000; number or curve);
 - orbits: `transient` (60), `plotted` (100), `rngSeed` (12345), `cycles` (`hide`);
 - ghost: `maxIter` (3000, a number: the bake's push search uses the same orbit length), `minEscape`

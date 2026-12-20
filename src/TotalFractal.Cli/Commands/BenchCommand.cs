@@ -124,7 +124,7 @@ public static class BenchCommand
         var (e1, e2) = CoefficientPlane.Axes(c.Length, 3, 9).Basis(0);
         double[] b = CoefficientPlane.Base(c, e1, e2);
         var (u, v) = CoefficientPlane.Project(c, e1, e2);
-        foreach (var (kind, iters) in new[] { (PlaneKind.Slice, 600), (PlaneKind.Lyapunov, 900) })
+        foreach (var (kind, iters) in new[] { (PlaneKind.Slice, Modes.ViewModes.Slice.DefaultMaxIter), (PlaneKind.Lyapunov, Modes.ViewModes.Lyapunov.DefaultMaxIter) })
             foreach (var (w, h, ss) in new[] { (1920, 1080, 1), (1920, 1080, 3), (3840, 2160, 3) })
             {
                 using var pr = new PlaneRenderer(w, h) { Kind = kind, MaxIterations = iters, Supersample = ss, ColorMap = 6, InsideMap = 5 };
