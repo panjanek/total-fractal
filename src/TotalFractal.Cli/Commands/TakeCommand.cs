@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using TotalFractal.Cli.Modes;
 using TotalFractal.Cli.Output;
@@ -49,6 +50,8 @@ public static class TakeCommand
         p.Crf = a.Int("crf", p.Crf);
         p.Every = a.Int("every", p.Every);
         p.MaxIterScale = a.Double("maxiter-scale", p.MaxIterScale);
+        if (a.Has("fps"))
+            p.Fps = a.Double("fps", recipe.Fps);
         int? seeds = OrbitOutput.SeedsOverride(a);
         int start = a.Int("start", 0);
         int? end = a.Has("end") ? a.Int("end", 0) : null;
@@ -61,6 +64,15 @@ public static class TakeCommand
         if (video is null && outDir is null)
             video = $"{RecipeFile.Stem(recipePath)}_{profileName}.mp4";
 
+        if (p.Fps is double fps && fps != recipe.Fps)
+        {
+            if (!(fps > 0))
+                throw new CliException("fps must be positive.");
+            recipe.Fps = fps;
+            if (a.Str("bake") is null) // a bake of its own per rate, so switching profiles does not re-bake every time
+                bakePath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(bakePath)) ?? ".",
+                    $"{RecipeFile.Stem(recipePath)}_{fps.ToString("0.###", CultureInfo.InvariantCulture)}fps.bake.json");
+        }
         TakeResolver.Validate(recipe);
         PathFile path = EnsureBake(recipe, recipePath, bakePath, rebake, frozen);
         var job = new FrameJob

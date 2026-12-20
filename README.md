@@ -673,10 +673,19 @@ critical points of cubic maps, slice only).
 - `fadeIn` and `fadeOut` (0 s): fade from and to black.
 
 **Profiles** (`profiles.json` next to the recipe, or `--profiles`): `{ "name": { "width", "height",
-"ss", "ppp", "codec", "crf", "every", "maxIterScale" } }`. Height defaults to width / aspect. A profile with a
+"ss", "ppp", "codec", "crf", "every", "maxIterScale", "fps" } }`. Height defaults to width / aspect. A profile with a
 built-in's name changes only the fields it gives. `maxIterScale` (default 1) multiplies the iteration
 limit of escape, slice, lyapunov, basins and ghost takes, for quick drafts (`--maxiter-scale` on the
-command line); below 1, slice and Lyapunov edges speckle again.
+command line); below 1, slice and Lyapunov edges speckle again. `fps` (or `--fps`) renders a take at
+another frame rate with the same motion: times, speeds and curves are in seconds, and walks are laid out
+on a fixed 30 fps grid of sub-steps that every rate samples, so a 60 fps take follows its 30 fps draft.
+The bake at another rate is kept apart (`<recipe>_60fps.bake.json`).
+
+What each quality field costs: `ss` is supersampling per axis for the plane modes (escape, slice,
+lyapunov, basins; cost x ss^2, smooths edges and fine detail, and the shimmer they make in motion);
+`ppp` is plotted points per output pixel for orbits and ghost (cost x ppp, grain falls as 1/sqrt(ppp));
+`maxIterScale` scales iteration limits (clean slice and Lyapunov edges need the full default); `fps`
+doubles every cost at 60; `crf` and `codec` only change the encoding.
 
 `examples/takes/` has forty recipes with their coefficients inline:
 - `julia-pinned`: escape keyframes with a pinned, framed key;
@@ -815,16 +824,20 @@ tfractal reel examples/reels/vortex.reel.json --profile final
   `--rerender` force them. The reel video is `<name>_<profile>.mp4` in the work folder (or `--video`).
 - **Profiles** come from `profiles.json` next to the reel (or `--profiles`), with the same overrides as
   `take`. `examples/reels/profiles.json` has `draft720`: 1280x720, ss 1, 16 points per pixel, iterations
-  x0.4.
+  x0.4; and `4k60`: 3840x2160 at 60 fps, ss 3, 64 points per pixel, full iterations, crf 12 (the clips are
+  encoded twice, once on their own and once in the join). A profile whose `fps` differs from the reel's
+  keeps the same cuts and has work files of its own (`NN-name_60fps.*`). For `vortex` at `4k60`, 10 frames
+  timed in the middle of each take came to about 8 h of rendering on one GPU (2.1 s a frame on average;
+  Lyapunov l01 12 s, orbit and ghost walks 5-7 s, escape halos 0.1-0.2 s), plus about 15 min for the join.
 
 To find a song's tempo and bar lines, look for the tempo whose beat grid collects the most onset energy
 over the whole song, then check that the song's section changes (jumps in loudness) fall on bar lines.
 The phase of such a grid holds still over the song only at the right tempo: for `vortex` that was 83.5
 BPM, not 84, which would drift 0.6 s by the middle.
 
-`examples/reels/vortex.reel.json` cuts the 28-take showcase and five drops from `examples/drops` (24 slots)
+`examples/reels/vortex.reel.json` cuts the 28-take showcase and six drops from `examples/drops` (25 slots)
 to 'Vortex' by Mehul Choudhary (214.8 s, a free piece; not in the repo). Its bars are 8 beats (5.75 s):
 - one-bar takes in the intro;
 - two-bar walks in the quiet break (bars 16-19);
-- drops on the strong bar lines: bar 2, bars 14-15, and the two culminations at bars 24 and 28;
+- drops on the strong bar lines: bars 2 and 5, bars 14-15, and the two culminations at bars 24 and 28;
 - the dying ghost, slowly zooming in, from bar 32 to the end (a variant in `examples/reels/takes/`).

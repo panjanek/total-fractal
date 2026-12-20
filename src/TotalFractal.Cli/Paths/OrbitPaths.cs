@@ -16,6 +16,8 @@ namespace TotalFractal.Cli.Paths;
 public static class OrbitPaths
 {
     private const int SubSteps = 3;        // walk in thirds of a frame step: finer turning, smoothed afterwards
+    /// <summary>Frame rate the walk's sub-steps are laid out for; other rates sample the same path (see Walk).</summary>
+    public const double WalkFps = 30;
     private const int SmoothSigma = 9;     // Gaussian over sub-steps (3 frames) to remove the turning kinks
     private const int MaxTurnTries = 80;
     private const int MaxDeadEnds = 200;
@@ -78,8 +80,11 @@ public static class OrbitPaths
     /// The walk's shape is laid out in fixed sub-steps of the largest step, so slowing down travels the
     /// same path more slowly; a step of 0 stands still.</param>
     /// <param name="dims">Coefficient indices the walk moves in (null = all of them).</param>
+    /// <param name="fps">The take's frame rate. Sub-steps are a third of a 30 fps frame's step at any rate
+    /// (<see cref="WalkFps"/>), and every frame samples that one path at its own time, so a take walks the same
+    /// way at 30 and at 60 fps (the heading drift and the random numbers come per sub-step).</param>
     public static WalkResult Walk(double[] start, int frames, double step, double jitter, FrameRule rule, double aspect, Random rnd,
-                                  Func<int, double>? stepAt = null, int[]? dims = null)
+                                  Func<int, double>? stepAt = null, int[]? dims = null, double fps = WalkFps)
     {
         bool Usable(double[] x) => rule.Accepts(AttractorAnalysis.Quick(x, aspect));
         if (!Usable(start))
@@ -88,16 +93,17 @@ public static class OrbitPaths
 
         double ds = step / SubSteps;
         int need = frames * SubSteps + 3 * SmoothSigma;
-        double[]? pos = null; // sub-step position of every frame when the speed varies
-        if (stepAt != null)
+        double[]? pos = null; // sub-step position of every frame when the speed varies or the rate is not 30 fps
+        if (stepAt != null || Math.Abs(fps - WalkFps) > 1e-9)
         {
-            double maxStep = Enumerable.Range(0, frames).Max(stepAt);
+            Func<int, double> at = stepAt ?? (_ => step);
+            double maxStep = Enumerable.Range(0, frames).Max(at);
             if (maxStep <= 0)
                 return new WalkResult(Enumerable.Range(0, frames).Select(_ => (double[])start.Clone()).ToList(), 0, 0, 0, 0);
-            ds = maxStep / SubSteps;
+            ds = maxStep * fps / WalkFps / SubSteps; // a third of the largest step a 30 fps frame would take
             pos = new double[frames];
             for (int f = 1; f < frames; f++)
-                pos[f] = pos[f - 1] + (stepAt(f - 1) + stepAt(f)) / 2 / ds;
+                pos[f] = pos[f - 1] + (at(f - 1) + at(f)) / 2 / ds;
             need = (int)Math.Ceiling(pos[^1]) + 2 + 3 * SmoothSigma;
         }
 

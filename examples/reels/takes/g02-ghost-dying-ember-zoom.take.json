@@ -1,7 +1,7 @@
 {
   "$schema": "../../takes/tfractal.take.schema.json",
   "name": "g02-ghost-dying-ember-zoom",
-  "description": "takes-v2/g02-ghost-dying-ember with a very slow push-in for a reel ending: the auto camera's zoom goes from 1 to 1.4 at an even pace over the whole take (stretched with it), while the median escape time of the ghost falls from 2000 to 60 steps.",
+  "description": "takes-v2/g02-ghost-dying-ember for a reel ending, with a slow push-in on the attractor's centre: the camera closes in 1.8x at a constant rate over the whole take (stretched with it; fixed keys, since the auto camera drifts after the escaping orbits and would crop the dying shape), while the median escape time of the ghost falls from 2000 to 60 steps in the first 2.5 s and on to 25 by the end.",
   "mode": "ghost",
   "duration": 6,
   "motion": {
@@ -40,8 +40,12 @@
           2000
         ],
         [
-          5,
+          2.5,
           60
+        ],
+        [
+          6,
+          25
         ]
       ],
       "ease": "spline"
@@ -54,18 +58,25 @@
     "fadeOut": 1
   },
   "camera": {
-    "zoom": {
-      "keys": [
-        [
-          0,
-          1
-        ],
-        [
-          6,
-          1.4
+    "type": "keys",
+    "interp": "linear",
+    "keys": [
+      {
+        "t": 0,
+        "view": [
+          0.049,
+          -0.015,
+          1.31
         ]
-      ],
-      "ease": "linear"
-    }
+      },
+      {
+        "t": 6,
+        "view": [
+          0.049,
+          -0.015,
+          0.7278
+        ]
+      }
+    ]
   }
 }

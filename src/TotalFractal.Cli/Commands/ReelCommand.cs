@@ -41,7 +41,18 @@ public static class ReelCommand
         p.Codec = a.Str("codec", p.Codec);
         p.Crf = a.Int("crf", p.Crf);
         p.MaxIterScale = a.Double("maxiter-scale", p.MaxIterScale);
+        if (a.Has("fps"))
+            p.Fps = a.Double("fps", reel.Fps);
         a.EnsureAllUsed();
+        // Another rate than the screenplay's: the same cuts, with work files of their own (name_60fps).
+        string rateTag = "";
+        if (p.Fps is double fps && fps != reel.Fps)
+        {
+            if (!(fps > 0))
+                throw new CliException("fps must be positive.");
+            reel.Fps = fps;
+            rateTag = $"_{F(fps, "0.###")}fps";
+        }
 
         string? music = reel.Music is { } m ? Path.GetFullPath(Path.Combine(reelDir, m.File)) : null;
         if (music != null && !File.Exists(music))
@@ -58,7 +69,7 @@ public static class ReelCommand
             TakeRecipe d = Retime.Stretch(src, s.Frames / tl.Fps, tl.Fps, reel.Aspect);
             Retime.AbsolutePaths(d, Path.GetDirectoryName(s.TakePath)!);
             d.SchemaRef = null;
-            d.Name = $"{s.Index + 1:00}-{s.Stem}";
+            d.Name = $"{s.Index + 1:00}-{s.Stem}{rateTag}";
             d.Description = $"{s.Stem} stretched x{s.Frames / tl.Fps / src.Duration:0.###} ({F(src.Duration, "0.###")} s -> {F(s.Frames / tl.Fps, "0.###")} s) " +
                             $"for reel {reel.Name ?? Path.GetFileName(reelPath)}, from {s.TakePath}." + (src.Description is { } sd ? " " + sd : "");
             TakeResolver.Validate(d);

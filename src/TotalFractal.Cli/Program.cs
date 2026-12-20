@@ -172,8 +172,9 @@ Commands:
              to the recipe or --profiles FILE adds/overrides profiles)
            --video FILE (default <recipe>_<profile>.mp4) and/or --out DIR (PNG frames)  --bake FILE (default <recipe>.bake.json)
            --rebake (always re-bake)  --frozen (never re-bake: render the existing bake as it is)
-           profile overrides: --width --height --ss --ppp --seeds --codec --crf --every --maxiter-scale
-             (profile field maxIterScale: multiplies the iteration limits, for quick drafts)
+           profile overrides: --width --height --ss --ppp --seeds --codec --crf --every --maxiter-scale --fps
+             (profile field maxIterScale: multiplies the iteration limits, for quick drafts; fps renders the
+             same motion at another frame rate, with a bake of its own: <recipe>_60fps.bake.json)
            --start 0 --end N --overwrite --writers N --ffmpeg PATH
 
   bake     Bake a recipe (per-frame path + strip) without rendering: tfractal bake FILE.take.json [--out FILE] [--force]
@@ -184,6 +185,7 @@ Commands:
            their bakes and clips go to the work folder ("work" in the reel, or --work DIR); clips that are up
            to date are reused. --check (print the timeline only)  --video FILE  --rebake  --rerender
            profile overrides as for take; --profiles FILE (default profiles.json next to the reel)
+           fps (profile field or --fps) other than the reel's: the same cuts at that rate, work files NN-take_60fps
 
   recipe   tfractal recipe check FILE.take.json [--bake FILE]   validate, rate keys, timeline, bake status
            tfractal recipe schema [--out DIR]   write tfractal.take.schema.json, tfractal.reel.schema.json and

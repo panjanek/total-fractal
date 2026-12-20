@@ -256,7 +256,7 @@ public static class Baker
             case "walk":
             {
                 var rule = OrbitPaths.DefaultRule(StartStats(c0, aspect, spec.Keys[0].Id), spec.MinFill, spec.MinLyapunov);
-                var walk = OrbitPaths.Walk(c0, frames, step, spec.Jitter, rule, aspect, new Random(spec.Seed), StepAt(0), spec.Dims);
+                var walk = OrbitPaths.Walk(c0, frames, step, spec.Jitter, rule, aspect, new Random(spec.Seed), StepAt(0), spec.Dims, fps);
                 log($"walk: {frames} frames, length {walk.Length:F2}, net displacement {walk.Displacement:F2} " +
                     $"(coefficient units), {walk.Turns} turns away from the edge, {walk.DeadEnds} dead ends");
                 path.Frames = OrbitPaths.Finish(walk.Frames, fps, false, aspect, spec.CamSmooth, rule, os, out unusable, Track(new[] { 0.0 }));
@@ -418,7 +418,7 @@ public static class Baker
             var rule = OrbitPaths.DefaultRule(StartStats(c, aspect, spec.Keys[i].Id), spec.MinFill, spec.MinLyapunov);
             int len = lens[i] + (i < k - 1 ? x : 0);
             var walk = OrbitPaths.Walk(c, len, step, spec.Jitter, rule, aspect, new Random(spec.Seed + 7919 * i),
-                spec.Speed.IsConstant ? null : f => spec.Speed.At((starts[i] + f) / fps) / fps, spec.Dims);
+                spec.Speed.IsConstant ? null : f => spec.Speed.At((starts[i] + f) / fps) / fps, spec.Dims, fps);
             log($"  {spec.Keys[i].Id}: {len} frames, length {walk.Length:F2}, {walk.Turns} turns");
             walks.Add(OrbitPaths.Finish(walk.Frames, fps, false, aspect, spec.CamSmooth, rule, os, out int bad, track, starts[i]));
             unusable += bad;

@@ -49,6 +49,10 @@
         "type": "number",
         "description": "escape, slice, lyapunov, basins, ghost: multiplies the take\u0027s iteration limit (render.maxIter or the mode\u0027s default), for quick drafts. Below 1 escape bands and slice and Lyapunov edges get grainier. Default 1.",
         "default": 1
+      },
+      "fps": {
+        "type": "number",
+        "description": "Frame rate of the video; default the take\u0027s (or the reel\u0027s) own. Times, speeds and curves are in seconds and walks are laid out on a fixed time grid, so a take shows the same motion at any rate. The bake is kept apart per rate."
       }
     },
     "additionalProperties": false

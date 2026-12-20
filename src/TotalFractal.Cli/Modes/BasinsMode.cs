@@ -365,9 +365,11 @@ public static class BasinsBake
         foreach (var chain in chains)
         {
             // The bounded region of every frame, smoothed along the walk.
-            var frames = new OrbitView?[chain.Count];
+            var frames = placeholder && Math.Abs(fps - OrbitPaths.WalkFps) > 1e-9 && chain.Count > 1
+                ? ExactFramesResampled(chain, path, fps, aspect)
+                : new OrbitView?[chain.Count];
             OrbitView? prev = null;
-            for (int i = 0; i < chain.Count; i++)
+            for (int i = 0; i < chain.Count && frames.All(v => v is null); i++)
             {
                 double[] c = Doubles(chain[i].Coeffs(path));
                 OrbitView start = !placeholder ? Doubled(OrbitOutput.View(chain[i].View(path)))
@@ -439,6 +441,42 @@ public static class BasinsBake
         log($"basins: {cycles}; strange set in {setFrames} of {slots} frames; {births} birth(s), {deaths} death(s) along the take" +
             (folded > 0 ? $"; {folded} cycle(s) living under {MinLife} s (periodic windows) folded into the set" : "") +
             (unframed > 0 ? $"; {unframed} frame(s) where everything escapes borrow a neighbour's view" : "") + $", {sw.Elapsed.TotalSeconds:F1}s");
+    }
+
+    /// <summary>
+    /// The bounded region of every frame of an exact motion (static, curve) at a frame rate other than 30 fps.
+    /// Each frame's search starts from the previous frame's region, so that chain runs on the 30 fps grid
+    /// (<see cref="OrbitPaths.WalkFps"/>) and is resampled to the take's frames: the camera then moves as it
+    /// does at 30 fps instead of a chain twice as long wandering elsewhere.
+    /// </summary>
+    private static OrbitView?[] ExactFramesResampled(List<WalkSlot> chain, PathFile path, double fps, double aspect)
+    {
+        int n = chain.Count;
+        double perRef = fps / OrbitPaths.WalkFps; // take frames per 30 fps frame
+        int nRef = (int)Math.Floor((n - 1) / perRef + 1e-9) + 1;
+        var refs = new OrbitView?[nRef];
+        OrbitView? prev = null;
+        for (int r = 0; r < nRef; r++)
+        {
+            double[] c = Doubles(chain[Math.Min(n - 1, (int)Math.Round(r * perRef))].Coeffs(path));
+            OrbitView start = prev is { } p ? p with { HalfHeight = p.HalfHeight * 1.5 } : BasinsMode.StartBox(c, aspect);
+            refs[r] = Basins.BoundedFrame(c, start, aspect);
+            prev = refs[r] ?? prev;
+        }
+        if (refs.All(v => v is null))
+            return new OrbitView?[n];
+        OrbitPaths.FillGaps(refs, false);
+        var frames = new OrbitView?[n];
+        for (int i = 0; i < n; i++)
+        {
+            double x = Math.Min(i / perRef, nRef - 1);
+            int r0 = Math.Min((int)Math.Floor(x), nRef - 1), r1 = Math.Min(r0 + 1, nRef - 1);
+            double t = x - r0;
+            OrbitView a = refs[r0]!.Value, b = refs[r1]!.Value;
+            frames[i] = new OrbitView(a.Cx + (b.Cx - a.Cx) * t, a.Cy + (b.Cy - a.Cy) * t,
+                                      Math.Exp(Math.Log(a.HalfHeight) + (Math.Log(b.HalfHeight) - Math.Log(a.HalfHeight)) * t));
+        }
+        return frames;
     }
 
     private static double[] Doubles(float[] v) => v.Select(x => (double)x).ToArray();

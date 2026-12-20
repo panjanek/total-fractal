@@ -33,6 +33,9 @@ public sealed class RenderProfile
     [Description("escape, slice, lyapunov, basins, ghost: multiplies the take's iteration limit (render.maxIter or the mode's default), for quick drafts. Below 1 escape bands and slice and Lyapunov edges get grainier. Default 1.")]
     public double MaxIterScale { get; set; } = 1;
 
+    [Description("Frame rate of the video; default the take's (or the reel's) own. Times, speeds and curves are in seconds and walks are laid out on a fixed time grid, so a take shows the same motion at any rate. The bake is kept apart per rate.")]
+    public double? Fps { get; set; }
+
     public (int w, int h) Size(float aspect)
     {
         int h = Height ?? Math.Max(16, 2 * (int)Math.Round(Width / aspect / 2));
