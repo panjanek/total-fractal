@@ -60,7 +60,7 @@ public abstract class PlaneMode : ViewMode
         if (r.Look.Edge is { } edge)
         {
             if (Kind != PlaneKind.Lyapunov)
-                throw new CliException("look.edge is for lyapunov mode (how its stable and chaotic sides meet).");
+                throw new CliException("look.edge is for lyapunov mode (how its stable and chaotic sides meet) and escape mode (sharp or soft edges of the set).");
             EdgeOf(edge, "look.edge");
         }
         bool both = BothCritical(p.Critical, "plane.critical");

@@ -14,6 +14,20 @@ public sealed class RenderSettings
     public int MaxIterations { get; set; } = 5000;
     public int ColorMap { get; set; } = 3;          // palette id, see TotalFractal.Rendering.Palettes (3 = magma)
     public float ColorScale { get; set; } = Renderer.DefaultColorScale;
+
+    /// <summary>Escape view edges: null or "sharp" (default), "soft" (see <see cref="EdgeParams"/>).</summary>
+    public string? Edge { get; set; }
+
+    /// <summary>
+    /// "soft": escaping samples within one pixel of the set blend up to half way to the interior colour, by a
+    /// distance estimate, so sub-pixel islands stop flickering in zooms at the cost of slightly darker dust
+    /// (measured on a Julia dive at 4K ss3: flicker halved, like ss6, for 1.5x the render time).
+    /// </summary>
+    public static (float Width, float Mix) EdgeParams(string? edge) => edge switch
+    {
+        "soft" => (1f, 0.5f),
+        _ => (0f, 0f),
+    };
 }
 
 /// <summary>
@@ -46,6 +60,8 @@ public sealed class FrameRenderer : IDisposable
         _settings = s;
         _renderer.SetSupersample(supersample);
         _renderer.SetColorScale(s.ColorScale);
+        var (w, m) = RenderSettings.EdgeParams(s.Edge);
+        _renderer.SetEdge(w, m);
     }
 
     private RenderSettings _settings = new();

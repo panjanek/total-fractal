@@ -296,6 +296,15 @@ public static class TakeResolver
         MaxIterations = (int)Math.Round(r.Render.MaxIter?.At(0) ?? 5000),
         ColorMap = Palette(r),
         ColorScale = (float)(r.Look.ColorScale?.At(0) ?? Renderer.DefaultColorScale),
+        Edge = EscapeEdge(r.Look.Edge, "look.edge"),
+    };
+
+    /// <summary>Escape edges: "sharp" (or null) -> null, "soft" -> "soft".</summary>
+    public static string? EscapeEdge(string? name, string what) => name?.Trim().ToLowerInvariant() switch
+    {
+        null or "sharp" => null,
+        "soft" => "soft",
+        _ => throw new CliException($"{what} in escape mode must be sharp or soft (got '{name}')."),
     };
 
     /// <summary>Orbit view settings (look + sampling) with defaults and the given point budget.</summary>

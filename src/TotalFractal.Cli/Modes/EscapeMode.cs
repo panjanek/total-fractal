@@ -15,10 +15,12 @@ public sealed class EscapeMode : ViewMode
     public override string Name => PathFile.PanelEscape;
     public override RenderStyle Style => RenderStyle.Gather;
     public override MotionFamily Motions { get; } = new EscapeMotions();
-    public override string[] LookFields { get; } = { "Palette", "ColorScale" };
+    public override string[] LookFields { get; } = { "Palette", "ColorScale", "Edge" };
     public override string[] RenderFields { get; } = { "MaxIter" };
 
     public override int DefaultPalette(TakeRecipe r) => 3; // magma
+
+    public override void Validate(TakeRecipe r) => TakeResolver.EscapeEdge(r.Look.Edge, "look.edge");
 
     public override void ApplyLook(PathFile path, TakeRecipe r, float pointsPerPixel) => path.Render = TakeResolver.EscapeRender(r);
 
@@ -47,7 +49,8 @@ public sealed class EscapeMode : ViewMode
 
     public override string DescribeQuality(RenderProfile p, PathFile path) => $"ss {p.Ss}, maxiter {path.Render.MaxIterations}";
 
-    public override string DescribeLook(TakeRecipe r) => $", colour scale {V(r.Look.ColorScale, TotalFractal.Rendering.Renderer.DefaultColorScale)}";
+    public override string DescribeLook(TakeRecipe r) => $", colour scale {V(r.Look.ColorScale, TotalFractal.Rendering.Renderer.DefaultColorScale)}" +
+                                                         (TakeResolver.EscapeEdge(r.Look.Edge, "look.edge") is { } e ? $", edges {e}" : "");
 
     public override string DescribeRender(BakeSpec spec, TakeRecipe r) => $"maxiter {V(r.Render.MaxIter, 5000)}";
 
@@ -69,7 +72,7 @@ public sealed class EscapeMode : ViewMode
             _r.Configure(s, job.Ss);
         }
 
-        public string Describe() => $"ss {_ss}, maxiter {_s.MaxIterations}";
+        public string Describe() => $"ss {_ss}, maxiter {_s.MaxIterations}" + (_s.Edge is { } e ? $", edges {e}" : "");
 
         public void Render(FrameState state, FrameLook? look, byte[] bgra)
         {

@@ -1,7 +1,7 @@
 {
   "$schema": "../takes/tfractal.take.schema.json",
   "name": "d24-julia-ab-ice-dive",
-  "description": "Julia set of z^3 + Az + B, A = 0.75+0.35i, B sliding onto the d05 boundary point (-0.0149-0.7401i); the camera dives 125x. Ice.",
+  "description": "Julia set of z^3 + Az + B, A = 0.75+0.35i, B sliding onto the d05 boundary point (-0.0149-0.7401i); the camera dives 125x. Ice, with soft edges (the dust of islands smaller than a pixel holds still in the zoom).",
   "mode": "escape",
   "family": "cubic",
   "duration": 5.0,
@@ -42,7 +42,8 @@
     "easeTime": 2.5
   },
   "look": {
-    "palette": "ice"
+    "palette": "ice",
+    "edge": "soft"
   },
   "camera": {
     "type": "keys",

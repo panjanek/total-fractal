@@ -1,7 +1,7 @@
 {
   "$schema": "../takes/tfractal.take.schema.json",
   "name": "d23-julia-ab-ember-pullout",
-  "description": "Julia set of z^3 + Az + B, A = 0.4+0.25i, B leaving the d04 boundary point (0.3483+0.6332i); the camera pulls out 125x. Ember.",
+  "description": "Julia set of z^3 + Az + B, A = 0.4+0.25i, B leaving the d04 boundary point (0.3483+0.6332i); the camera pulls out 125x. Ember, with soft edges (the dust of islands smaller than a pixel holds still in the zoom).",
   "mode": "escape",
   "family": "cubic",
   "duration": 5.0,
@@ -42,7 +42,8 @@
     "easeTime": 2.5
   },
   "look": {
-    "palette": "ember"
+    "palette": "ember",
+    "edge": "soft"
   },
   "camera": {
     "type": "keys",

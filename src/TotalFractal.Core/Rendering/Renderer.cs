@@ -75,6 +75,7 @@ public sealed class Renderer : IDisposable
     // Fractal colour-ramp steepness per escape iteration (f = 1 - exp(-sn * scale)); 0.12 is the
     // original look. Lower values spread slow-escaping detail over more of the palette.
     private float _colorScale = DefaultColorScale;
+    private float _edgeWidth, _edgeMix;
     public const float DefaultColorScale = 0.12f;
 
     // Supersampling for the two fractal passes: an N x N grid of sub-pixel samples per output pixel,
@@ -203,6 +204,17 @@ public sealed class Renderer : IDisposable
 
     /// <summary>Fractal colour-ramp steepness (default <see cref="DefaultColorScale"/>).</summary>
     public void SetColorScale(float scale) => _colorScale = scale > 0f ? scale : DefaultColorScale;
+
+    /// <summary>
+    /// Soft edges of the escape view: escaping samples within <paramref name="widthPixels"/> pixels of the set
+    /// (by a distance estimate) blend up to <paramref name="mix"/> of the way to the interior colour, which
+    /// steadies sub-pixel islands in zooms. 0 = off (the classic hard edge).
+    /// </summary>
+    public void SetEdge(float widthPixels, float mix)
+    {
+        _edgeWidth = Math.Max(0f, widthPixels);
+        _edgeMix = Math.Clamp(mix, 0f, 1f);
+    }
 
     /// <summary>Supersampling for the fractal panels: N x N samples per pixel (1 = off, max 8).</summary>
     public void SetSupersample(int samplesPerAxis) => _supersample = Math.Clamp(samplesPerAxis, 1, 8);
@@ -398,6 +410,8 @@ public sealed class Renderer : IDisposable
             FamilyPrograms.SetArray(escape, "a", coeffs);
             _fractalTex.BindImage(1, TextureAccess.WriteOnly);
             escape.SetFloat("colorScale", _colorScale);
+            escape.SetFloat("edgeWidth", _edgeWidth);
+            escape.SetFloat("edgeMix", _edgeMix);
             DispatchTiled(escape, _fractalTex.Width, _fractalTex.Height);
         }
 

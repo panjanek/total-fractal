@@ -635,7 +635,11 @@ too dark.
 **Look** (render-time; never re-bakes; numbers or curves):
 - `palette`: magma for escape; ice for orbits (spectral with `colorBy` speed or stretch, classic with
   direction); or keys, for cross-fades;
-- escape: `colorScale` (0.12);
+- escape: `colorScale` (0.12), `edge` (`sharp`; or `soft`: escaping points within a pixel of the set, by a
+  distance estimate, blend up to half way to the interior colour. Where the set breaks into islands
+  smaller than a pixel, each sample otherwise lands inside one or beside it by chance, and that changes
+  every frame of a zoom as flickering pixel noise. More iterations do not help; `soft` halves that flicker
+  at 4K ss3, as much as ss6 does, for 1.5x the render time instead of 4x. The dust gets a little darker);
 - orbits: `gamma` (1), `knee` (0.6), `exposureScale` (1), and `colorBy` (`density`; or `speed`,
   `direction`, `stretch`: see [Colour by an attribute](#orbit-view-strange-attractor-videos); not
   animated).
@@ -740,7 +744,7 @@ with the coefficients moving during the zoom:
 - cubic split slices: the B-plane of z^3 + Az + B with both critical points, while A slides;
 - flame slices of quadratic attractor maps, with the plane turning;
 - odd cubic escape sets, pulling out;
-- Julia sets of z^3 + Az + B whose B sits on the edge of connectedness.
+- Julia sets of z^3 + Az + B whose B sits on the edge of connectedness, with `look.edge` `soft`.
 
 Their zoom targets were found by a probe:
 1. Render a frame and score its windows for fine structure. The score is gradient energy after a slight

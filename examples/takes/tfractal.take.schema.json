@@ -1257,9 +1257,11 @@
           "enum": [
             "glow",
             "split",
-            "dark"
+            "dark",
+            "sharp",
+            "soft"
           ],
-          "description": "lyapunov: how the stable and chaotic sides meet at exponent 0, where many maps (orbits on invariant circles, long mode-locked cycles) have an exponent of about 0 whose measured sign is noise. \u0027glow\u0027 (default): the chaotic side starts from the stable side\u0027s edge colour, so the edge of chaos is a smooth bright band. \u0027split\u0027: the palettes meet with a jump, which paints that sign as speckle, or at low maxIter as stripes that change with it. \u0027dark\u0027: both sides fade to black at 0 (the classic Lyapunov-fractal look; superstable lines brightest)."
+          "description": "lyapunov: how the stable and chaotic sides meet at exponent 0, where many maps (orbits on invariant circles, long mode-locked cycles) have an exponent of about 0 whose measured sign is noise. \u0027glow\u0027 (default): the chaotic side starts from the stable side\u0027s edge colour, so the edge of chaos is a smooth bright band. \u0027split\u0027: the palettes meet with a jump, which paints that sign as speckle, or at low maxIter as stripes that change with it. \u0027dark\u0027: both sides fade to black at 0 (the classic Lyapunov-fractal look; superstable lines brightest). escape: \u0027sharp\u0027 (default) or \u0027soft\u0027: escaping points within a pixel of the set (by a distance estimate) blend up to half way to the interior colour, so islands smaller than a pixel stop flickering in zooms (the dust they make gets a little darker; about 1.5x the render time)."
         },
         "colorBy": {
           "type": "string",
