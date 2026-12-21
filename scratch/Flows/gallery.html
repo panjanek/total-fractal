@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Continuous dynamics · Total Fractal</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f4f3ea;--accent:#78e1cb;--dim:#a7b3b3;--line:#303638}
+body{margin:0 auto;padding:32px 4vw 56px;max-width:1450px;background:#0d1012;color:var(--paper);font:16px/1.53 "Segoe UI",sans-serif}
+button,a{color:inherit;font:inherit;cursor:pointer}
+a{text-underline-offset:4px;text-decoration-color:#78898d}
+a:hover,button:hover{color:var(--accent)}
+button{border:none;background:none;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header,nav,.tools,.line,footer{display:flex;align-items:center;gap:14px}
+header,.line,footer{justify-content:space-between}
+header{margin-bottom:26px}
+nav button{line-height:1;font-size:26px;padding:4px 8px}
+small,.line,footer,#step{font:12px/1.35 Consolas,monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--dim)}
+small{color:var(--accent)}
+h1,h2{font-weight:500;line-height:1.08;letter-spacing:-.04em;margin:7px 0}
+h1{font-size:clamp(28px,3vw,42px)}
+h2{font-size:clamp(30px,2.7vw,41px);margin:12px 0 16px}
+p{margin:14px 0;color:#c7cfd0}
+article{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(295px,1fr);gap:clamp(25px,3vw,50px);align-items:center}
+#stage{width:100%;aspect-ratio:16/9;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;background:#020305;overflow:hidden}
+#stage>*{width:100%;height:100%;object-fit:contain;min-height:0}
+#stage img{cursor:zoom-in}
+#stage:fullscreen{aspect-ratio:auto}
+#stage:fullscreen img{cursor:zoom-out}
+#axes{font-family:Cambria,Georgia,serif;font-size:19px;color:#edce9d}
+.tools{flex-wrap:wrap;font-size:14px}
+#toggle{background:var(--accent);color:#08241f;padding:8px 15px;border-radius:4px;font-weight:600}
+#toggle:hover{background:#aaf3e3}
+#motion{font-size:14px;color:var(--dim)}
+summary{cursor:pointer;color:var(--dim);font-size:14px}
+code{display:block;color:var(--accent);font-size:13px;margin:10px 0;overflow-wrap:anywhere;user-select:all}
+.line{border-top:1px solid var(--line);margin:32px 0 17px;padding-top:18px}
+#catalog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+#catalog img{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;margin-bottom:8px;background:black}
+#catalog button{font-size:15px}
+#catalog button[aria-current=true] img{outline:2px solid var(--accent);outline-offset:3px}
+#catalog button[aria-current=true]{color:var(--accent)}
+#catalog span{color:var(--dim);font:12px Consolas,monospace;margin-right:8px}
+#catalog b{color:var(--accent);float:right;font-size:12px;padding-top:3px}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:15px}
+[hidden]{display:none!important}
+@media(max-width:900px){article{display:block}aside{margin-top:20px}#catalog{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){body{padding-top:17px}nav{gap:4px}#step{display:none}header{margin-bottom:20px}#catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}#catalog button{font-size:13px}#catalog span{display:none}.line{gap:8px}}
+</style>
+<header>
+  <div><small>Total Fractal &nbsp; / &nbsp; Flow studies</small><h1>Continuous dynamics</h1></div>
+  <nav aria-label="Browse studies"><span id="step"></span><button id="prev" aria-label="Previous study">←</button><button id="next" aria-label="Next study">→</button></nav>
+</header>
+<main>
+  <article>
+    <div id="stage"></div>
+    <aside aria-live="polite">
+      <small id="kind"></small>
+      <h2 id="title"></h2>
+      <div id="axes"></div>
+      <p id="caption"></p>
+      <div class="tools"><button id="toggle"></button><a id="png" target="_blank">Full PNG</a><a id="mp4" target="_blank">MP4</a></div>
+      <p id="motion"></p>
+      <details id="recipe"><summary>Reproduce this view</summary><code id="stillcode"></code><code id="clipcode"></code></details>
+    </aside>
+  </article>
+  <div class="line"><span id="summary"></span><span>← &nbsp; → &nbsp; Browse</span></div>
+  <div id="catalog"></div>
+</main>
+<footer><span>Numerical integration &nbsp; / &nbsp; 480p</span><span>OpenGL 4.5 &nbsp; + &nbsp; .NET</span></footer>
+<script>
+const shots = /* MANIFEST */;
+const el = id => document.getElementById(id);
+const label = i => String(i+1).padStart(2,'0');
+let active = 0;
+const thumbs = shots.map((s,i) => {
+  const button = document.createElement('button');
+  button.innerHTML = '<img src="'+s.id+'.png" alt=""><span>'+label(i)+'</span>'+s.title+(s.clip?'<b>▶</b>':'');
+  button.onclick = () => select(i);
+  el('catalog').append(button);
+  return button;
+});
+el('summary').textContent = shots.length+' studies · '+shots.filter(s=>s.clip).length+' films';
+function media(moving) {
+  const s = shots[active];
+  const box = el('stage');
+  const item = document.createElement(moving?'video':'img');
+  if (moving) {
+    item.src = s.clip+'.mp4';
+    item.controls = item.autoplay = item.muted = item.playsInline = true;
+    item.loop = s.video.includes('--cycle') || s.video.includes('--loop');
+    el('toggle').textContent = 'Show still';
+  } else {
+    item.src = s.id+'.png';
+    item.alt = s.title+' · '+s.kind;
+    item.onclick = () => document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen();
+    if (s.clip) el('toggle').textContent = '▶  Play '+(s.video.match(/--frames (\d+)/)[1]/30)+' s';
+  }
+  box.replaceChildren(item);
+}
+function display() {
+  active = Math.max(0,shots.findIndex(s=>s.id===location.hash.slice(1)));
+  const s = shots[active];
+  for (const id of ['title','kind','caption']) el(id).textContent=s[id];
+  el('axes').textContent='Axes  /  '+s.axes;
+  el('step').textContent=label(active)+' / '+shots.length;
+  el('png').href = s.id+'.png';
+  if (s.clip) el('mp4').href = s.clip+'.mp4';
+  else el('mp4').removeAttribute('href');
+  el('motion').textContent = s.move || '';
+  for(const id of ['mp4','toggle','motion','clipcode']) el(id).hidden=!s.clip;
+  el('recipe').open=false;
+  const command = '.\\scratch\\Flows\\bin\\Release\\net8.0-windows\\Flows.exe ';
+  el('stillcode').textContent=command+s.render+' --out runs/flows/'+s.id+'.png';
+  el('clipcode').textContent=s.clip?command+s.video+' --out runs/flows/'+s.clip+'.mp4':'';
+  thumbs.forEach((b,i)=>b.setAttribute('aria-current',String(i===active)));
+  media(false);
+}
+function select(i) {
+  location.hash=shots[(i+shots.length)%shots.length].id;
+  window.scrollTo(0,0);
+}
+el('toggle').onclick=()=>media(!el('stage').querySelector('video'));
+el('prev').onclick=()=>select(active-1);
+el('next').onclick=()=>select(active+1);
+addEventListener('keydown',e=>{
+  if (e.target.tagName==='VIDEO' || e.altKey || e.ctrlKey || e.metaKey) return;
+  if(e.key==='ArrowRight') select(active+1);
+  if(e.key==='ArrowLeft') select(active-1);
+});
+addEventListener('hashchange',display);
+display();
+</script>
+</html>

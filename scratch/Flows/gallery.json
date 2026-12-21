@@ -1,0 +1,148 @@
+[
+  {
+    "id": "pendulum",
+    "title": "Double pendulum",
+    "kind": "Final angles",
+    "axes": "θ₁(0) · θ₂(0)",
+    "caption": "Both arms start near upright at the centre, with zero angular velocity. The second arm’s final tilt sets brightness. The first arm shifts the hue from jade to coral.",
+    "render": "pendulum --time 10 --view 3.14159265,3.14159265,1.75 --params .5,1,0,2 --ss 6 --dt .0125",
+    "clip": "unfold",
+    "move": "Advance the observation time from 5 to 10.6. Watch the thin folds emerge from a smooth surface.",
+    "video": "pendulum --time 5 --to-time 10.6 --view 3.14159265,3.14159265,1.75 --params .5,1,0,2 --ss 4 --dt .016 --frames 210"
+  },
+  {
+    "id": "double-gyre",
+    "title": "Double gyre",
+    "kind": "Finite-time stretching",
+    "axes": "x₀ · y₀",
+    "caption": "Each particle carries two tangent vectors. Blue traces strong forward stretching, copper traces backward stretching, and pale ridges show both. Each direction covers 17 time units.",
+    "render": "gyre --time 17 --ss 4 --width 960 --params .25,.1,10,.12 --view 1,.5,.5",
+    "clip": "tides",
+    "move": "Shift the start phase through one full period of the flow.",
+    "video": "gyre --time 17 --ss 3 --width 960 --params .25,.1,10,0 --to-params .25,.1,10,1 --frames 210 --cycle --view 1,.5,.5"
+  },
+  {
+    "id": "duffing",
+    "title": "Duffing oscillator",
+    "kind": "Stroboscopic section",
+    "axes": "x · velocity",
+    "caption": "Take one sample per drive period after 110 warmup periods. Each frame plots 4,194,304 samples. The finest strands occupy only a few pixels.",
+    "render": "duffing --params .39,1.2,.15,.13 --palette magma --view 0,0,1.36 --exposure 145 --warmup 110",
+    "clip": "strobe",
+    "move": "Move the sampling phase through one period. The same stored trajectories supply every frame.",
+    "video": "duffing --params .39,1.2,.15,0 --to-params .39,1.2,.15,1 --frames 180 --cycle --palette magma --view 0,0,1.4 --exposure 145 --warmup 110"
+  },
+  {
+    "id": "binary",
+    "title": "Rotating binary",
+    "kind": "First contact",
+    "axes": "x₀ · y₀",
+    "caption": "In the still, release a massless particle at rest in the rotating frame. Orange and blue mark hits on the bodies. Violet marks crossing radius 4. Dark gaps remain undecided at time 10. Impact angle and flight time shape the shading.",
+    "render": "binary --params .5,0,0,.05 --ss 6 --view 0,0,1.2 --dt .009",
+    "clip": "binary-drift",
+    "move": "Move the mass fraction from 0.30 to 0.50 and vertical launch speed from −0.12 to 0, then return.",
+    "video": "binary --params .30,0,-.12,.05 --to-params .5,0,0,.05 --ss 3 --view 0,0,1.2 --dt .012 --frames 180 --loop"
+  },
+  {
+    "id": "henon-heiles",
+    "title": "Hénon–Heiles",
+    "kind": "Poincaré section",
+    "axes": "y · pᵧ",
+    "caption": "At energy 0.114, plot each crossing of x = 0 with positive pₓ. Smooth nested curves and the grainy chaotic sea coexist. This still combines 5.76 million interpolated crossings.",
+    "render": "section --params .114,0,0,0 --hits 40000 --orbits 144 --width 560 --view .07,0,.51 --palette ember --dt .04 --exposure 24",
+    "clip": "islands",
+    "move": "Raise energy from 0.082 to 0.139. Watch the surrounding curves break up. Some flicker comes from using a finite set of launches.",
+    "video": "section --params .082,0,0,0 --to-params .139,0,0,0 --hits 17000 --orbits 140 --width 560 --view .135,0,.568 --palette ember --dt .054 --exposure 24 --frames 180"
+  },
+  {
+    "id": "lorenz",
+    "title": "Lorenz lobes",
+    "kind": "Terminal state",
+    "axes": "x₀ · z₀",
+    "caption": "Set y₀ = 6 + 0.45 x₀. At time 3.32, orange means positive x, blue means negative x. Brightness tracks its magnitude. Compare the two time-12 studies below.",
+    "render": "lorenz --params 28,6,.45,0 --time 3.32 --ss 6 --dt .005",
+    "clip": "wings",
+    "move": "Sweep the offset of y₀ between −6 and 6 and back.",
+    "video": "lorenz --params 28,-6,.45,0 --to-params 28,6,.45,0 --time 3.32 --ss 4 --dt .006 --frames 210 --loop"
+  },
+  {
+    "id": "magnets",
+    "title": "Three wells",
+    "kind": "Capture basins",
+    "axes": "x₀ · y₀",
+    "caption": "A damped particle moves above three softened attraction centres. Colour identifies the well once the particle has too little energy to cross a boundary. Later capture is brighter.",
+    "render": "magnets --params .14,.215,.3,0 --time 55 --ss 4 --view 0,.26,1.9 --dt .012"
+  },
+  {
+    "id": "first-flip",
+    "title": "First inversion",
+    "kind": "Threshold crossing",
+    "axes": "θ₁(0) · θ₂(0)",
+    "caption": "Run the double pendulum for up to 28 time units. Blue and amber distinguish the two directions of the second arm’s first passage through upright. Brighter means later. Dark points never crossed in this window.",
+    "render": "flip --time 28 --view 3.14159265,0,1.77 --ss 5 --dt .0125"
+  },
+  {
+    "id": "spiral",
+    "title": "Around the cusp",
+    "kind": "First contact",
+    "axes": "x₀ · y₀",
+    "caption": "A detail near the upper spiral of the equal-mass binary. The absorbing radius is 0.045 and the cutoff is 15. Each turn hides thinner bands with different outcomes.",
+    "render": "binary --params .5,0,0,.045 --time 15 --view 0,.78,.31 --ss 6 --dt .009"
+  },
+  {
+    "id": "launch",
+    "title": "Launch velocities",
+    "kind": "Velocity slice",
+    "axes": "vₓ₀ · vᵧ₀",
+    "caption": "Hold the particle at the barycentre of the binary and scan its initial velocity. The second body carries 35% of the mass. The same first-contact colours now describe launch directions.",
+    "render": "binary --params .35,0,0,.055 --view 0,0,1.42 --plane 0,0,0,0,0,0,1,0,0,0,0,1 --ss 5 --dt .009"
+  },
+  {
+    "id": "long",
+    "title": "Lorenz at time 12",
+    "kind": "Terminal state",
+    "axes": "x₀ · z₀",
+    "caption": "At the longer horizon, nearby starts fall on different lobes. Averaging 25 samples per pixel leaves a mottled centre. Compare the next image at the same time and scale.",
+    "render": "lorenz --params 28,6,.45,0 --time 12 --ss 5 --dt .005"
+  },
+  {
+    "id": "memory",
+    "title": "Lorenz over time",
+    "kind": "Time average",
+    "axes": "x₀ · z₀",
+    "caption": "Use the signed mean of x over the entire 12-unit trajectory. Orange indicates a positive mean and blue a negative one. Earlier behaviour preserves the large bands even where the endpoint is unpredictable.",
+    "render": "lorenz --params 28,6,.45,1 --time 12 --ss 5 --dt .005"
+  },
+  {
+    "id": "capture",
+    "title": "Basin boundary",
+    "kind": "Capture detail",
+    "axes": "x₀ · y₀",
+    "caption": "A closer view of the three-well system, now with an initial horizontal velocity of 0.32. The nested bands separate trajectories that reach different wells after many swings.",
+    "render": "magnets --params .145,.22,.33,.32 --time 54 --ss 4 --view -1.61,.62,.535 --dt .012"
+  },
+  {
+    "id": "exits",
+    "title": "Three exits",
+    "kind": "Escape channels",
+    "axes": "y₀ · pᵧ₀",
+    "caption": "Launch at x = 0 with positive pₓ and energy 0.234. Blue paths leave upward, gold to the lower right and pink to the lower left. Black includes inaccessible starts and paths still inside radius 3 at the cutoff.",
+    "render": "exits --params .234,0,0,0 --time 65 --view .36,0,.82 --ss 6 --dt .02"
+  },
+  {
+    "id": "bifurcation",
+    "title": "Duffing branches",
+    "kind": "Bifurcation diagram",
+    "axes": "drive amplitude · x",
+    "caption": "Increase drive amplitude from 0.181 to 0.561 at fixed angular frequency 1.2. Each vertical slice shows stroboscopic positions. Thin branches are repeated visits and diffuse patches span many positions.",
+    "render": "fork --params .19,1.2,.2,0 --view .371,0,1.73 --exposure 28 --warmup 160 --orbits 98304 --hits 128 --palette ice"
+  },
+  {
+    "id": "stability",
+    "title": "Duffing stability",
+    "kind": "Parameter plane",
+    "axes": "frequency · amplitude",
+    "caption": "Start at rest at x = 1. Integrate for 360 time units, ignoring the first 40% of growth. Blue marks tangent contraction, copper expansion and white nearly zero growth. Fine grain is highly sensitive to the step size.",
+    "render": "stability --params .2,1,0,.4 --view 1.15,.428,.352 --time 360 --dt .06 --ss 4"
+  }
+]
