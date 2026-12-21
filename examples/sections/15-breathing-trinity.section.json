@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "Breathing Trinity",
+  "description": "Rotate three spatial wells while C increases from 3.365 to 3.68. Every frame launches a new ensemble. Color shows height at speed minima.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.365,
+  "seed": 1,
+  "time": 54,
+  "guard": 0.00002,
+  "orbits": 1060,
+  "launch": "volume",
+  "event": "speed-min",
+  "axes": "x,y,z",
+  "color": "z",
+  "range": [-0.25, 0.25],
+  "palette": "prism",
+  "view": [-2.07, 2.07, -1.165, 1.165],
+  "gain": 2.46,
+  "size": 1.49,
+  "width": 1280,
+  "height": 720,
+  "frames": 168,
+  "fps": 30,
+  "motion": "linear",
+  "depthCenter": 0,
+  "depthScale": 1,
+  "rock": 47,
+  "to": {
+    "yaw": 360,
+    "jacobi": 3.68
+  }
+}

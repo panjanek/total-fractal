@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "name": "Three Gravity Wells",
+  "description": "Three equal primaries. Rotate the 3D cloud of speed minima at a single Jacobi constant. Color encodes height.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.365,
+  "seed": 1,
+  "time": 700,
+  "guard": 0.00002,
+  "orbits": 384,
+  "event": "speed-min",
+  "axes": "x,y,z",
+  "color": "z",
+  "range": [-0.25, 0.25],
+  "palette": "prism",
+  "view": [-2.045, 2.045, -1.15, 1.15],
+  "gain": 1.49,
+  "size": 1.05,
+  "width": 1280,
+  "height": 720,
+  "frames": 240,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 0,
+  "depthScale": 1,
+  "rock": 51,
+  "to": {
+    "yaw": 360
+  }
+}

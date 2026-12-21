@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Polar Transit",
+  "description": "Upward z = 0 crossings in the spatial binary. Color and depth give vertical velocity.",
+  "system": "binary",
+  "dimensions": 3,
+  "mu": 0.02,
+  "jacobi": 3.235,
+  "seed": 100,
+  "time": 45000,
+  "guard": 0.00002,
+  "event": "z",
+  "axes": "x,y,dz",
+  "color": "dz",
+  "range": [0.25, 1.75],
+  "palette": "lagoon",
+  "view": [-1.36, 1.36, -0.765, 0.765],
+  "gain": 3.17,
+  "size": 1.45,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 1,
+  "depthScale": 0.78,
+  "rock": 24,
+  "to": {
+    "yaw": 360
+  },
+  "direction": "up"
+}

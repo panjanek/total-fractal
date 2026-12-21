@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "name": "Quadrant",
+  "description": "Four masses. A sliding z section samples upward crossings on both sides of the orbital plane.",
+  "system": "square",
+  "dimensions": 3,
+  "seed": 1,
+  "orbits": 336,
+  "time": 148,
+  "jacobi": 3.345,
+  "guard": 0.00002,
+  "event": "z",
+  "axes": "x,y",
+  "color": "log1p.dz",
+  "range": [0, 1.58],
+  "palette": "lagoon",
+  "view": [-1.88, 1.88, -1.058, 1.058],
+  "gain": 2.93,
+  "size": 1.48,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "ease",
+  "level": -0.155,
+  "to": {
+    "level": 0.155
+  },
+  "poster": 90,
+  "launch": "volume"
+}

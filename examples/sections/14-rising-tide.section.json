@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Rising Tide",
+  "description": "Upward crossings around the lower left mass. The horizontal plane sweeps from z = -0.18 to +0.18. Brighter rings mark concentrated crossings.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "time": 32000,
+  "guard": 0.00002,
+  "event": "z",
+  "axes": "x,y",
+  "color": "log1p.dz",
+  "range": [0, 1.44],
+  "palette": "lagoon",
+  "view": [-1.11, 0.11, -0.632, 0.054],
+  "gain": 3.15,
+  "size": 1.48,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "ease",
+  "direction": "up",
+  "level": -0.18,
+  "to": {
+    "level": 0.18
+  },
+  "poster": 90
+}

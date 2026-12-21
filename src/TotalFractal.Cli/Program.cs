@@ -20,6 +20,8 @@ internal static class Program
         try
         {
             CliArgs args = CliArgs.Parse(argv);
+            if (args.Command is "section" or "sections")
+                return SectionCommand.Run(args);
             if (args.Command == "flow")
                 return FlowCommand.Run(args); // recipe validation and help run without a GL context
             if (args.Flag("help"))
@@ -86,6 +88,10 @@ or a preset: "z2" (z^2 + c with c = 0), "z3" (z^3 + c with c = 0), "identity".
 One family per take or path; a recipe's "family": "cubic" (path --family cubic) lifts quadratic keys.
 
 Commands:
+  section  Poincare sections of long gravitational orbits (tfractal section --help).
+           tfractal section examples/sections/01-solar-lace.section.json --video runs/lace.mp4
+           tfractal section --event x --axes dx,dy --out runs/velocities.png
+
   flow     Continuous systems with their own *.flow.json recipes (tfractal flow --help).
            tfractal flow double-gyre --time 17 --ss 3 --out runs/gyre.png
            tfractal flow three-body --axes x,y --mu 0.4 --out runs/binary.png

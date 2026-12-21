@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Petal Engine",
+  "description": "Four masses. Positions at maximum height, colored by the velocity bearing. Rotation reveals the arches above each mass.",
+  "system": "square",
+  "dimensions": 3,
+  "seed": 1,
+  "orbits": 560,
+  "time": 460,
+  "jacobi": 3.345,
+  "guard": 0.00002,
+  "event": "z-max",
+  "axes": "x,y,z",
+  "color": "bearing",
+  "range": [-3.15, 3.15],
+  "palette": "orchid",
+  "view": [-1.99, 1.99, -1.12, 1.12],
+  "gain": 1.84,
+  "size": 1.13,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 0.132,
+  "depthScale": 2.78,
+  "rock": 43,
+  "to": {
+    "yaw": 360
+  },
+  "launch": "volume"
+}

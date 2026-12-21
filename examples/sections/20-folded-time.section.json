@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "name": "Folded Time",
+  "description": "A return map of consecutive x maxima. The third peak gives depth and the gap between the first two gives color.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.02,
+  "jacobi": 3.235,
+  "seed": 100,
+  "time": 400000,
+  "guard": 0.000005,
+  "event": "x-max",
+  "axes": "x,next.x,next2.x",
+  "color": "dt",
+  "range": [0, 4.3],
+  "palette": "prism",
+  "view": [-1.42, 2.14, -0.738, 1.458],
+  "gain": 2.05,
+  "size": 1.17,
+  "width": 1280,
+  "height": 720,
+  "frames": 240,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 0.36,
+  "depthScale": 1,
+  "rock": 28,
+  "to": {
+    "yaw": 360
+  }
+}

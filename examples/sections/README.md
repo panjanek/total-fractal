@@ -1,0 +1,101 @@
+# Gravitational Poincaré sections
+
+Run from the repository root using the Release CLI. The renderer is native C# and needs no OpenGL context. FFmpeg is needed for MP4. Python is optional for batching and the offline index.
+
+```powershell
+dotnet build src/TotalFractal.Cli -c Release
+$cli = ".\src\TotalFractal.Cli\bin\Release\net8.0-windows\tfractal.exe"
+& $cli section --help
+& $cli section examples/sections/01-solar-lace.section.json --check
+& $cli section examples/sections/01-solar-lace.section.json --cache runs/section-cache --frame 0 --out runs/lace.png
+& $cli section examples/sections/04-shifting-crests.section.json --video runs/crests.mp4 --poster runs/crests.png
+& $cli section --event y --direction up --axes x,dx --view '-.94,1.32,-3.68,3.68' --color log1p.dy --range 0,1.9 --save-recipe runs/my.section.json
+python examples/sections/render.py --out runs/catalogue --ids 1,4,12,15,37
+```
+
+Omit `--ids` for the whole catalogue. The helper uses the release executable and the Python standard library. It writes one poster PNG and one 1280 × 720, 30 fps movie per recipe and a filterable `index.html`. Use `--stills` for stills only, `--index` to rebuild the index, `--skip` to keep existing results and `--jobs 2` to render two films concurrently. Inspect logs and cached fixed sections in `runs/section-cache`. Re-render changed recipes without `--skip`.
+
+## Designing a section
+
+The integrator advances a massless particle through a prescribed rigidly rotating field. The system, event, projection and camera can be changed independently. One dot represents one sampled event, except for return plots that consume consecutive events within a flight. All distances and velocities use the rotating frame. Pixel intensity increases when events overlap.
+
+### Simulation
+
+- `system` selects `binary`, `triangle` or `square`. Both 2 and 3 spatial dimensions are supported. Total GM and angular speed are 1, so a revolution takes 2π time units. Binary and equilateral triangle sides are 1. In a binary the right mass fraction is `mu`. In a triangle the upper mass is `third` and the other masses default to half the remainder. For the square there are four equal primaries at (±a, ±a) where a³ = (1 + 1/√8) / 16. This choice balances gravitational and centrifugal acceleration at each vertex. The square plus probe is a restricted five-body problem. The primaries follow the exact configuration even if it would be unstable to perturbations.
+- `seed` and `orbits` select consecutive deterministic launch IDs. `launch: "section"` starts on y = 0. `volume` also samples y, useful when the wells separate. For a single orbit, `initial` accepts [x, y, z, dx, dy, dz]. The last three values set the velocity direction. The chosen Jacobi constant sets its magnitude. Forbidden generated starting points are skipped. The same seed need not give the same position at different energies.
+- `time` is physical integration time. `step` is the safety factor on local crossing and gravitational timescales for an order-18 Taylor method. The method shortens steps near each primary. `workers` on the command line sets CPU parallelism across flights.
+- The conserved Jacobi constant is **C = x² + y² + 2Σ mᵢ/rᵢ − |v|²**. The particle starts inside a cylinder with radius and half-height 1.2. The CLI requires `jacobi` minus `tolerance` to exceed a conservative upper bound for the effective potential term on the entire cylinder. Crossing that boundary would require negative squared speed. For example, use C = 3.235 for μ = 0.02, 3.54 for an equal binary, 3.365 for the equal triangle or 3.345 for the square.
+- The solver bounds displacement over each step by summing the norms of the Taylor position terms. If the remaining clearance reaches `guard`, the entire trajectory is discarded. The same applies to a boundary violation or excess Jacobi error. There are no artificial bounces, softened forces or speed resets. Logs report accepted launches, rejections, minimum conservative clearance and peak sampled error. This favors survivors in ensembles. Point densities are not capture probabilities.
+- Long chaotic trajectories diverge under roundoff. Check the density and large-scale structure at a smaller step, e.g. `--step .065`. A small energy error alone cannot guarantee pointwise agreement.
+
+### Events and return maps
+
+`event` values `x`, `y`, `z` detect crossings of that coordinate at `level` with `direction` set to `up`, `down` or `both`. Plane intervals split at detected turning points so a shallow double crossing can contribute twice. For extrema, choose `x-max`, `x-min`, `y-max`, `y-min`, `z-max`, `z-min`, `speed-max`, `speed-min`, `radius-max`, `radius-min`, `periapsis` or `apoapsis`. Radius uses the barycenter. The apsides use the first primary. Speed extrema use sign changes of v · acceleration. Near rest, set `event` to `speed-min` and filter with `maxSpeed`. An exact stop requires simultaneous zeros of all velocity components.
+
+For x extrema, `heading` rotates the measured coordinate in the orbital plane by θ degrees. Each event solves dx + tan(θ) dy = 0. Use `along` to plot x cos(θ) + y sin(θ). This changes the peak sequence itself. The camera angles only change the view.
+
+`axes` is a comma-separated pair or triple. `color` selects another coordinate. Prefix either with `next.` or `next2.` to sample one or two events later and optionally transform with `log.`, `log1p.`, `asinh.` or `abs.`. For example, `dt,next.dt,next.x` takes consecutive return intervals and the x coordinate of their common event. The speed cutoff applies to the first event in each tuple. Offscreen and nonfinite points are skipped.
+
+| Coordinates | Meaning |
+| --- | --- |
+| x, y, z, dx, dy, dz, speed | Position, velocity and its magnitude |
+| t, dt, orbit | Elapsed time, time until the next event and launch ID |
+| along, across | Position in the rotated heading basis |
+| radius, r, rho | Distance from origin, distance from first primary and horizontal distance from that primary |
+| lx, ly, lz | Components of (q − q₁) × v in the rotating frame |
+| azimuth, bearing, inclination, vzRatio | Local position angle, horizontal velocity angle, velocity elevation in radians and dz/speed |
+
+### Picture and motion
+
+- `view` gives left, right, bottom and top axis limits. Each axis fills its screen dimension. Choose a matching aspect ratio when physical proportions matter. The depth coordinate is offset by `depthCenter` and multiplied by `depthScale`. The camera rotates about the view center. `normalizeVelocity` scales both binary x-cut velocity axes by the inverse of the allowed speed at (level, 0).
+- `palette` selects prism, lagoon, aqua, rose, ice, orchid or white. `range` gives the color bounds, which may be reversed. `size` controls dot radius relative to 720p. `gain` changes the exposure before highlight compression.
+- `frames` and `fps` set the movie length. Command-line `--duration` can set frames in seconds. Use `to` for target values of `level`, `heading`, `jacobi`, `mu`, `third`, `maxSpeed`, `yaw`, `pitch`, `roll`, `zoom` and `gain`. On the command line use e.g. `--to-level .4`. Camera angles are degrees. `rock` adds a sinusoidal pitch swing. `motion` can be linear, ease, cycle (exclude last endpoint) or loop (cosine out and back while yaw advances).
+- A fixed section is recorded once. `--cache DIR` reuses it across projections, filter settings and camera moves. Cache files are local binary plotting data. Remove a stale file to recompute. Moving planes and headings use sorted batches of cuts on the same orbit. Changes of mass or Jacobi constant require independent integrations per frame. Each flight keeps constant parameters and a new ensemble can introduce visible grain.
+- `--out FILE.png --frame N` renders a zero-based still. `--video FILE.mp4 --poster FILE.png` saves the actual selected frame before encoding. Set `poster` in JSON or `--poster-frame N`. Sequences support `--out DIR`, `--start`, `--end` (exclusive), `--every` and `--overwrite`. Video encoding uses the shared `--ffmpeg`, `--codec` and `--crf` controls.
+
+## Catalogue
+
+Compare Shifting Crests with Folded Time to isolate the changing measurement direction. Compare Breathing Trinity with Three Gravity Wells for the effect of sweeping the Jacobi constant. The last eight recipes explore additional triangle projections and four-primary dynamics.
+
+| Recipe | Model | Event and motion |
+| --- | --- | --- |
+| [Solar Lace](01-solar-lace.section.json) | binary 2D | Positions at speed maxima. A tilt reveals log speed above the orbital plane. |
+| [Tidal Rim](02-tidal-rim.section.json) | binary 2D | Positions at speed minima. Each slow arc rises to a height set by its speed. |
+| [Swallowtail](03-swallowtail.section.json) | binary 2D | Velocity at a moving x plane, in both directions. Each component is divided by the speed allowed at (x, 0). Color gives y. |
+| [Shifting Crests](04-shifting-crests.section.json) | binary 2D | Three consecutive position maxima along an axis that turns from 0 to 22 degrees and back. Color gives time to the next maximum. |
+| [Return Clock](05-return-clock.section.json) | binary 2D | Intervals between three upward crossings of y = 0. The central crossing supplies both x and the color. |
+| [Standstill](06-standstill.section.json) | binary 2D | Positions near rest. The speed cutoff at local minima widens from 0.01 to 0.095 and returns. |
+| [Vertical Eye](07-vertical-eye.section.json) | binary 3D | Height and vertical velocity on upward y = 0 crossings of a spatial binary. Color distinguishes horizontal positions. |
+| [Amber Crescent](08-amber-crescent.section.json) | triangle 3D | Horizontal distance from the left mass and height at peak speed, with vertical velocity in depth. |
+| [Long Passage](09-long-passage.section.json) | triangle 3D | One orbit visits three wells. Positions at speed minima are colored by elapsed time, from blue to rose. |
+| [Spin Compass](10-spin-compass.section.json) | triangle 3D | Local rotating-frame angular momentum on upward z = 0 crossings. Color shows its vertical component. |
+| [Silk Curtain](11-silk-curtain.section.json) | triangle 3D | Height against compressed horizontal velocity at speed minima. Color and depth reveal the y layers. |
+| [Three Gravity Wells](12-three-gravity-wells.section.json) | triangle 3D | Three equal primaries. Rotate the 3D cloud of speed minima at a single Jacobi constant. Color encodes height. |
+| [Closing Gate](13-closing-gate.section.json) | binary 2D | Equal binary. As the Jacobi constant rises from 3.47 to 4.26 the inner passage closes at 4. Each point marks a speed minimum. |
+| [Rising Tide](14-rising-tide.section.json) | triangle 3D | Upward crossings around the lower left mass. The horizontal plane sweeps from z = -0.18 to +0.18. Brighter rings mark concentrated crossings. |
+| [Breathing Trinity](15-breathing-trinity.section.json) | triangle 3D | Rotate three spatial wells while C increases from 3.365 to 3.68. Every frame launches a new ensemble. Color shows height at speed minima. |
+| [Meridian](16-meridian.section.json) | binary 2D | Horizontal position and velocity at upward y = 0 crossings. Color shows the transverse speed on a log scale. |
+| [Night Moth](17-night-moth.section.json) | binary 2D | Velocity at x = 0. The cloud lifts out of the picture according to the y coordinate of each crossing. |
+| [Double Mirror](18-double-mirror.section.json) | binary 2D | Velocity at y = 0. The view crops the fastest positive vertical tail. The next view restores it. |
+| [Comet Tail](19-comet-tail.section.json) | binary 2D | Both directions at y = 0. A compressed vertical velocity axis includes fast flybys of the smaller primary. |
+| [Folded Time](20-folded-time.section.json) | binary 2D | A return map of consecutive x maxima. The third peak gives depth and the gap between the first two gives color. |
+| [Clockwork](21-clockwork.section.json) | binary 2D | Two successive time gaps between x maxima. Color identifies the shared peak. |
+| [Sundial](22-sundial.section.json) | binary 2D | Each x maximum against the wait to its successor. Color shows y at the first event. |
+| [Slow Echo](23-slow-echo.section.json) | binary 2D | Position at a local speed minimum against time to the next one. Color reveals the starting y coordinate. |
+| [Orbital Knot](24-orbital-knot.section.json) | binary 2D | Consecutive x coordinates at speed minima. Elapsed time sets the height and color of the folds. |
+| [Little Brother](25-little-brother.section.json) | binary 2D | Speed minima for a binary with mass fractions 0.83 and 0.17. Speed sets depth and color. |
+| [Twin Halos](26-twin-halos.section.json) | binary 2D | An equal-mass ensemble at C = 3.54. Speed minima create a stack of nested rings. |
+| [Polar Transit](27-polar-transit.section.json) | binary 3D | Upward z = 0 crossings in the spatial binary. Color and depth give vertical velocity. |
+| [Copper Halo](28-copper-halo.section.json) | triangle 3D | A chaotic orbit near the left mass of the triangle. Color shows vertical velocity on upward z = 0 crossings. |
+| [Pinch Point](29-pinch-point.section.json) | triangle 3D | Vertical position versus compressed horizontal velocity at peak speed. The color follows y. |
+| [Spiral Shell](30-spiral-shell.section.json) | triangle 3D | A near-regular comparison. Plane crossings rise by the logarithm of vertical speed. |
+| [Swan](31-swan.section.json) | triangle 3D | Horizontal distance from the left mass against height at speed minima. The two inner loops separate in vertical velocity. |
+| [Twin Fans](32-twin-fans.section.json) | triangle 3D | Upward y = 0 crossings across the three wells. Color reveals height above or below the primaries. |
+| [Ribbons](33-ribbons.section.json) | triangle 3D | New triangle view. Horizontal position and vertical velocity at speed minima. Each band has a different y coordinate. |
+| [Dragonfly](34-dragonfly.section.json) | triangle 3D | New triangle view. Vertical displacement and compressed horizontal velocity at closest approach to the left primary. |
+| [Pearl Diver](35-pearl-diver.section.json) | triangle 3D | New triangle view. Height over successive vertical peaks. The third peak gives depth, and the time gap gives color. |
+| [Northern Lights](36-northern-lights.section.json) | triangle 3D | New triangle view. Velocity bearing and elevation at slow points, colored by height. The horizontal axis wraps at ±π. |
+| [Fourfold](37-fourfold.section.json) | square 3D | Four equal masses rotate in a square. The full spatial cloud marks speed minima. Color gives height. |
+| [Quadrant](38-quadrant.section.json) | square 3D | Four masses. A sliding z section samples upward crossings on both sides of the orbital plane. |
+| [Petal Engine](39-petal-engine.section.json) | square 3D | Four masses. Positions at maximum height, colored by the velocity bearing. Rotation reveals the arches above each mass. |
+| [Rose Window](40-rose-window.section.json) | square 3D | Four masses. The closest passages to the barycenter are colored by the vertical velocity. |

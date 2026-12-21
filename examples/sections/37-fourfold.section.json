@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "Fourfold",
+  "description": "Four equal masses rotate in a square. The full spatial cloud marks speed minima. Color gives height.",
+  "system": "square",
+  "dimensions": 3,
+  "seed": 1,
+  "orbits": 560,
+  "time": 460,
+  "jacobi": 3.345,
+  "guard": 0.00002,
+  "event": "speed-min",
+  "axes": "x,y,z",
+  "color": "z",
+  "range": [-0.255, 0.255],
+  "palette": "prism",
+  "view": [-2.116, 2.116, -1.19, 1.19],
+  "gain": 1.64,
+  "size": 1.12,
+  "width": 1280,
+  "height": 720,
+  "frames": 240,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 0,
+  "depthScale": 1.16,
+  "rock": 56,
+  "to": {
+    "yaw": 360
+  },
+  "poster": 0,
+  "launch": "volume"
+}

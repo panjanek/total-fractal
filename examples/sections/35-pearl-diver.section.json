@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Pearl Diver",
+  "description": "New triangle view. Height over successive vertical peaks. The third peak gives depth, and the time gap gives color.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "time": 32000,
+  "guard": 0.00002,
+  "event": "z-max",
+  "axes": "z,next.z,next2.z",
+  "color": "dt",
+  "range": [0.12, 1.64],
+  "palette": "lagoon",
+  "view": [-0.124, 0.334, -0.04, 0.25],
+  "gain": 3.05,
+  "size": 1.49,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 0.105,
+  "depthScale": 1,
+  "rock": 33,
+  "to": {
+    "yaw": 360
+  }
+}

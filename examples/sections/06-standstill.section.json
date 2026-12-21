@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Standstill",
+  "description": "Positions near rest. The speed cutoff at local minima widens from 0.01 to 0.095 and returns.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.02,
+  "jacobi": 3.235,
+  "seed": 100,
+  "time": 400000,
+  "guard": 0.000005,
+  "event": "speed-min",
+  "axes": "x,y,speed",
+  "color": "speed",
+  "range": [0, 0.077],
+  "palette": "lagoon",
+  "view": [-1.19, 1.57, -0.776, 0.776],
+  "gain": 3.3,
+  "size": 1.74,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "loop",
+  "depthCenter": 0.028,
+  "depthScale": 5,
+  "rock": 24,
+  "maxSpeed": 0.01,
+  "to": {
+    "maxSpeed": 0.095
+  }
+}

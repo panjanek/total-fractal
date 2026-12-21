@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Swallowtail",
+  "description": "Velocity at a moving x plane, in both directions. Each component is divided by the speed allowed at (x, 0). Color gives y.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.02,
+  "jacobi": 3.235,
+  "seed": 100,
+  "time": 120000,
+  "guard": 0.000005,
+  "event": "x",
+  "axes": "dx,dy",
+  "color": "y",
+  "range": [0.625, -0.625],
+  "palette": "prism",
+  "view": [-1.41, 1.41, -0.646, 1.07],
+  "gain": 2.45,
+  "size": 1.38,
+  "width": 1280,
+  "height": 720,
+  "frames": 210,
+  "fps": 30,
+  "motion": "ease",
+  "normalizeVelocity": true,
+  "to": {
+    "level": 0.56
+  },
+  "poster": 12
+}

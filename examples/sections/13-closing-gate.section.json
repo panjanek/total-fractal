@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Closing Gate",
+  "description": "Equal binary. As the Jacobi constant rises from 3.47 to 4.26 the inner passage closes at 4. Each point marks a speed minimum.",
+  "system": "binary",
+  "mu": 0.5,
+  "dimensions": 2,
+  "seed": 1,
+  "orbits": 1500,
+  "time": 39,
+  "jacobi": 3.47,
+  "guard": 0.00002,
+  "event": "speed-min",
+  "axes": "x,y",
+  "color": "speed",
+  "range": [0, 1.18],
+  "palette": "lagoon",
+  "view": [-1.215, 1.215, -0.684, 0.684],
+  "gain": 2.65,
+  "size": 1.52,
+  "width": 1280,
+  "height": 720,
+  "frames": 165,
+  "fps": 30,
+  "motion": "ease",
+  "to": {
+    "jacobi": 4.26
+  },
+  "poster": 75
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Shifting Crests",
+  "description": "Three consecutive position maxima along an axis that turns from 0 to 22 degrees and back. Color gives time to the next maximum.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.02,
+  "jacobi": 3.235,
+  "seed": 100,
+  "time": 180000,
+  "guard": 0.000005,
+  "event": "x-max",
+  "axes": "along,next.along,next2.along",
+  "color": "dt",
+  "range": [0, 4.35],
+  "palette": "prism",
+  "view": [-1.32, 2.04, -0.726, 1.466],
+  "gain": 2.45,
+  "size": 1.32,
+  "width": 1280,
+  "height": 720,
+  "frames": 240,
+  "fps": 30,
+  "motion": "loop",
+  "depthCenter": 0.36,
+  "depthScale": 1,
+  "rock": 26,
+  "to": {
+    "yaw": 360,
+    "heading": 22
+  }
+}

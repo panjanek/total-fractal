@@ -129,6 +129,18 @@ See the [flow guide and recipes](examples/flows/README.md) for stretching fields
 Poincaré sections, bifurcation diagrams and stability maps. Run `tfractal flow --help` for the options
 or use `--check` to validate a recipe without a GPU.
 
+### Gravitational Poincaré sections
+
+`tfractal section` records crossings and extrema of long orbits in a rotating binary, triangle or
+square. It integrates on the CPU in double precision and uses the CLI's PNG and FFmpeg output.
+The [section guide](examples/sections/README.md) includes 40 animated recipes, plotting variables
+and instructions to build a local gallery.
+
+```powershell
+tfractal section --event x --axes dx,dy --out runs/velocity.png
+tfractal section examples/sections/04-shifting-crests.section.json --video runs/peaks.mp4 --poster runs/peaks.png
+```
+
 ## Making a video from the command line
 
 ```powershell
