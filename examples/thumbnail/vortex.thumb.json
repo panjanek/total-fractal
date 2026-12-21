@@ -1,0 +1,15 @@
+{
+  "reel": "../reels/vortex.reel.json",
+  "at": 47.0,
+  "fps": 60,
+  "look": { "exposureScale": 0.5, "gamma": 0.7 },
+  "size": [1920, 1080],
+  "thick": 3,
+  "title": {
+    "lines": ["STRANGE", "ATTRACTORS"],
+    "font": "bahnschrift.ttf",
+    "variation": "Bold Condensed",
+    "colors": ["#ffffff", "#a8e6ff"],
+    "width": 0.39
+  }
+}

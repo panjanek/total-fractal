@@ -1,0 +1,39 @@
+# Thumbnails
+
+A video thumbnail from one frame of a reel, re-rendered so its lines read at thumbnail size, with a title.
+
+```
+python examples/thumbnail/make_thumbnail.py examples/thumbnail/vortex.thumb.json
+```
+
+`vortex.thumb.json` makes the thumbnail for the 4K60 vortex reel: the quadratic attractor of
+`o01-walk-ice` at 0:47, with "STRANGE / ATTRACTORS" in the empty space at the top left. It writes to
+`<work>/thumbnail` (here `D:/tmp/total-fractal-files/reels/vortex/thumbnail`):
+
+- `vortex_1280.jpg`: 1280x720, about 0.3 MB, to upload (YouTube takes up to 2 MB).
+- `vortex.png`: the same at 1920x1080.
+- `vortex_frame.png`: the frame without the title.
+
+## How the frame is made
+
+Nothing is taken from the video. The reel time `at` is mapped to the clip and frame `tfractal reel`
+cut there (at the spec's `fps`, so `60` picks the `_60fps` clips of a 4k60 reel), and that frame is
+rendered again from the clip's bake with `tfractal take --frozen`. Only the look changes:
+
+- `look` overrides the recipe's look. For orbits, `exposureScale` below 1 brightens (it divides the
+  density), and `gamma` below 1 lifts the faint sheets. Here `0.5` and `0.7`.
+- `thick`: the frame is also rendered at 1/`thick` of the size, scaled up and mixed in with a
+  per-pixel maximum. Lines come out about `thick` times wider while the full-size render keeps the
+  fine detail. At 1/3 the attractor still reads as lines at 168x94, the smallest size YouTube shows.
+
+A frame takes well under a second per render. The reel time should not be inside a cross-fade (the
+script says so if it is), since the video there is a blend of two clips.
+
+## Title
+
+`title.lines` are fitted to one width (`width`, a fraction of the image width), so a shorter word
+comes out bigger. They're drawn in `font` (from the Windows font folder, or an absolute path) with an
+optional named style of a variable font (`variation`, e.g. Bahnschrift `Bold Condensed`), made
+heavier by a stroke in the letter colour (`embolden`). Behind them go a soft dark halo, which keeps
+them apart from the lines, and a faint glow in `glow`. `x` and `y` place the top-left corner as
+fractions of the image size. Each line takes its colour from `colors`.
