@@ -150,6 +150,16 @@ public sealed class OrbitDensityRenderer : IDisposable
         _accumulatedBy = by;
     }
 
+    /// <summary>Start a density-only accumulation by a different point source (e.g. a flow section).
+    /// The caller adds SplatScale units per point to binding 5 and issues a shader storage barrier.</summary>
+    internal void BeginDensity(long points)
+    {
+        GL.ClearNamedBufferData(_density, PixelInternalFormat.R32ui, PixelFormat.RedInteger, PixelType.UnsignedInt, IntPtr.Zero);
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, 5, _density);
+        PlottedTotal = points;
+        _accumulatedBy = 0;
+    }
+
     private void ClearAttr()
     {
         if (_attr == 0)

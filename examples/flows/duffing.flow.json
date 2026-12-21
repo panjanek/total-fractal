@@ -1,0 +1,16 @@
+{
+  "system": "duffing",
+  "plot": "section",
+  "parameters": { "amplitude": 0.39, "omega": 1.2, "damping": 0.15, "phase": 0 },
+  "to": { "phase": 1 },
+  "motion": "cycle",
+  "duration": 6,
+  "fps": 30,
+  "view": [0, 0, 1.4],
+  "dt": 0.05,
+  "orbits": 65536,
+  "warmup": 110,
+  "hits": 64,
+  "exposure": 145,
+  "colormap": "magma"
+}

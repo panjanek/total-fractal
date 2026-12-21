@@ -1,0 +1,163 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TotalFractal.Cli.Flows;
+
+/// <summary>A self-contained flow take. Physical time is independent of movie length and frame rate.</summary>
+internal sealed class FlowRecipe
+{
+    public int Version { get; set; } = 1;
+    public string System { get; set; } = "";
+    public string? Plot { get; set; }
+    public Dictionary<string, float> Parameters { get; set; } = new();
+    public Dictionary<string, float> To { get; set; } = new();
+    public float[]? View { get; set; }
+    public float[]? ToView { get; set; }
+    public float? Time { get; set; }
+    public float? ToTime { get; set; }
+    public float? Dt { get; set; }
+    public string? Direction { get; set; }
+    public string? Axes { get; set; }
+    public float[]? U { get; set; }
+    public float[]? V { get; set; }
+
+    public int? Frames { get; set; }
+    public double? Duration { get; set; }
+    public double Fps { get; set; } = 30;
+    public string Motion { get; set; } = "linear";
+    public int? Width { get; set; }
+    public int Height { get; set; } = 480;
+    public int? Ss { get; set; }
+    public string? Colormap { get; set; }
+    public string? Secondary { get; set; }
+    public string? ExitMap { get; set; }
+    public int? Orbits { get; set; }
+    public int? Hits { get; set; }
+    public int? Warmup { get; set; }
+    public float? Exposure { get; set; }
+    public float? Knee { get; set; }
+    public float? Gamma { get; set; }
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        WriteIndented = true,
+    };
+
+    public static FlowRecipe Load(string file)
+    {
+        try
+        {
+            var r = JsonSerializer.Deserialize<FlowRecipe>(File.ReadAllText(file), Json);
+            if (r == null || string.IsNullOrWhiteSpace(r.System) || r.Parameters == null || r.To == null)
+                throw new CliException($"{file}: expected a system and non-null parameter objects.");
+            if (r.Version != 1)
+                throw new CliException($"{file}: unsupported flow recipe version {r.Version}.");
+            return r;
+        }
+        catch (JsonException ex)
+        {
+            throw new CliException($"{file}: invalid flow recipe ({ex.Message}).");
+        }
+    }
+
+    public void Save(string file)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        File.WriteAllText(file, JsonSerializer.Serialize(this, Json));
+    }
+
+    // Only read options that apply to this plot. EnsureAllUsed catches misspelled or misplaced flags.
+    public void Apply(CliArgs a)
+    {
+        System = System.ToLowerInvariant() switch
+        {
+            "gyre" or "double-gyre" => "double-gyre",
+            "binary" or "cr3bp" or "restricted-three-body" or "three-body" => "three-body",
+            "duffing" => "duffing",
+            _ => throw new CliException($"Unknown flow system '{System}'. Use double-gyre, three-body or duffing.")
+        };
+        Plot = (a.Str("plot") ?? Plot ?? (System switch
+        {
+            "double-gyre" => "ftle", "three-body" => "contact", _ => "section"
+        })).ToLowerInvariant();
+
+        // Define the named parameters and defaults once, for both JSON and direct invocations.
+        Dictionary<string, float> defaults = (System, Plot) switch
+        {
+            ("double-gyre", "ftle") => new() { ["excursion"] = .25f, ["amplitude"] = .1f, ["period"] = 10, ["phase"] = 0 },
+            ("three-body", "contact") => new() { ["mu"] = .5f, ["radius"] = .05f, ["exitRadius"] = 4,
+                                                 ["x"] = 0, ["y"] = 0, ["vx"] = 0, ["vy"] = 0 },
+            ("duffing", "section") => new() { ["amplitude"] = .39f, ["omega"] = 1.2f, ["damping"] = .15f, ["phase"] = 0 },
+            ("duffing", "bifurcation") => new() { ["halfRange"] = .19f, ["omega"] = 1.2f, ["damping"] = .2f, ["phase"] = 0 },
+            ("duffing", "stability") => new() { ["damping"] = .2f, ["x"] = 1, ["velocity"] = 0, ["discard"] = .4f },
+            _ => throw new CliException($"Unsupported plot '{Plot}' for {System}. See 'tfractal flow --help'.")
+        };
+        foreach (string key in Parameters.Keys.Concat(To.Keys))
+            if (!defaults.ContainsKey(key))
+                throw new CliException($"Unknown {Plot} parameter '{key}'. Choose from {string.Join(", ", defaults.Keys)}.");
+        foreach (var (key, value) in defaults)
+        {
+            string flag = JsonNamingPolicy.KebabCaseLower.ConvertName(key);
+            Parameters[key] = a.Float(flag, Parameters.GetValueOrDefault(key, value));
+            if (a.Has("to-" + flag))
+                To[key] = a.Float("to-" + flag, 0);
+        }
+
+        View = a.Floats("view", 3) ?? View ?? (Plot switch
+        {
+            "ftle" => [1, .5f, .5f], "contact" => [0, 0, 1.2f], "section" => [0, 0, 1.4f],
+            "bifurcation" => [.371f, 0, 1.73f], _ => [1.15f, .428f, .352f]
+        });
+        ToView = a.Floats("to-view", 3) ?? ToView;
+        Fps = a.Double("fps", Fps);
+        if (a.Has("frames") && a.Has("duration"))
+            throw new CliException("Choose --frames or --duration.");
+        if (a.Has("frames")) { Frames = a.Int("frames", 0); Duration = null; }
+        if (a.Has("duration")) { Duration = a.Double("duration", 0); Frames = null; }
+        bool loop = a.Flag("loop"), cycle = a.Flag("cycle");
+        if (loop && cycle) throw new CliException("Choose --loop or --cycle.");
+        if (loop || cycle) Motion = loop ? "loop" : "cycle";
+        Height = a.Int("height", Height);
+        if (Height is < 16 or > 8192) throw new CliException("Height must be 16..8192.");
+        Width = a.Int("width", Width ?? (Plot == "ftle" ? 2 * Height : 2 * (int)Math.Round(Height * 8.0 / 9)));
+        Dt = a.Float("dt", Dt ?? (Plot switch { "ftle" => .08f, "contact" => .012f, "stability" => .06f, _ => .05f }));
+        Colormap = a.Str("colormap") ?? Colormap ?? (Plot switch { "contact" => "ember", "section" => "magma", _ => "ice" });
+
+        if (Plot is "section" or "bifurcation")
+        {
+            Orbits = a.Int("orbits", Orbits ?? 65536);
+            Hits = a.Int("hits", Hits ?? 64);
+            Warmup = a.Int("warmup", Warmup ?? 110);
+            Exposure = a.Float("exposure", Exposure ?? (Plot == "section" ? 145 : 28));
+            Gamma = a.Float("gamma", Gamma ?? .86f);
+            Knee = a.Float("knee", Knee ?? .22f);
+        }
+        else
+        {
+            Ss = a.Int("ss", Ss ?? 2);
+            Time = a.Float("time", Time ?? (Plot switch { "ftle" => 17, "contact" => 10, _ => 360 }));
+            if (a.Has("to-time")) ToTime = a.Float("to-time", 0);
+            Secondary = a.Str("secondary") ?? Secondary ?? (Plot == "contact" ? "ice" : "ember");
+        }
+        if (Plot == "ftle")
+            Direction = a.Str("direction") ?? Direction ?? "both";
+        if (Plot == "contact")
+        {
+            ExitMap = a.Str("exit-map") ?? ExitMap ?? "neon";
+            if (a.Has("axes")) { Axes = a.Required("axes"); U = V = null; }
+            if (a.Has("u") || a.Has("v"))
+            {
+                if (a.Has("axes")) throw new CliException("Choose --axes or --u and --v.");
+                Axes = null;
+                U = a.Floats("u", 4);
+                V = a.Floats("v", 4);
+            }
+            if (U == null && V == null) Axes ??= "x,y";
+        }
+    }
+}

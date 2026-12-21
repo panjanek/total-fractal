@@ -2,7 +2,9 @@
 Explorer and video renderer for generalized quadratic and cubic maps of the plane: their escape-time sets,
 strange attractors, parameter planes and basins of attraction. A WPF explorer for quadratic maps, and a
 command-line renderer (`tfractal`) that searches the coefficient space, bakes animated takes from recipes
-and cuts them into music videos.
+and cuts them into music videos. The CLI also integrates continuous systems on the GPU with
+[`tfractal flow`](#continuous-systems), including the double gyre, the circular restricted three-body
+problem and the driven Duffing oscillator.
 
 <table>
 <tr>
@@ -63,12 +65,16 @@ family per take or path:
 | `TotalFractal` | WPF explorer (sliders, pan/zoom). Still supports `--screenshot` for single headless stills. |
 | `TotalFractal.Cli` | `tfractal.exe`: parameter search, trajectory building, frame/video rendering. |
 
-In the CLI, each kind of picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
+In the CLI, each polynomial picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
 `ghost`, `slice`, `lyapunov` and `basins`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
 budget), which recipe look and render fields it takes, its default palette, how to auto-frame a set
 of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
 bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
 new mode is one class plus one line there.
+
+Continuous systems have their own recipe and frame planner in `src/TotalFractal.Cli/Flows/`.
+Core's `FlowFieldRenderer` integrates one trajectory per subpixel. `DuffingSectionRenderer` accumulates
+stroboscopic samples and uses the existing orbit density colour pass. Both reuse the CLI frame writers.
 
 **Map families in the code.** `MapFamily` (Core) is the family: its coefficient count and degree, and the
 step and Jacobian on the CPU. `Shaders/map.glsl` is the same step and Jacobian on the GPU, in the same
@@ -91,6 +97,7 @@ and `examples/thumbnail` need Python 3 with numpy and Pillow.
 
 | Folder | What it holds |
 |---|---|
+| [`flows/`](examples/flows/README.md) | six continuous-system recipes for `tfractal flow`, including three animations |
 | `takes/` | 40 short recipes, one or two features each ([list](#recipes-one-file-per-camera-take)), with `profiles.json` and the JSON schemas that `tfractal recipe schema` writes |
 | `takes-v2/` | the 28-take showcase that the reel is cut from |
 | `drops/` | 15 five-second fast zooms for drops and culminations |
@@ -102,6 +109,23 @@ and `examples/thumbnail` need Python 3 with numpy and Pillow.
 
 Only recipes, specs and scripts are kept in the repo. Bakes, frames and videos go next to the recipe or to
 a reel's work folder, which are git-ignored or outside the repo.
+
+## Continuous systems
+
+`tfractal flow` accepts a system name or a `.flow.json` recipe. Start with a still, preview a frame of
+an animation or render the whole sequence. Each frame can be computed independently.
+
+```powershell
+tfractal flow double-gyre --phase .12 --out runs/gyre.png
+tfractal flow three-body --axes vx,vy --mu .35 --view 0,0,1.42 --out runs/launch.png
+tfractal flow duffing --plot section --to-phase 1 --cycle --frames 180 --video runs/duffing.mp4
+tfractal flow examples/flows/three-body.flow.json --frame 60 --out runs/preview.png
+tfractal flow examples/flows/three-body.flow.json --out runs/frames --video runs/binary.mp4
+```
+
+See the [flow guide and recipes](examples/flows/README.md) for stretching fields, collision basins,
+Poincaré sections, bifurcation diagrams and stability maps. Run `tfractal flow --help` for the options
+or use `--check` to validate a recipe without a GPU.
 
 ## Making a video from the command line
 

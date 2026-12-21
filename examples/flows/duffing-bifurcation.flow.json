@@ -1,0 +1,12 @@
+{
+  "system": "duffing",
+  "plot": "bifurcation",
+  "parameters": { "halfRange": 0.19, "omega": 1.2, "damping": 0.2, "phase": 0 },
+  "view": [0.371, 0, 1.73],
+  "dt": 0.05,
+  "orbits": 98304,
+  "warmup": 160,
+  "hits": 128,
+  "exposure": 28,
+  "colormap": "ice"
+}

@@ -1,0 +1,19 @@
+#version 450 core
+#include "flow_duffing.glsl"
+
+void main() {
+    int k = offset+int(gl_GlobalInvocationID.x);
+    if(k>=orbits) return;
+    float a=amplitude(k);
+    vec2 s = vec2(3.2*((float(k)+.5)/float(orbits)-.5),
+                  2.*(float(bitfieldReverse(uint(k)))/4294967296.-.5));
+    if (bifurcation) {
+        // Adjacent amplitudes should still explore both starting wells.
+        s.x = 3.2*(float(uint(k)*2654435769u)/4294967296.-.5);
+    }
+    for (int i=-warmup; i<hits; ++i) {
+        s = advance(s,a,steps,1.);
+        if (!valid(s)) return;
+        if (i>=0) points[i*orbits+k] = s;
+    }
+}

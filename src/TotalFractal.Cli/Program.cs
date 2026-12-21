@@ -20,6 +20,8 @@ internal static class Program
         try
         {
             CliArgs args = CliArgs.Parse(argv);
+            if (args.Command == "flow")
+                return FlowCommand.Run(args); // recipe validation and help run without a GL context
             if (args.Flag("help"))
             {
                 Console.WriteLine(Help.Text);
@@ -84,6 +86,11 @@ or a preset: "z2" (z^2 + c with c = 0), "z3" (z^3 + c with c = 0), "identity".
 One family per take or path; a recipe's "family": "cubic" (path --family cubic) lifts quadratic keys.
 
 Commands:
+  flow     Continuous systems with their own *.flow.json recipes (tfractal flow --help).
+           tfractal flow double-gyre --time 17 --ss 3 --out runs/gyre.png
+           tfractal flow three-body --axes x,y --mu 0.4 --out runs/binary.png
+           tfractal flow duffing --to-phase 1 --cycle --frames 180 --video runs/duffing.mp4
+
   render   One still image.
            --coeffs LIST|z2  --panel escape|coeffs|grid|orbits|ghost|slice|lyapunov|basins  --width 1920 --height 1080  --ss 1
            --view cx,cy,halfHeight (default: auto-framed for escape, 0,0,2.5 otherwise)

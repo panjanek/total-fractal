@@ -1,0 +1,16 @@
+{
+  "system": "double-gyre",
+  "plot": "ftle",
+  "parameters": { "excursion": 0.25, "amplitude": 0.1, "period": 10, "phase": 0 },
+  "to": { "phase": 1 },
+  "motion": "cycle",
+  "duration": 7,
+  "fps": 30,
+  "view": [1, 0.5, 0.5],
+  "time": 17,
+  "dt": 0.08,
+  "ss": 3,
+  "direction": "both",
+  "colormap": "ice",
+  "secondary": "ember"
+}

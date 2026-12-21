@@ -1,0 +1,27 @@
+#version 450 core
+#include "flow_duffing.glsl"
+
+void splat(int i, float w) {
+    atomicAdd(counts[i],uint(256.*w+.5));
+}
+void main() {
+    int i = offset+int(gl_GlobalInvocationID.x);
+    if (i>=orbits*hits) return;
+    vec2 s=points[i];
+    if (samplePhase>0.) {
+        s=advance(s,amplitude(i%orbits),int(ceil(samplePhase*float(steps))),samplePhase);
+        if (!valid(s)) return;
+    }
+    if (bifurcation) {
+        s = vec2(view.x+view.z*float(res.x)/float(res.y)*(2.*(float(i%orbits)+.5)/float(orbits)-1.),s.x);
+    }
+    vec2 uv = (s-view.xy)*(.5*float(res.y)/view.z)+.5*(vec2(res)-1.);
+    if (!all(greaterThanEqual(uv,vec2(0))) || any(greaterThanEqual(uv,vec2(res-1)))) return;
+    ivec2 ij=ivec2(uv);
+    int o=ij.y*res.x+ij.x;
+    vec2 w=fract(uv);
+    splat(o,(1.-w.x)*(1.-w.y));
+    splat(o+1,w.x*(1.-w.y));
+    splat(o+res.x,(1.-w.x)*w.y);
+    splat(o+res.x+1,w.x*w.y);
+}

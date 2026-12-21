@@ -1,0 +1,9 @@
+{
+  "system": "three-body",
+  "axes": "vx,vy",
+  "parameters": { "mu": 0.35, "radius": 0.055, "x": 0, "y": 0 },
+  "view": [0, 0, 1.42],
+  "time": 10,
+  "dt": 0.009,
+  "ss": 5
+}

@@ -1,0 +1,184 @@
+"""End-to-end tests for the Release CLI. Run with python tests/test_flows.py -v."""
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import unittest
+import uuid
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe"
+EXAMPLES = ROOT / "examples/flows"
+
+
+class CliTest(unittest.TestCase):
+    def setUp(self):
+        # Native processes need the same write access as the Python test runner.
+        self.work = ROOT / "runs" / f"flow-test-{uuid.uuid4().hex}"
+        self.work.mkdir(parents=True)
+        self.assertEqual(self.work.resolve().parent, ROOT / "runs")
+        self.addCleanup(shutil.rmtree, self.work)
+
+    def cli(self, *args, status=0):
+        result = subprocess.run([CLI, *args], cwd=self.work, capture_output=True,
+                                text=True, timeout=60)
+        message = result.stdout + result.stderr
+        self.assertEqual(result.returncode, status, f"{args}\n{message}")
+        return message
+
+    def image(self, name):
+        with Image.open(self.work / name) as im:
+            self.assertEqual(im.format, "PNG")
+            return im.convert("RGB")
+
+
+class Recipes(CliTest):
+    """These checks run without creating an OpenGL context."""
+
+    def test_examples(self):
+        recipes = sorted(EXAMPLES.glob("*.flow.json"))
+        self.assertTrue(recipes)
+        for recipe in recipes:
+            with self.subTest(recipe=recipe.name):
+                self.cli("flow", recipe, "--check")
+        self.assertFalse(list(self.work.iterdir()))
+
+    def test_roundtrip(self):
+        self.cli("flow", "binary", "--axes", "vx,vy", "--mu", ".35", "--to-vy", "-.1",
+                 "--duration", "1.5", "--fps", "24", "--loop", "--save-recipe", "saved.json")
+        data = json.loads((self.work / "saved.json").read_text())
+        self.assertEqual(data["system"], "three-body")
+        self.assertEqual(data["parameters"]["mu"], .35)
+        self.assertEqual(data["to"], {"vy": -.1})
+        self.assertEqual(data["motion"], "loop")
+        self.assertIn("36 frame(s)", self.cli("flow", "saved.json", "--frame", "35", "--check"))
+        self.cli("flow", "saved.json", "--frame", "36", "--check", status=2)
+        self.cli("flow", "saved.json", "--frames", "4", "--mu", ".4", "--save-recipe", "new.json")
+        updated = json.loads((self.work / "new.json").read_text())
+        self.assertNotIn("duration", updated)
+        self.assertEqual(updated["parameters"]["mu"], .4)
+
+    def test_invalid_recipe(self):
+        for bad in [{"version": 2}, {"timee": 2}, {"parameters": {"mu": .4}}, {"view": [1, 2]},
+                    {"to": {"period": -1}, "frames": 2}, {"axes": "x,y"}]:
+            with self.subTest(fields=bad):
+                (self.work / "bad.json").write_text(json.dumps({"system": "gyre", **bad}))
+                self.cli("flow", "bad.json", "--check", status=2)
+
+    def test_invalid_arguments(self):
+        for options in [
+            "gyre --dt NaN", "gyre --time -1", "gyre --to-time 5", "gyre --plot section",
+            "gyre --direction up", "gyre --view 1,1,0", "gyre --typo 1", "gyre --mu .35",
+            "three-body --axes x,x", "three-body --u 1,1,0,0 --v 2,2,0,0",
+            "three-body --mu 1", "three-body --dt .1", "three-body --to-radius .01 --frames 2",
+            "duffing --hits 1000", "duffing --dt 10", "duffing --ss 2",
+            "duffing --plot stability --discard 1", "duffing --plot stability --warmup 1",
+            "gyre --width 31 --video clip.mp4", "gyre --frames 3 --start 2 --end 1",
+        ]:
+            with self.subTest(options=options):
+                self.assertIn("error:", self.cli("flow", *options.split(), "--check", status=2))
+
+
+class Gpu(CliTest):
+    def still(self, options):
+        self.cli("flow", *options.split(), "--out", "still.png")
+        return self.image("still.png")
+
+    def test_gyre(self):
+        forward = self.still("double-gyre --direction forward --height 48 --ss 1")
+        backward = self.still("gyre --direction backward --height 48 --ss 1")
+        self.assertEqual(forward.size, (96, 48))
+        self.assertNotEqual(forward, backward)
+        self.assertIsNone(forward.getcolors(100))  # more than 100 distinct colours
+        # With zero velocity the flow derivative is the identity everywhere.
+        flat = self.still("gyre --amplitude 0 --height 48")
+        self.assertIsNotNone(flat.getcolors(1))
+        # At the origin, the steady gyre has diagonal Jacobian (-A*pi^2, A*pi^2).
+        # Sample that point exactly and predict the red channel of the monochrome ramp.
+        corner = self.still("gyre --excursion 0 --amplitude .02 --direction forward --colormap monochrome "
+                            "--view 0,0,.5 --width 33 --height 33 --time .65 --ss 1")
+        u = (.02 * math.pi**2 - .025) / (.43 - .025)
+        self.assertAlmostEqual(corner.getpixel((16, 16))[0], 255 * u*u*(3 - 2*u), delta=1)
+
+    def test_contact_and_launch_plane(self):
+        im = self.still("three-body --view 0,0,.5 --height 51 --width 101 --ss 1 --time .1")
+        # At mu=.5 the stationary primaries are at +/-.5. The midpoint is an equilibrium.
+        left, centre, right = [im.getpixel((x, 25)) for x in (25, 50, 76)]
+        self.assertGreater(left[0], left[2])
+        self.assertGreater(right[2], right[0])
+        self.assertLess(max(centre), 15)
+        base = "three-body --mu .35 --height 48 --ss 1 "
+        named = self.still(base + "--axes vx,vy")
+        self.assertEqual(named, self.still(base + "--u 0,0,1,0 --v 0,0,0,1"))
+        self.assertNotEqual(named, self.still(base + "--axes x,y"))
+
+    def test_duffing(self):
+        base = "duffing --height 64 --orbits 4096 --hits 24 "
+        section = self.still(base + "--phase 0")
+        self.assertEqual(section, self.still(base + "--phase 1"))
+        bifurcation = self.still(base + "--plot bifurcation")
+        stability = self.still("duffing --height 64 --plot stability --ss 1")
+        for im in [section, bifurcation, stability]:
+            self.assertIsNone(im.getcolors(80))
+        self.assertNotEqual(section, bifurcation)
+        self.cli("flow", "duffing", "--dt", ".5", "--orbits", "512", "--amplitude", "1e5",
+                 "--out", "bad.png", status=2)
+        self.assertFalse((self.work / "bad.png").exists())
+
+    def test_unforced_duffing(self):
+        # With positive damping and no drive almost every launch ends at (+/-1,0).
+        im = self.still("duffing --amplitude 0 --damping .4 --width 120 --height 60 "
+                        "--view 0,0,1.5 --orbits 1024 --warmup 60 --hits 4").convert("L")
+        lights = [(x, y) for y in range(im.height) for x in range(im.width) if im.getpixel((x, y)) > 30]
+        self.assertEqual({x < 60 for x, _ in lights}, {True, False})
+        for x, y in lights:
+            self.assertAlmostEqual(abs(x - 59.5), 20, delta=1)
+            self.assertAlmostEqual(y, 29.5, delta=1)
+
+    def test_cached_samples_and_cycle(self):
+        base = "duffing --height 48 --orbits 2048 --hits 16"
+        self.cli("flow", *base.split(), "--frames", "4", "--to-phase", "1", "--cycle", "--out", "cycle")
+        self.assertEqual(self.image("cycle/frame_00003.png"), self.still(base + " --phase .75"))
+        self.assertNotEqual(self.image("cycle/frame_00000.png"), self.image("cycle/frame_00003.png"))
+        self.cli("flow", *base.split(), "--frames", "2", "--to-amplitude", ".35", "--out", "new")
+        self.assertEqual(self.image("new/frame_00001.png"), self.still(base + " --amplitude .35"))
+
+    def test_range_loop_resume(self):
+        base = "gyre --height 48 --ss 1 --frames 6 --to-phase .25 --loop"
+        args = [*base.split(), "--out", "frames", "--start", "1", "--end", "5", "--every", "2"]
+        self.cli("flow", *args)
+        self.assertEqual(sorted(p.name for p in (self.work / "frames").iterdir()),
+                         ["frame_00001.png", "frame_00003.png"])
+        self.assertEqual(self.image("frames/frame_00001.png"), self.still(base + " --frame 1"))
+        self.assertEqual(self.image("frames/frame_00003.png"), self.still("gyre --height 48 --ss 1 --phase .25"))
+        self.assertIn("2 already present", self.cli("flow", *args))
+        self.assertIn("2 rendered", self.cli("flow", *args, "--overwrite"))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires ffmpeg and ffprobe")
+    def test_video_and_png(self):
+        self.cli("flow", "gyre", "--height", "48", "--frames", "6", "--fps", "24",
+                 "--every", "2", "--to-phase", ".5", "--out", "png", "--video", "clip.mp4")
+        clip = subprocess.check_output(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v",
+                                        "-show_entries", "stream=width,height,avg_frame_rate,nb_read_frames",
+                                        "-of", "json", "clip.mp4"], cwd=self.work, timeout=30)
+        video = json.loads(clip)["streams"][0]
+        self.assertEqual((video["width"], video["height"]), (96, 48))
+        self.assertEqual(video["avg_frame_rate"], "12/1")
+        self.assertEqual(int(video["nb_read_frames"]), 3)
+        self.assertEqual(len(list((self.work / "png").glob("*.png"))), 3)
+
+    def test_polynomial_frames(self):
+        # The frames and flow commands share their output loop.
+        frame = {"coeffs": [0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 2, 0], "view": [0, 0, 1.3]}
+        (self.work / "path.json").write_text(json.dumps({"frames": [frame, frame]}))
+        size = ["--width", "96", "--height", "54", "--ss", "1"]
+        self.cli("frames", "--path", "path.json", "--dissolve", "0", *size, "--out", "frames")
+        self.cli("render", "--coeffs", "z2", "--view", "0,0,1.3", *size, "--out", "z2.png")
+        self.assertEqual(self.image("frames/frame_00001.png"), self.image("z2.png"))
+
+
+if __name__ == "__main__":
+    unittest.main()
