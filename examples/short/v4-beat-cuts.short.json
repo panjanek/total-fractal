@@ -1,6 +1,13 @@
 {
   "name": "v4-beat-cuts",
   "description": "Maximum pace: a 1.5-beat hook on the dust dive, then the split neon dive from the whole shape down to the drop (6.5 beats, room for the title), a cut on every beat after the drop (6 worlds, the twins held for 2), every 2 beats for the next two bars, and two 4-beat dust dives to finish, the last leading into the hook.",
+  "title": {
+    "lines": ["STRANGE", "ATTRACTORS"],
+    "beats": [0, 8],
+    "colors": ["#ffffff", "#ffd23f"],
+    "align": "center", "x": 0.5, "y": 0.135, "width": 0.8,
+    "outline": 0.007, "halo": 0.6, "glowOpacity": 0.35
+  },
   "shots": [
     { "clip": "20-d22-julia-ab-neon-dive", "t": 7.7, "beats": 1.5 },
     { "clip": "03-d02-split-neon-dive", "t": 0.0, "beats": 6.5 },

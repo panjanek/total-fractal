@@ -9,9 +9,9 @@ to haze at thumbnail size, so the frame is rendered twice: at full size and at 1
 small one, scaled up, is mixed in with a per-pixel maximum. The lines get the small render's width and
 keep the full render's crisp detail.
 
-The title lines are fitted to one width (a short first word comes out bigger), drawn in the given
-font (a variable font's named style, e.g. Bahnschrift "Bold Condensed"), made heavier with a stroke in
-the letter colour, over a soft dark halo and a faint coloured glow.
+The title is drawn by examples/common/titles.py: lines fitted to one width (a short first word comes
+out bigger), in a variable font's named style, made heavier with a stroke in the letter colour, over a
+soft dark halo and a faint coloured glow; "align": "right" puts x at the block's right edge.
 
 Writes <out>/<name>.png (full size), <name>_1280.jpg (1280x720, under 2 MB for YouTube) and
 <name>_frame.png (the frame without the title).
@@ -24,12 +24,14 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "common"))
+import titles  # noqa: E402
+
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 TFRACTAL = os.path.join(REPO, "src", "TotalFractal.Cli", "bin", "Release", "net8.0-windows", "tfractal.exe")
-FONT_DIR = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts")
 
 DEFAULTS = {
     "size": [1920, 1080],
@@ -39,19 +41,6 @@ DEFAULTS = {
     "look": {},
     "jpegWidth": 1280,
 }
-TITLE_DEFAULTS = {
-    "font": "bahnschrift.ttf",
-    "variation": "Bold Condensed",
-    "colors": ["#ffffff", "#a8e6ff"],
-    "x": 0.034,          # left edge, fraction of the width
-    "y": 0.056,          # top of the first line, fraction of the height
-    "width": 0.41,       # every line is fitted to this width, fraction of the width
-    "gap": 0.12,         # space between lines, fraction of the line above's height
-    "embolden": 0.0028,  # stroke in the letter colour, fraction of the height
-    "halo": 0.85,        # opacity of the dark halo behind the letters
-    "glow": "#2a8cff",
-    "glowOpacity": 0.55,
-}
 
 
 def load_spec(path):
@@ -59,7 +48,7 @@ def load_spec(path):
         spec = json.load(f)
     s = dict(DEFAULTS)
     s.update(spec)
-    s["title"] = dict(TITLE_DEFAULTS, **spec.get("title", {}))
+    s["title"] = titles.style(spec.get("title"))
     s.setdefault("name", os.path.basename(path).replace(".thumb.json", ""))
     reel_path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(path)), s["reel"]))
     with open(reel_path, encoding="utf-8") as f:
@@ -114,47 +103,6 @@ def render(s, clip, idx, w, h, tmp):
     return Image.open(os.path.join(out, f"frame_{idx:05d}.png")).convert("RGB")
 
 
-def font(t, size):
-    path = t["font"] if os.path.isabs(t["font"]) else os.path.join(FONT_DIR, t["font"])
-    f = ImageFont.truetype(path, size)
-    if t.get("variation"):
-        f.set_variation_by_name(t["variation"])
-    return f
-
-
-def fit(t, text, width, stroke):
-    lo, hi = 8, 2000
-    while hi - lo > 1:
-        m = (lo + hi) // 2
-        b = font(t, m).getbbox(text, stroke_width=stroke)
-        lo, hi = (m, hi) if b[2] - b[0] <= width else (lo, m)
-    return lo
-
-
-def title(img, t):
-    W, H = img.size
-    stroke = max(1, round(t["embolden"] * H))
-    x, y, width = round(t["x"] * W), round(t["y"] * H), round(t["width"] * W)
-    mask = Image.new("L", img.size, 0)
-    fill = Image.new("RGB", img.size, 0)
-    dm, df = ImageDraw.Draw(mask), ImageDraw.Draw(fill)
-    colors = t["colors"]
-    for k, line in enumerate(t["lines"]):
-        f = font(t, fit(t, line, width, stroke))
-        b = f.getbbox(line, stroke_width=stroke)
-        pos = (x - b[0], y - b[1])
-        c = colors[min(k, len(colors) - 1)]
-        dm.text(pos, line, font=f, fill=255, stroke_width=stroke, stroke_fill=255)
-        df.text(pos, line, font=f, fill=c, stroke_width=stroke, stroke_fill=c)
-        y += round((b[3] - b[1]) * (1 + t["gap"]))
-    u = H / 720
-    halo = mask.filter(ImageFilter.MaxFilter(2 * round(3 * u) + 1)).filter(ImageFilter.GaussianBlur(10 * u))
-    out = Image.composite(Image.new("RGB", img.size, 0), img, halo.point(lambda v: round(v * t["halo"])))
-    glow = mask.filter(ImageFilter.GaussianBlur(16 * u)).point(lambda v: round(v * t["glowOpacity"]))
-    out = ImageChops.add(out, Image.composite(Image.new("RGB", img.size, t["glow"]), Image.new("RGB", img.size, 0), glow))
-    return Image.composite(fill, out, mask)
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("spec")
@@ -181,7 +129,7 @@ def main():
     os.makedirs(s["out"], exist_ok=True)
     base = os.path.join(s["out"], s["name"])
     frame.save(base + "_frame.png")
-    img = title(frame, s["title"]) if s["title"].get("lines") else frame
+    img = titles.draw(frame, s["title"]) if s["title"].get("lines") else frame
     img.save(base + ".png")
     jw = s["jpegWidth"]
     small = img.resize((jw, round(jw * H / W)), Image.LANCZOS)

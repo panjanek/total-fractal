@@ -14,6 +14,10 @@ python examples/thumbnail/make_thumbnail.py examples/thumbnail/vortex.thumb.json
 - `vortex.png`: the same at 1920x1080.
 - `vortex_frame.png`: the frame without the title.
 
+`vortex-rings.thumb.json` is a second one: the glowing ring map of `e01-halo-rings-ice` at 0:20, the
+title right-aligned in the empty top right (`"align": "right"`, `x` is then the block's right edge). Its
+glow lines are already wide, so it keeps `thick` at 1: a smaller render mixed in only blurs them.
+
 ## How the frame is made
 
 Nothing is taken from the video. The reel time `at` is mapped to the clip and frame `tfractal reel`
@@ -31,9 +35,10 @@ script says so if it is), since the video there is a blend of two clips.
 
 ## Title
 
-`title.lines` are fitted to one width (`width`, a fraction of the image width), so a shorter word
+The title is drawn by `examples/common/titles.py`, which the shorts script uses too. `title.lines` are fitted to one width (`width`, a fraction of the image width), so a shorter word
 comes out bigger. They're drawn in `font` (from the Windows font folder, or an absolute path) with an
 optional named style of a variable font (`variation`, e.g. Bahnschrift `Bold Condensed`), made
 heavier by a stroke in the letter colour (`embolden`). Behind them go a soft dark halo, which keeps
 them apart from the lines, and a faint glow in `glow`. `x` and `y` place the top-left corner as
-fractions of the image size. Each line takes its colour from `colors`.
+fractions of the image size (`align` `left`, `right` or `center` says which point of the block `x` is).
+Each line takes its colour from `colors`. `outline` adds a hard dark stroke for busy backgrounds.

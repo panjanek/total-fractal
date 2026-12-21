@@ -33,6 +33,11 @@ round(beats so far * 60 / bpm * fps), so they sit on the beat however the shots 
   "reverse"  plays the window t .. t + duration * speed backwards (a pull-out becomes a dive).
   "in"       how the shot comes in: "cut" (default), "flash" (a white flash fading over 4 frames at 30 fps)
              or "dissolve" ("frames" long, default 6 at 30 fps, centred on the cut).
+Title ("title", optional): text over the opening, drawn by examples/common/titles.py (see there for the
+style fields: font, colors, align, x, y, width, outline, halo, glow ...), with
+  "lines"    the lines of text, fitted to one width.
+  "beats"    [from, to] in beats of the short (e.g. [0, 8]: from the first frame to the drop).
+  "fadeIn", "fadeOut"  seconds (default 0: on from the first frame, gone on the cut).
 Music: the mp3 from "musicBar" bars in (default 7: 40.24 s for vortex), for the length of the shots, with a
 few-millisecond fade at each end so the loop does not click.
 """
@@ -46,6 +51,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "common"))
+import titles  # noqa: E402
+
 DEFAULTS = {
     "reel": os.path.join(HERE, "..", "reels", "vortex.reel.json"),
     "profile": "fhd30",
@@ -280,6 +288,7 @@ def make(spec_path, args):
         "-c:a", "aac", "-b:a", s["audioBitrate"], "-movflags", "+faststart", "-t", f"{dur:.4f}", video],
         stdin=subprocess.PIPE)
     written, tail = 0, []
+    title = title_track(s, W, H)
     for k, (sh, n, pre, post, idxs, path, vf) in enumerate(jobs):
         frames = read_frames(path, vf, idxs, W, H)
         if sh.get("in") == "flash":
@@ -294,6 +303,8 @@ def make(spec_path, args):
         body = frames[: len(frames) - 2 * post] if post else frames
         tail = frames[len(frames) - 2 * post:] if post else []
         for fr in body:
+            if title and title[0] <= written < title[1]:
+                fr = titles.apply(fr, title[2], title_opacity(title, written, fps))
             enc.stdin.write(np.ascontiguousarray(fr).tobytes())
             written += 1
         print(f"\r  shot {k + 1}/{len(jobs)}", end="", flush=True)
@@ -302,6 +313,27 @@ def make(spec_path, args):
     print(f"\r  wrote {video}: {written} frames ({dur:.2f} s)")
     if written != total:
         raise SystemExit(f"frame count {written} != {total}")
+
+
+def title_track(s, W, H):
+    """(first frame, end frame, layers, fade-in frames, fade-out frames) of the spec's title, or None."""
+    t = s.get("title")
+    if not t or not t.get("lines"):
+        return None
+    fps, beat = s["fps"], 60.0 / s["bpm"]
+    b0, b1 = t.get("beats", [0, 8])
+    a, b = round(b0 * beat * fps), round(b1 * beat * fps)
+    return a, b, titles.layers((W, H), t), t.get("fadeIn", 0) * fps, t.get("fadeOut", 0) * fps
+
+
+def title_opacity(title, k, fps):
+    a, b, _, fi, fo = title
+    o = 1.0
+    if fi > 0:
+        o = min(o, (k - a + 1) / fi)
+    if fo > 0:
+        o = min(o, (b - k) / fo)
+    return max(0.0, min(1.0, o))
 
 
 def board(s, jobs, cuts, path):

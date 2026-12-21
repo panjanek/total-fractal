@@ -1,0 +1,14 @@
+{
+  "reel": "../reels/vortex.reel.json",
+  "at": 20.0,
+  "fps": 60,
+  "size": [1920, 1080],
+  "thick": 1,
+  "title": {
+    "lines": ["STRANGE", "ATTRACTORS"],
+    "align": "right",
+    "x": 0.966,
+    "y": 0.045,
+    "width": 0.37
+  }
+}

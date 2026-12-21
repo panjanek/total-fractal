@@ -58,6 +58,24 @@ loop exact), `beats`, `src`, `rotate`, `speed` (whole numbers avoid judder), `re
 backwards: the dragons pull-out becomes a dive), `in` (`cut`, `flash` or `dissolve` with `frames`). The script
 prints, for every shot, where that moment is in the reel, and refuses a shot that runs off its clip.
 
+## Title
+
+A spec's `"title"` puts text over the opening, drawn like the thumbnails' (`examples/common/titles.py`).
+`v4-beat-cuts` has "STRANGE / ATTRACTORS" from the first frame to the drop (`"beats": [0, 8]`), where the
+flash takes it away:
+
+- **From the first frame.** Viewers decide in about a second whether to stay. The first frame is also
+  what the platforms offer as the cover. So the title doesn't wait for the hook to end.
+- **Gone at the drop.** It is on screen for 5.75 s, long enough to read two words several times, and
+  leaves the second half of the loop clean. When the short loops, it comes back with the hook.
+- **Upper third, centred.** The block is 80% of the width and starts 13.5% from the top. That keeps
+  it clear of the status and search bar at the top, the action buttons on the right (from about half
+  the height down), and the caption and channel block in the bottom quarter, on YouTube Shorts,
+  TikTok and Reels alike.
+- **Bahnschrift Bold Condensed.** It is emboldened, with a hard dark outline (`"outline": 0.007`) over a
+  soft halo. The footage behind it changes from bright cyan to purple to green. The second line is
+  gold (`#ffd23f`), which stands out on all three, where the thumbnails' ice blue gets lost on the cyan hook.
+
 ## From the 4K60 reel
 
 Times are in seconds, so the same compositions cut the same moments from the clips of another profile and
