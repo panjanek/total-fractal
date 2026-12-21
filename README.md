@@ -133,7 +133,7 @@ or use `--check` to validate a recipe without a GPU.
 
 `tfractal section` records crossings and extrema of long orbits in a rotating binary, triangle or
 square. It integrates on the CPU in double precision and uses the CLI's PNG and FFmpeg output.
-The [section guide](examples/sections/README.md) includes 48 animated recipes, plotting variables
+The [section guide](examples/sections/README.md) includes 48 original animated recipes, [48 physical sweeps](examples/sections/evolution/README.md), plotting variables
 and instructions to build a local gallery.
 
 ```powershell

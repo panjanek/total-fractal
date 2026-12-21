@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "Closing Gate",
+  "description": "Increase C in the equal binary. The passage between the two wells closes at 4 and the slow arcs become separate rings.",
+  "system": "binary",
+  "mu": 0.5,
+  "dimensions": 2,
+  "seed": 1,
+  "jacobi": 3.47,
+  "guard": 0.00002,
+  "event": "speed-min",
+  "axes": "x,y",
+  "color": "speed",
+  "range": [0, 1.18],
+  "palette": "lagoon",
+  "view": [-1.215, 1.215, -0.684, 0.684],
+  "width": 1280,
+  "height": 720,
+  "time": 36,
+  "step": 0.15,
+  "window": 10,
+  "frames": 180,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 14.5,
+  "size": 1.55,
+  "poster": 66,
+  "orbits": 385,
+  "launch": "section",
+  "to": {
+    "jacobi": 4.32
+  }
+}

@@ -42,7 +42,7 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
         var options = new ParallelOptions { MaxDegreeOfParallelism = workers };
         Parallel.For(0, flights.Length, options, i =>
         {
-            flights[i] = Integrate(field, frame.Jacobi, recipe.Seed + i, cuts);
+            flights[i] = Integrate(field, frame, recipe.Seed + i, cuts);
         });
         var complete = flights.Where(x => x.Complete).ToArray();
         int near = flights.Count(x => x.Encounter);
@@ -79,10 +79,11 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
         _ => (Vec.Dot(p.V, g.Acceleration(p)), 0)
     };
 
-    private Flight Integrate(Gravity g, double jacobi, int id, double[] cuts)
+    private Flight Integrate(Gravity g, FrameState frame, int id, double[] cuts)
     {
         var log = new Flight(cuts.Length);
-        State s = g.Launch(recipe, id, jacobi);
+        State s = g.Launch(recipe, id, frame);
+        double jacobi = frame.Jacobi;
         var solver = new Taylor(g);
         double t = 0;
 
@@ -181,8 +182,8 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
         return log;
     }
 
-    // Only fixed sections have a persistent cache. Movie-only controls and
-    // filters are deliberately absent from the key.
+    // Each cache entry describes one physical sample. Camera and exposure
+    // controls never take part in the key.
     public Hit[] Fixed(Gravity field, FrameState f, string? directory)
     {
         if (directory == null) return Record(field, f, [Cut(f)])[0];
@@ -203,6 +204,9 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
             r.Orbits,
             r.Initial,
             r.Launch,
+            r.Fan,
+            f.LaunchYaw,
+            f.LaunchPitch,
             r.Event,
             r.Direction,
             f.Level,

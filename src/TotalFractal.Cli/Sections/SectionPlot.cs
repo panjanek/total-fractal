@@ -114,23 +114,33 @@ internal sealed class SectionPlot
         for (int i = 0; i < tone.Length; i++) tone[i] = (byte)Math.Round(255 * (1 - Math.Exp(-i / 1024.0)));
     }
 
-    public int Draw(Hit[] hits, Gravity field, FrameState f, byte[] buffer)
+    public int Draw(IEnumerable<Exposure> samples, FrameState camera, byte[] buffer)
+    {
+        var pixels = accumulation ??= new Vector3[recipe.Width * recipe.Height];
+        Array.Clear(pixels);
+        int count = 0;
+        foreach (var sample in samples)
+            count += Accumulate(sample, camera, pixels);
+        Finish(pixels, buffer);
+        return count;
+    }
+
+    private int Accumulate(Exposure sample, FrameState camera, Vector3[] pixels)
     {
         var r = recipe;
         int w = r.Width, h = r.Height;
-        var pixels = accumulation ??= new Vector3[w * h];
-        Array.Clear(pixels);
+        var (hits, field, f, weight) = sample;
         double size = Math.Max(.78, r.Size * h / 720);
         int radius = (int)Math.Ceiling(2 * size);
         double kernelScale = 1024 / (size * size);
         double angle = Math.PI / 180;
         var basis = new Basis(field.Bodies[0].Q, Math.Cos(f.Heading * angle), Math.Sin(f.Heading * angle));
-        var (sy, cy) = Math.SinCos(f.Yaw * angle);
-        var (sp, cp) = Math.SinCos(f.Pitch * angle);
-        var (sr, cr) = Math.SinCos(f.Roll * angle);
+        var (sy, cy) = Math.SinCos(camera.Yaw * angle);
+        var (sp, cp) = Math.SinCos(camera.Pitch * angle);
+        var (sr, cr) = Math.SinCos(camera.Roll * angle);
         double unit = r.NormalizeVelocity ? f.VelocityScale(field) : 1;
         double midX = (r.View[1] + r.View[0]) / 2, midY = (r.View[3] + r.View[2]) / 2;
-        double scaleX = w * f.Zoom / (r.View[1] - r.View[0]), scaleY = h * f.Zoom / (r.View[3] - r.View[2]);
+        double scaleX = w * camera.Zoom / (r.View[1] - r.View[0]), scaleY = h * camera.Zoom / (r.View[3] - r.View[2]);
         int plotted = 0;
         for (int i = 0; i < hits.Length - lookAhead; i++)
         {
@@ -149,7 +159,7 @@ internal sealed class SectionPlot
             if (!double.IsFinite(c)) continue;
             double k = Math.Clamp(c, 0, 1) * (ramp.Length - 1);
             int j = Math.Min((int)k, ramp.Length - 2);
-            Vector3 rgb = Vector3.Lerp(ramp[j], ramp[j + 1], (float)(k - j)) * (float)f.Gain;
+            Vector3 rgb = Vector3.Lerp(ramp[j], ramp[j + 1], (float)(k - j)) * (float)(camera.Gain * weight);
             int x0 = Math.Max(0, (int)px - radius), x1 = Math.Min(w - 1, (int)px + radius);
             for (int iy = Math.Max(0, (int)py - radius); iy <= Math.Min(h - 1, (int)py + radius); iy++)
             {
@@ -163,6 +173,12 @@ internal sealed class SectionPlot
             plotted++;
         }
 
+        return plotted;
+    }
+
+    private void Finish(Vector3[] pixels, byte[] buffer)
+    {
+        int w = recipe.Width, h = recipe.Height;
         // Match ScreenshotWriter and the video sink's bottom-up BGRA layout.
         Parallel.For(0, h, row =>
         {
@@ -176,7 +192,6 @@ internal sealed class SectionPlot
                 buffer[4 * i + 3] = 255;
             }
         });
-        return plotted;
     }
 
     private byte Byte(float x) => tone[(int)Math.Min(x * 1024, tone.Length - 1)];

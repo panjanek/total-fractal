@@ -33,7 +33,31 @@ sealed class Gravity
         if (third > 0) Bodies = [.. Bodies, new(third, new Vec(.5, Math.Sqrt(.75), 0) - centre)];
     }
 
-    public State Launch(SectionRecipe r, int id, double jacobi)
+    public State Launch(SectionRecipe r, int id, FrameState f)
+    {
+        // A fan shares one starting point and Jacobi constant. Sample bin centers
+        // so a full 360 degree fan never duplicates its first direction.
+        State s = Start(r, r.Fan > 0 ? r.Seed : id, f.Jacobi);
+        int bin = id - r.Seed, count = r.Orbits;
+        if (r.Launch == "corners")
+        {
+            // Quarter turns preserve the square potential. Rotate *initial*
+            // positions and velocities, then integrate every flight separately.
+            static Vec Turn(Vec p) => new(-p.Y, p.X, p.Z);
+            for (int i = 0; i < bin % 4; i++) s = new(Turn(s.Q), Turn(s.V));
+            bin /= 4;
+            count /= 4;
+        }
+        double yaw = f.LaunchYaw + r.Fan * ((bin + .5) / count - .5);
+        if (yaw == 0 && f.LaunchPitch == 0) return s;
+        double horizontal = Math.Sqrt(s.V.X * s.V.X + s.V.Y * s.V.Y);
+        double angle = Math.Atan2(s.V.Y, s.V.X) + yaw * Math.PI / 180;
+        double tilt = Math.Atan2(s.V.Z, horizontal) + f.LaunchPitch * Math.PI / 180;
+        double speed = Math.Sqrt(s.V.Norm2), planar = speed * Math.Cos(tilt);
+        return new(s.Q, new(planar * Math.Cos(angle), planar * Math.Sin(angle), speed * Math.Sin(tilt)));
+    }
+
+    private State Start(SectionRecipe r, int id, double jacobi)
     {
         if (r.Initial is { } p)
         {

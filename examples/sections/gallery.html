@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orbital sections · Total Fractal</title>
+<title>@@TITLE@@ · Total Fractal</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0 auto;background:#080b0f;color:#f0f7ff;font:16px/1.53 "Segoe UI",sans-serif;max-width:1700px;padding:3vw 4vw 10vh}
@@ -14,6 +14,7 @@ input{color:white;margin-left:auto;max-width:100%}
 h1,h2{line-height:1.13;letter-spacing:-.03em}
 h1{font-size:clamp(46px,6.5vw,86px);margin:16px 0}
 h2{font-size:26px;margin:12px 0}
+.sweep{color:#8ce4de;margin-bottom:8px;font-variant-numeric:tabular-nums}
 p{color:#b3c2d0;max-width:76ch;margin:0 0 16px}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(445px,100%),1fr));gap:48px 25px}
 article{min-width:0}img,video{width:100%;display:block;background:black;object-fit:contain;aspect-ratio:16/9}
@@ -23,8 +24,8 @@ summary,code,pre{font:14px/1.55 Consolas,monospace}
 pre{white-space:pre-wrap;color:#b5c6e5}code{overflow-wrap:anywhere}
 </style></head>
 <body><span>Total Fractal &nbsp; / &nbsp; @@COUNT@@ studies &nbsp; / &nbsp; 720p</span>
-<h1>Orbital sections</h1>
-<p>Each point records a crossing or a turning point in the rotating frame. Play a film to follow the changing projection, sampling plane or energy. Expand the details below a film to see its axes and complete CLI recipe.</p>
+<h1>@@TITLE@@</h1>
+<p>Each point records a crossing or a turning point in the rotating frame. @@INTRO@@ Expand the details below a film to see its axes and complete CLI recipe.</p>
 @@SHORTCUTS@@
 <nav><button data-tag="all" aria-pressed="true">All</button><button data-tag="binary">Binary</button>
 <button data-tag="triangle">Triangle</button><button data-tag="square">Square</button>
@@ -49,4 +50,26 @@ for(const button of document.querySelectorAll('button')){
   }
 }
 document.addEventListener('play',e=>{for(const v of document.querySelectorAll('video'))if(v!==e.target)v.pause()},true)
+for(const link of document.querySelectorAll('.switch')){
+  const video=link.closest('article').querySelector('video')
+  link.onclick=event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return
+    event.preventDefault()
+    const time=video.currentTime, playing=!video.paused
+    const target=link.getAttribute('href')
+    link.setAttribute('href',video.getAttribute('src'))
+    link.textContent=target.startsWith('locked/')?'Moving view':'Fixed view'
+    video.poster=target.replace(/\.mp4$/,'.png')
+    video.src=target
+    // Load explicitly even when a paused clip uses preload="none".
+    if(time>0){
+      video.onloadedmetadata=()=>{
+        video.onloadedmetadata=null
+        video.currentTime=Math.min(time,video.duration)
+      }
+      video.load()
+    }
+    if(playing)video.play()
+  }
+}
 </script></body></html>

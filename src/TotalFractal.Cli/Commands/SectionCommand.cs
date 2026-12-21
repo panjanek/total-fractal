@@ -76,6 +76,7 @@ internal static class SectionCommand
         if (check || output == null && job.Video == null) return 0;
 
         var recorder = new SectionRecorder(r, workers);
+        var sweep = r.Window > 0 ? new SectionSweep(r, workers, cache) : null;
         Gravity field = r.Field(r.At(0));
         Hit[]? fixedHits = null;
         Dictionary<double, Hit[]> batch = new();
@@ -108,8 +109,10 @@ internal static class SectionCommand
         void Draw(int index, byte[] buffer)
         {
             FrameState f = r.At(index);
-            var events = Samples(index, f);
-            int plotted = plot.Draw(events, field, f, buffer);
+            IEnumerable<Exposure> events = sweep != null
+                ? sweep.At(index, still ? index + 1 : job.End!.Value)
+                : [new Exposure(Samples(index, f), field, f, 1)];
+            int plotted = plot.Draw(events, f, buffer);
             if (plotted == 0) throw new CliException($"No visible points at frame {index}. Check the event, view, time and speed cutoff.");
             if (still || (poster != null && index == r.Poster))
             {
@@ -130,8 +133,10 @@ tfractal section [FILE.section.json] [options]
 
   System   --system binary|triangle|square --dimensions 2|3 --mu .02 --third .3333333333333333
            --jacobi 3.235 --time 12000 --step .13 --guard .000005 --tolerance .000001
-           --seed 100 --orbits 1 --launch section|volume --workers N
-           or --initial x,y,z,dx,dy,dz (one position and velocity direction)
+           --seed 100 --orbits 1 --launch section|volume|corners --workers N
+           --launch-yaw DEG --launch-pitch DEG --fan DEG (spread one launch over N orbits)
+           --initial x,y,z,dx,dy,dz (one position and velocity direction)
+           corners replicates the initial fan around a square. Use a multiple of four orbits.
   Event    --event x|y|z --level 0 --direction both|up|down
            or x-max|x-min|y-max|y-min|z-max|z-min|speed-max|speed-min|radius-max|radius-min|periapsis|apoapsis
            --heading DEGREES for x extrema. --max-speed V filters events.
@@ -142,9 +147,11 @@ tfractal section [FILE.section.json] [options]
            --yaw 0 --pitch 0 --roll 0 --rock 0 --depth-center 0 --depth-scale 1 --zoom 1
   Motion   --frames N or --duration SECONDS --fps 30 --motion linear|cycle|loop|ease
            --to-level etc. Animate level, heading, jacobi, mu, third, max-speed, yaw, pitch, roll, zoom, gain.
+           --to-launch-yaw DEG --to-launch-pitch DEG rotate the initial velocity at fixed speed.
+           --window N average nearby simulated clouds within N frames at the current camera (default 0).
   Output   --width 1280 --height 720 --out FILE.png [--frame N] or --out DIR and/or --video FILE.mp4
            --poster FILE.png [--poster-frame N] --start N --end N --every N --overwrite --crf 16
-           --ffmpeg PATH --codec libx264 --cache DIR (fixed events) --check --save-recipe FILE.section.json
+           --ffmpeg PATH --codec libx264 --cache DIR (fixed or windowed events) --check --save-recipe FILE.section.json
 See examples/sections for recipes and projection conventions.
 """;
 }

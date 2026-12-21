@@ -1,5 +1,7 @@
 # Gravitational Poincaré sections
 
+The [evolution catalogue](evolution/README.md) pairs every original plot with a second recipe that changes the dynamics. It includes a comparison at a fixed camera angle, advice on selecting a parameter and the exact range used in each film.
+
 Run from the repository root using the Release CLI. The renderer is native C# and needs no OpenGL context. FFmpeg is needed for MP4. Python is optional for batching and the offline index.
 
 ```powershell
@@ -46,6 +48,8 @@ For x extrema, `heading` rotates the measured coordinate in the orbital plane by
 | azimuth, bearing, inclination, vzRatio | Local position angle, horizontal velocity angle, velocity elevation in radians and dz/speed |
 
 ### Picture and motion
+
+The [physical sweep guide](evolution/README.md) describes the additional launch controls, quarter-turn fans and optional temporal smoothing. These options work in ordinary section recipes as well.
 
 - `view` gives left, right, bottom and top axis limits. Each axis fills its screen dimension. Choose a matching aspect ratio when physical proportions matter. The depth coordinate is offset by `depthCenter` and multiplied by `depthScale`. The camera rotates about the view center. `normalizeVelocity` scales both binary x-cut velocity axes by the inverse of the allowed speed at (level, 0).
 - `palette` selects prism, lagoon, aqua, rose, ice, orchid or white. `range` gives the color bounds, which may be reversed. `size` controls dot radius relative to 720p. `gain` changes the exposure before highlight compression.
