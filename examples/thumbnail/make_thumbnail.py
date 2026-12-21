@@ -16,6 +16,8 @@ soft dark halo and a faint coloured glow; "align": "right" puts x at the block's
 Instead of "at", "clip" (a reel clip, e.g. "04-e01-halo-rings-ice") and "t" (seconds into it, as in the
 shorts specs) pick the frame directly. "rotate": "cw" or "ccw" turns the rendered frame upright, as the
 shorts show landscape takes, for a 9:16 cover; the title is then placed on the upright image.
+"viewShift": [dcx, dcy, k] scales the view by k and moves its centre by dcx, dcy times its half-height, in a
+copy of the bake (every frame, since the renderer smooths the camera), to make room for the title.
 
 Writes <out>/<name>.png (full size), <name>_<jpegWidth>.jpg (1280 wide for a landscape image, full size
 for an upright one; under 2 MB) and <name>_frame.png (the frame without the title).

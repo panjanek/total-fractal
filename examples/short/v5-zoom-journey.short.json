@@ -1,6 +1,6 @@
 {
   "name": "v5-zoom-journey",
-  "description": "One long journey inward: after the hook (flame dive) and the slowly zooming ember ghost under the title, every shot after the drop moves into the picture (the dragons pull-out runs backwards), joined by 6-frame dissolves so the dives read as one continuous fall; basins and an orbit walk are a short breath in the middle. Ends on the flame dive leading into the hook.",
+  "description": "One long journey inward: after the hook (flame dive) and the slowly zooming ember ghost (room for a title), every shot after the drop moves into the picture (the dragons pull-out runs backwards), joined by 6-frame dissolves so the dives read as one continuous fall; basins and an orbit walk are a short breath in the middle. Ends on the flame dive leading into the hook.",
   "shots": [
     { "clip": "13-d06-flame-neon-dive", "t": 3.6, "beats": 1 },
     { "clip": "25-g02-ghost-dying-ember-zoom", "t": 19, "speed": 2, "beats": 7 },

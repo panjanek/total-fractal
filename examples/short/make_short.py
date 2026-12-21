@@ -26,7 +26,8 @@ their length in seconds).
 
 Timing: every shot lasts "beats" beats of the music (fractions allowed); the cuts land on
 round(beats so far * 60 / bpm * fps), so they sit on the beat however the shots are split.
-  "t"        the time in the clip (seconds; the clip's 8-frame handles included) where the shot starts.
+  "t"        the time in the clip (seconds; the clip's cross-fade handles included, 8 frames at 30 fps and
+             15 at 60) where the shot starts.
   "end"      instead of "t": where it ends (the clip time just after its last frame). A last shot with
              "end" equal to the hook's "t" leads exactly into the hook, so the platform's loop has no seam.
   "speed"    steps through the clip faster (2 = every other frame); keep it whole to avoid judder.

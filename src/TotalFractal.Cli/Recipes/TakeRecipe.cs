@@ -29,7 +29,7 @@ public sealed class TakeRecipe
     [Description("Optional free text.")]
     public string? Description { get; set; }
 
-    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like), 'orbits' (point cloud of many orbits, strange attractors), 'slice' (a plane of maps through the frame's coefficients: escape time outside, stability inside, like the Mandelbrot set) or 'lyapunov' (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), 'ghost' (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape), 'basins' (every start point coloured by the attractor its orbit settles on: attracting cycles, the strange attractor, or escape).")]
+    [Description("How each frame is drawn: 'escape' (escape-time view of the map, Julia-like), 'orbits' (point cloud of many orbits, strange attractors), 'slice' (a plane of maps through the frame's coefficients: escape time outside, stability inside, like the Mandelbrot set), 'lyapunov' (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), 'ghost' (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape) or 'basins' (every start point coloured by the attractor its orbit settles on: attracting cycles, the strange attractor, or escape).")]
     [SchemaEnum("escape", "orbits", "slice", "lyapunov", "ghost", "basins")] // the registered view modes (Modes.ViewModes)
     public string Mode { get; set; } = "";
 
@@ -47,7 +47,7 @@ public sealed class TakeRecipe
     [JsonConverter(typeof(NumberOrStringConverter))]
     public string Aspect { get; set; } = "16:9";
 
-    [Description("Motion seed: waypoint search (escape keyframes) or random walks (orbits). The orbit sampling seed is render.rngSeed.")]
+    [Description("Motion seed: waypoint search (escape keyframes) or random walks (walk and tour, in every mode that has them). The orbit sampling seed is render.rngSeed.")]
     public int Seed { get; set; } = 1;
 
     [Description("How the coefficients move.")]
@@ -59,7 +59,7 @@ public sealed class TakeRecipe
     [Description("Colours and tone. Changing these never re-bakes.")]
     public LookSpec Look { get; set; } = new();
 
-    [Description("Mode settings that are not quality: iterations (escape), orbit sampling (orbits). Resolution, supersampling and points per pixel come from the profile.")]
+    [Description("Mode settings that are not quality: iteration limits (escape, slice, lyapunov, basins, ghost), orbit sampling (orbits, ghost). Resolution, supersampling and points per pixel come from the profile.")]
     public RenderSpec Render { get; set; } = new();
 
     [Description("slice and lyapunov: the plane of maps each frame shows. Default: coefficients a1 and a7 through the frame's map.")]
@@ -75,7 +75,7 @@ public sealed class TakeRecipe
 [Description("How the coefficients move. Fields not used by the chosen type are rejected.")]
 public sealed class MotionSpec
 {
-    [Description("escape: 'keyframes' (spline through keys), 'curve' (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid), 'static' or 'morph' (z^2 + c turning into z^3 + c with a fixed point of one multiplier, so the Julia set keeps its shape; also slice and lyapunov). orbits: 'walk' (random walk around one attractor), 'loop' (seamless circle), 'tour' (one walk per key joined by cross-dissolves), 'curve' or 'static'.")]
+    [Description("escape: 'keyframes' (spline through keys), 'curve' (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid), 'static' or 'morph' (z^2 + c turning into z^3 + c with a fixed point of one multiplier, so the Julia set keeps its shape; also slice and lyapunov). orbits: 'walk' (random walk around one attractor), 'loop' (seamless circle), 'tour' (one walk per key joined by cross-dissolves), 'curve' or 'static'. ghost: the orbit types. slice, lyapunov: 'keyframes', the orbit types and 'morph'. basins: 'keyframes' and the orbit types.")]
     [SchemaEnum("keyframes", "curve", "static", "walk", "loop", "tour", "morph")]
     public string Type { get; set; } = "";
 
@@ -276,7 +276,7 @@ public sealed class CameraKey
 [Description("Colours and tone (render-time only).")]
 public sealed class LookSpec
 {
-    [Description("Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon (basins default: the strange attractor's basin), ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
+    [Description("Colour map: magma (escape and slice default), inferno, ice (orbits, ghost and lyapunov default), ember, neon (basins default: the strange attractor's basin), ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\"keys\": [[t, \"name\"], ...]}: cross-fades between keys with different maps.")]
     [SchemaEnum("magma", "inferno", "ice", "ember", "neon", "ink", "viridis", "gradient", "monochrome", "classic", "spectral")]
     public PaletteSpec? Palette { get; set; }
 

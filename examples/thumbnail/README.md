@@ -2,7 +2,7 @@
 
 A video thumbnail from one frame of a reel, re-rendered so its lines read at thumbnail size, with a title.
 
-```
+```powershell
 python examples/thumbnail/make_thumbnail.py examples/thumbnail/vortex.thumb.json
 ```
 
@@ -32,24 +32,33 @@ Instagram's profile grid shows.
 ## How the frame is made
 
 Nothing is taken from the video. The reel time `at` is mapped to the clip and frame `tfractal reel`
-cut there (at the spec's `fps`, so `60` picks the `_60fps` clips of a 4k60 reel), and that frame is
-rendered again from the clip's bake with `tfractal take --frozen`. Only the look changes:
+cut there (at the spec's `fps`, so `60` picks the `_60fps` clips of a 4k60 reel), or `clip` and `t`
+name the clip frame directly. That frame is rendered again from the clip's bake with
+`tfractal take --frozen`, at `ss` 2 and `ppp` 512 by default (a still can afford more than a video
+frame). Only the look and, where asked, the framing change:
 
 - `look` overrides the recipe's look. For orbits, `exposureScale` below 1 brightens (it divides the
   density), and `gamma` below 1 lifts the faint sheets. Here `0.5` and `0.7`.
 - `thick`: the frame is also rendered at 1/`thick` of the size, scaled up and mixed in with a
   per-pixel maximum. Lines come out about `thick` times wider while the full-size render keeps the
   fine detail. At 1/3 the attractor still reads as lines at 168x94, the smallest size YouTube shows.
+- `rotate` (`cw` or `ccw`) turns the frame upright for a 9:16 cover, as the shorts show it.
+- `viewShift` `[dcx, dcy, k]` scales the view by k and moves its centre by dcx, dcy times its
+  half-height, in a copy of the bake.
+
+Outputs are `<name>.png`, `<name>_frame.png` and a JPEG under 2 MB: 1280 wide for a 16:9 image
+(`<name>_1280.jpg`), full size for an upright one (`<name>_1080.jpg`).
 
 A frame takes well under a second per render. The reel time should not be inside a cross-fade (the
 script says so if it is), since the video there is a blend of two clips.
 
 ## Title
 
-The title is drawn by `examples/common/titles.py`, which the shorts script uses too. `title.lines` are fitted to one width (`width`, a fraction of the image width), so a shorter word
-comes out bigger. They're drawn in `font` (from the Windows font folder, or an absolute path) with an
-optional named style of a variable font (`variation`, e.g. Bahnschrift `Bold Condensed`), made
-heavier by a stroke in the letter colour (`embolden`). Behind them go a soft dark halo, which keeps
-them apart from the lines, and a faint glow in `glow`. `x` and `y` place the top-left corner as
-fractions of the image size (`align` `left`, `right` or `center` says which point of the block `x` is).
-Each line takes its colour from `colors`. `outline` adds a hard dark stroke for busy backgrounds.
+The title is drawn by `examples/common/titles.py`, which the shorts script uses too. `title.lines` are
+fitted to one width (`width`, a fraction of the image width), so a shorter word comes out bigger.
+They're drawn in `font` (from the Windows font folder, or an absolute path) with an optional named style
+of a variable font (`variation`, e.g. Bahnschrift `Bold Condensed`), made heavier by a stroke in the
+letter colour (`embolden`). Behind them go a soft dark halo, which keeps them apart from the lines, and
+a faint glow in `glow`. `x` and `y` place the top-left corner as fractions of the image size (`align`
+`left`, `right` or `center` says which point of the block `x` is). Each line takes its colour from
+`colors`. `outline` adds a hard dark stroke for busy backgrounds.

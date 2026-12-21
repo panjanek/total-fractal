@@ -22,12 +22,12 @@
       },
       "ss": {
         "type": "integer",
-        "description": "escape: supersampling per axis (1..8).",
+        "description": "escape, slice, lyapunov, basins: supersampling per axis (1..8); the cost grows with its square.",
         "default": 2
       },
       "ppp": {
         "type": "number",
-        "description": "orbits: plotted points per output pixel (grain).",
+        "description": "orbits, ghost: plotted points per output pixel (grain falls as 1/sqrt(ppp)).",
         "default": 64
       },
       "codec": {

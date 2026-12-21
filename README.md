@@ -1,5 +1,8 @@
 # Total fractal
-Generalized quadratic fractal explorer.
+Explorer and video renderer for generalized quadratic and cubic maps of the plane: their escape-time sets,
+strange attractors, parameter planes and basins of attraction. A WPF explorer for quadratic maps, and a
+command-line renderer (`tfractal`) that searches the coefficient space, bakes animated takes from recipes
+and cuts them into music videos.
 
 The 12 coefficients a1..a12 define the general 2-D quadratic map
 
@@ -58,6 +61,25 @@ Build: `dotnet build src/TotalFractal.sln -c Release`. The CLI lands in
 `src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe` (or use
 `dotnet run --project src/TotalFractal.Cli -c Release -- <command> ...`).
 
+Requirements: Windows with the .NET 8 SDK, and a GPU with OpenGL 4.5 (everything renders in compute
+shaders, offscreen). Videos need ffmpeg on the PATH (or `--ffmpeg`). The Python tools under `examples/short`
+and `examples/thumbnail` need Python 3 with numpy and Pillow.
+
+## Examples (`examples/`)
+
+| Folder | What it holds |
+|---|---|
+| `takes/` | 40 short recipes, one or two features each ([list](#recipes-one-file-per-camera-take)), with `profiles.json` and the JSON schemas that `tfractal recipe schema` writes |
+| `takes-v2/` | the 28-take showcase that the reel is cut from |
+| `drops/` | 15 five-second fast zooms for drops and culminations |
+| `reels/` | `vortex.reel.json` (the showcase cut to music), its profiles (`draft720`, `fhd30`, `4k60`) and a reel-only take variant ([Reels](#reels-takes-cut-to-music)) |
+| `short/` | 9:16 shorts cut from a reel's clips, in Python ([README](examples/short/README.md)) |
+| `thumbnail/` | video thumbnails and covers re-rendered from a reel's bakes, in Python ([README](examples/thumbnail/README.md)) |
+| `common/` | `titles.py`: the title drawing that the shorts and thumbnails share |
+
+Only recipes, specs and scripts are kept in the repo. Bakes, frames and videos go next to the recipe or to
+a reel's work folder, which are git-ignored or outside the repo.
+
 ## Making a video from the command line
 
 ```powershell
@@ -75,7 +97,8 @@ tfractal frames --path runs/p1/path.json --width 3840 --height 2160 --ss 3 --out
 ```
 
 `tfractal help` lists every command and option. For a final video made of several scenes, describe
-each scene as a recipe instead (see [Recipes](#recipes-one-file-per-camera-take) below). Other commands: `render` (one still of any panel,
+each scene as a recipe instead (see [Recipes](#recipes-one-file-per-camera-take) below), and cut the takes to
+music with a [reel](#reels-takes-cut-to-music). Other commands: `render` (one still of any panel,
 auto-framed by default), `score` (rate coefficient sets you found in the GUI and get a `--view` for
 them), `bench` (render timings).
 
@@ -790,7 +813,7 @@ An orbit curve, for example a small circle in a1/a7 around an attractor:
 A reel (`*.reel.json`) lists takes in order, each with a length in bars of a piece of music, and joins
 them into one video with the music as its soundtrack:
 
-```bash
+```powershell
 tfractal reel examples/reels/vortex.reel.json --profile draft720 --check   # print the timeline only
 tfractal reel examples/reels/vortex.reel.json --profile draft720           # render the clips and join them
 tfractal reel examples/reels/vortex.reel.json --profile final
@@ -826,6 +849,8 @@ tfractal reel examples/reels/vortex.reel.json --profile final
   rendered there (`NN-name.bake.json`, `NN-name_<profile>.mp4`). Bakes and clips that are up to date (same
   stretched recipe, same profile) are reused, so changing one take re-renders only that one; `--rebake` and
   `--rerender` force them. The reel video is `<name>_<profile>.mp4` in the work folder (or `--video`).
+- **Other fields:** `fps` (30) and `aspect` (`"16:9"`) apply to every take and replace the takes' own;
+  `music.beatsPerBar` (4) and `music.offset` set the bar grid; `name` names the video.
 - **Profiles** come from `profiles.json` next to the reel (or `--profiles`), with the same overrides as
   `take`. `examples/reels/profiles.json` has `draft720`: 1280x720, ss 1, 16 points per pixel, iterations
   x0.4; `fhd30`: 1920x1080 at the reel's 30 fps, ss 4, 128 points per pixel, full iterations, crf 14 (`vortex`
@@ -833,18 +858,39 @@ tfractal reel examples/reels/vortex.reel.json --profile final
   basins 2, join 2; 576 MB); and
   `4k60`: 3840x2160 at 60 fps, ss 3, 64 points per pixel, full iterations, crf 12 (the clips are
   encoded twice, once on their own and once in the join). A profile whose `fps` differs from the reel's
-  keeps the same cuts and has work files of its own (`NN-name_60fps.*`). For `vortex` at `4k60`, 10 frames
-  timed in the middle of each take came to about 8 h of rendering on one GPU (2.1 s a frame on average;
-  Lyapunov l01 12 s, orbit and ghost walks 5-7 s, escape halos 0.1-0.2 s), plus about 15 min for the join.
+  keeps the same cuts and has work files of its own (`NN-name_60fps.*`). `vortex` at `4k60` took 9 h 45 min
+  on a GPU shared with other work (12,891 frames, 4.2 GB). Per frame: ghost g01 18 s, Lyapunov l01 11 s,
+  orbit walk o02 6.4 s, slices and Lyapunov l02 4-5 s, down to 0.25-0.4 s for the d22 drop and basins b03.
+  The join took 9 min. Ten frames timed in the middle of each take had predicted 8 h; the ghosts cost more
+  than their sample.
+- **Walks differ between rates.** Cross-fade handles are rounded per rate (8 frames at 30 fps, 15 at 60), so a
+  clip, and with it the stretch, differs a little between rates (l02: x1.05 at 30 fps, x1.042 at 60). A random
+  walk at a slightly different speed takes another path after about half a second. Turns, zooms, curves and
+  keyframes barely change. So the `4k60` walks are not the same footage as the `fhd30` ones.
 
 To find a song's tempo and bar lines, look for the tempo whose beat grid collects the most onset energy
 over the whole song, then check that the song's section changes (jumps in loudness) fall on bar lines.
 The phase of such a grid holds still over the song only at the right tempo: for `vortex` that was 83.5
 BPM, not 84, which would drift 0.6 s by the middle.
 
-`examples/reels/vortex.reel.json` cuts the 28-take showcase and six drops from `examples/drops` (25 slots)
-to 'Vortex' by Mehul Choudhary (214.8 s, a free piece; not in the repo). Its bars are 8 beats (5.75 s):
+`examples/reels/vortex.reel.json` cuts 18 takes of the showcase, six drops from `examples/drops` and a zooming
+variant of the dying ghost (25 slots) to 'Vortex' by Mehul Choudhary (214.8 s, a free piece; not in the
+repo). Its bars are 8 beats (5.75 s):
 - one-bar takes in the intro;
 - two-bar walks in the quiet break (bars 16-19);
 - drops on the strong bar lines: bars 2 and 5, bars 14-15, and the two culminations at bars 24 and 28;
 - the dying ghost, slowly zooming in, from bar 32 to the end (a variant in `examples/reels/takes/`).
+
+## Shorts and thumbnails
+
+Two Python tools work from a reel's work folder:
+- `examples/short/make_short.py` cuts 9:16 shorts (1080x1920, about 29 s) from the reel's clips: whole frames
+  turned a quarter, cuts on the beat, a stretch of the song, an optional title over the opening, and a last
+  shot that leads into the first so the loop has no seam. It works from the `fhd30` or the `4k60` clips. See
+  [examples/short](examples/short/README.md).
+- `examples/thumbnail/make_thumbnail.py` re-renders one frame of a reel from its clip's bake
+  (`tfractal take --frozen`) with a brighter look and thicker lines, and adds a title: a 16:9 video
+  thumbnail, or a 9:16 cover turned upright. See [examples/thumbnail](examples/thumbnail/README.md).
+
+Both draw titles with `examples/common/titles.py`: Bahnschrift Bold Condensed, lines fitted to one width, over
+a dark halo with an optional outline and a faint glow.

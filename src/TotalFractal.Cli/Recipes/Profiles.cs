@@ -15,10 +15,10 @@ public sealed class RenderProfile
     [Description("Output height; default width / take aspect.")]
     public int? Height { get; set; }
 
-    [Description("escape: supersampling per axis (1..8).")]
+    [Description("escape, slice, lyapunov, basins: supersampling per axis (1..8); the cost grows with its square.")]
     public int Ss { get; set; } = 2;
 
-    [Description("orbits: plotted points per output pixel (grain).")]
+    [Description("orbits, ghost: plotted points per output pixel (grain falls as 1/sqrt(ppp)).")]
     public float Ppp { get; set; } = 64;
 
     [Description("Video encoder: libx264 or libx265.")]

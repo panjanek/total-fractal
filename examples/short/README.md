@@ -1,9 +1,9 @@
 # Vertical shorts from the vortex reel
 
 Five 9:16 cuts (1080x1920, 28.7 s) for YouTube Shorts, Instagram Reels and TikTok, made only from the clips
-`tfractal reel examples/reels/vortex.reel.json --profile fhd30` left in its work folder. Nothing in the C# is
-involved: `make_short.py` (Python with numpy and Pillow, plus ffmpeg) cuts, turns and joins the clips and lays
-the music under them.
+`tfractal reel examples/reels/vortex.reel.json` left in its work folder: the `fhd30` clips by default, or the
+`4k60` ones ([below](#from-the-4k60-reel)). Nothing in the C# is involved: `make_short.py` (Python with numpy
+and Pillow, plus ffmpeg) cuts, turns and joins the clips and lays the music under them.
 
 ```powershell
 python examples/short/make_short.py examples/short/v1-drop-dive.short.json
@@ -11,8 +11,8 @@ python examples/short/make_short.py examples/short/v1-drop-dive.short.json --sca
 python examples/short/make_short.py examples/short/v1-drop-dive.short.json --board-only   # storyboard only
 ```
 
-The video and a storyboard (`<name>_board.jpg`, the middle frame of every shot) go to
-`D:\tmp\total-fractal-files\reels\vortex\short`.
+The video and a storyboard (`<name>_board.jpg`, the middle frame of every shot) go to `short` in the reel's
+work folder, here `D:\tmp\total-fractal-files\reels\vortex\short` (or `--out`).
 
 ## How a shot becomes vertical
 
@@ -37,32 +37,34 @@ The music runs from bar 7 of the song (40.24 s) for 40 beats (5 bars of 8, 28.7 
 from 43 s), the drop on beat 8 (45.99 s in the song, 5.73 s into the short), then four loud bars to the end of
 the phrase at 68.98 s. Every cut lands on a beat.
 
-All five share a shape that suits shorts: a one-beat hook of the most dynamic picture first, then dark orbit or
-ghost shots under the title until the drop, a hard cut with a white flash on the drop, a montage of every mode
-(Lyapunov, orbits and ghosts, escape, basins, slices), and a last shot that leads straight into the hook, so the
-platform's loop has no seam.
+All five share a shape that suits shorts: a short hook of the most dynamic picture first (one beat, 1.5 in v4),
+then calmer shots until the drop, with room for a title (dark orbit or ghost shots; v4 dives through a split
+slice instead), a hard cut with a white flash on the drop, a montage of every mode (Lyapunov, orbits and ghosts,
+escape, basins, slices), and a last shot that leads straight into the hook, so the platform's loop has no seam.
 
 | Version | Hook | Pace after the drop | Character |
 |---|---|---|---|
 | `v1-drop-dive` | neon dust dive | 2-4 beats | the all-round cut |
 | `v2-lyapunov-led` | Lyapunov flame zoom | 4 beats | calmer, every world readable |
-| `v3-attractors` | rainbow orbit walk at 3x | 2 beats, mostly orbits/ghosts | matches the title |
-| `v4-beat-cuts` | neon dust dive, 1.5 beats, then the split neon dive down to the drop | 1 beat (6 worlds), then 2 | 17 worlds, highest energy |
+| `v3-attractors` | rainbow orbit walk at 3x | 2 beats, mostly orbits/ghosts | suits a "Strange Attractors" title |
+| `v4-beat-cuts` | neon dust dive, 1.5 beats, then the split neon dive down to the drop | 1 beat (6 worlds), then 2 | 18 worlds, highest energy; the only one with a title |
 | `v5-zoom-journey` | flame dive | 4 beats, 6-frame dissolves | one continuous fall inward |
 
 ## Shot fields
 
-`clip` (the work-folder stem, `NN-name`), `t` (seconds into the clip, its 8-frame handles included) or `end`
-(where the shot stops instead: the last shot of every version has `end` equal to the hook's `t`, which makes the
-loop exact), `beats`, `src`, `rotate`, `speed` (whole numbers avoid judder), `reverse` (plays the window
-backwards: the dragons pull-out becomes a dive), `in` (`cut`, `flash` or `dissolve` with `frames`). The script
-prints, for every shot, where that moment is in the reel, and refuses a shot that runs off its clip.
+`clip` (the work-folder stem, `NN-name`), `t` (seconds into the clip, its cross-fade handles included: 8 frames
+at 30 fps, 15 at 60) or `end` (where the shot stops instead: the last shot of every version has `end` equal to
+the hook's `t`, which makes the loop exact), `beats`, `src`, `rotate`, `speed` (whole numbers avoid judder),
+`reverse` (plays the window backwards: the dragons pull-out becomes a dive), `in` (`cut`, `flash` or `dissolve`
+with `frames`). The script prints, for every shot, where that moment is in the reel, and refuses a shot that
+runs off its clip.
 
 ## Title
 
 A spec's `"title"` puts text over the opening, drawn like the thumbnails' (`examples/common/titles.py`).
 `v4-beat-cuts` has "STRANGE / ATTRACTORS" from the first frame to the drop (`"beats": [0, 8]`), where the
-flash takes it away:
+flash takes it away. `"fadeIn"` and `"fadeOut"` (seconds, default 0) soften either end; the style fields
+(`colors`, `align`, `x`, `y`, `width`, `outline`, `halo`, ...) are `titles.py`'s, as in the thumbnails.
 
 - **From the first frame.** Viewers decide in about a second whether to stay. The first frame is also
   what the platforms offer as the cover. So the title doesn't wait for the hook to end.
@@ -90,4 +92,5 @@ short, so `"src": "portrait"` takes it from the reel clip (marked `band*` in the
 down. Flashes and dissolves keep their length in seconds (a flash is 8 frames at 60 fps). Outputs carry the
 profile, e.g. `v4-beat-cuts_4k60.mp4` and `v4-beat-cuts_4k60_board.jpg`, next to the 1080p cuts.
 
-`v4-beat-cuts_4k60.mp4` (the reworked v4, 117 MB) took 2 min 22 s to cut from the 4K clips.
+`v4-beat-cuts_4k60.mp4` (the reworked v4 with its title, about 115 MB) took 2 min 22 s to cut from the 4K
+clips, measured before the title was added.

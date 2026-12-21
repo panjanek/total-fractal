@@ -28,7 +28,7 @@
         "ghost",
         "basins"
       ],
-      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set) or \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), \u0027ghost\u0027 (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape), \u0027basins\u0027 (every start point coloured by the attractor its orbit settles on: attracting cycles, the strange attractor, or escape)."
+      "description": "How each frame is drawn: \u0027escape\u0027 (escape-time view of the map, Julia-like), \u0027orbits\u0027 (point cloud of many orbits, strange attractors), \u0027slice\u0027 (a plane of maps through the frame\u0027s coefficients: escape time outside, stability inside, like the Mandelbrot set), \u0027lyapunov\u0027 (the same plane coloured by the Lyapunov exponent: chaotic, stable or escaping), \u0027ghost\u0027 (a strange attractor pushed just past its crisis: the density of orbits that linger on its ghost before they escape) or \u0027basins\u0027 (every start point coloured by the attractor its orbit settles on: attracting cycles, the strange attractor, or escape)."
     },
     "family": {
       "type": "string",
@@ -64,7 +64,7 @@
     },
     "seed": {
       "type": "integer",
-      "description": "Motion seed: waypoint search (escape keyframes) or random walks (orbits). The orbit sampling seed is render.rngSeed.",
+      "description": "Motion seed: waypoint search (escape keyframes) or random walks (walk and tour, in every mode that has them). The orbit sampling seed is render.rngSeed.",
       "default": 1
     },
     "motion": {
@@ -81,7 +81,7 @@
             "tour",
             "morph"
           ],
-          "description": "escape: \u0027keyframes\u0027 (spline through keys), \u0027curve\u0027 (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid), \u0027static\u0027 or \u0027morph\u0027 (z^2 \u002B c turning into z^3 \u002B c with a fixed point of one multiplier, so the Julia set keeps its shape; also slice and lyapunov). orbits: \u0027walk\u0027 (random walk around one attractor), \u0027loop\u0027 (seamless circle), \u0027tour\u0027 (one walk per key joined by cross-dissolves), \u0027curve\u0027 or \u0027static\u0027."
+          "description": "escape: \u0027keyframes\u0027 (spline through keys), \u0027curve\u0027 (a shape traced in two coefficients, e.g. Julia c along the Mandelbrot cardioid), \u0027static\u0027 or \u0027morph\u0027 (z^2 \u002B c turning into z^3 \u002B c with a fixed point of one multiplier, so the Julia set keeps its shape; also slice and lyapunov). orbits: \u0027walk\u0027 (random walk around one attractor), \u0027loop\u0027 (seamless circle), \u0027tour\u0027 (one walk per key joined by cross-dissolves), \u0027curve\u0027 or \u0027static\u0027. ghost: the orbit types. slice, lyapunov: \u0027keyframes\u0027, the orbit types and \u0027morph\u0027. basins: \u0027keyframes\u0027 and the orbit types."
         },
         "candidates": {
           "type": "string",
@@ -1004,7 +1004,7 @@
               }
             }
           ],
-          "description": "Colour map: magma (escape default), inferno, ice (orbits and ghost default), ember, neon (basins default: the strange attractor\u0027s basin), ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
+          "description": "Colour map: magma (escape and slice default), inferno, ice (orbits, ghost and lyapunov default), ember, neon (basins default: the strange attractor\u0027s basin), ink, viridis, gradient, monochrome, classic, spectral (orbits colorBy speed/stretch default). Or {\u0022keys\u0022: [[t, \u0022name\u0022], ...]}: cross-fades between keys with different maps."
         },
         "colorScale": {
           "anyOf": [
@@ -1347,7 +1347,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Mode settings that are not quality: iterations (escape), orbit sampling (orbits). Resolution, supersampling and points per pixel come from the profile."
+      "description": "Mode settings that are not quality: iteration limits (escape, slice, lyapunov, basins, ghost), orbit sampling (orbits, ghost). Resolution, supersampling and points per pixel come from the profile."
     },
     "plane": {
       "type": "object",

@@ -1,6 +1,6 @@
 {
   "name": "v1-drop-dive",
-  "description": "Hook on the peak of the neon dust dive (1 beat); two dark orbit/ghost shots carry the title through the build; the drop lands on the portrait twins dive with a flash; then a 2-4 beat montage of every mode, and the last shot is the same dive leading into the hook, so the loop is seamless.",
+  "description": "Hook on the peak of the neon dust dive (1 beat); two dark orbit/ghost shots through the build leave room for a title; the drop lands on the portrait twins dive with a flash; then a 2-4 beat montage of every mode, and the last shot is the same dive leading into the hook, so the loop is seamless.",
   "shots": [
     { "clip": "20-d22-julia-ab-neon-dive", "t": 7.4, "beats": 1 },
     { "clip": "14-o02-walk-direction", "t": 0, "speed": 2, "beats": 3 },
