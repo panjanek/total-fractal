@@ -4,7 +4,7 @@ strange attractors, parameter planes and basins of attraction. A WPF explorer fo
 command-line renderer (`tfractal`) that searches the coefficient space, bakes animated takes from recipes
 and cuts them into music videos. The CLI also integrates continuous systems on the GPU with
 [`tfractal flow`](#continuous-systems), including the double gyre, the circular restricted three-body
-problem and the driven Duffing oscillator.
+problem, gravitational scattering and the driven Duffing oscillator.
 
 <table>
 <tr>
@@ -97,7 +97,7 @@ and `examples/thumbnail` need Python 3 with numpy and Pillow.
 
 | Folder | What it holds |
 |---|---|
-| [`flows/`](examples/flows/README.md) | six continuous-system recipes for `tfractal flow`, including three animations |
+| [`flows/`](examples/flows/README.md) | seven continuous-system recipes for `tfractal flow`, including four animations |
 | `takes/` | 40 short recipes, one or two features each ([list](#recipes-one-file-per-camera-take)), with `profiles.json` and the JSON schemas that `tfractal recipe schema` writes |
 | `takes-v2/` | the 28-take showcase that the reel is cut from |
 | `drops/` | 15 five-second fast zooms for drops and culminations |
@@ -118,12 +118,14 @@ an animation or render the whole sequence. Each frame can be computed independen
 ```powershell
 tfractal flow double-gyre --phase .12 --out runs/gyre.png
 tfractal flow three-body --axes vx,vy --mu .35 --view 0,0,1.42 --out runs/launch.png
+tfractal flow scattering --plot delay --out runs/delay.png
+tfractal flow examples/flows/scattering.flow.json --video runs/scattering.mp4
 tfractal flow duffing --plot section --to-phase 1 --cycle --frames 180 --video runs/duffing.mp4
 tfractal flow examples/flows/three-body.flow.json --frame 60 --out runs/preview.png
 tfractal flow examples/flows/three-body.flow.json --out runs/frames --video runs/binary.mp4
 ```
 
-See the [flow guide and recipes](examples/flows/README.md) for stretching fields, collision basins,
+See the [flow guide and recipes](examples/flows/README.md) for stretching fields, collision basins, scattering maps,
 Poincaré sections, bifurcation diagrams and stability maps. Run `tfractal flow --help` for the options
 or use `--check` to validate a recipe without a GPU.
 

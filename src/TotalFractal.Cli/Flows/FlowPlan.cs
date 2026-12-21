@@ -39,14 +39,18 @@ internal sealed class FlowPlan
         if (!(dt > 0 && float.IsFinite(dt)) || !r.Parameters.Values.Concat(r.To.Values).All(float.IsFinite))
             throw new CliException("Flow parameters must be finite and dt must be positive.");
 
-        _primary = Palette(r.Colormap!);
+        bool angleColours = r.Plot is "combined" or "deflection";
+        _primary = angleColours && string.Equals(r.Colormap, "cyclic", StringComparison.OrdinalIgnoreCase)
+            ? ScatteringFrame.CyclicPalette : Palette(r.Colormap!);
         if (r.Plot == "contact")
         {
             _exitMap = Palette(r.ExitMap!);
             (_u, _v) = Plane(r);
         }
-        else if (r.U != null || r.V != null || r.Axes != null || r.ExitMap != null)
-            throw new CliException("Only three-body takes axes, u, v or exitMap.");
+        else if (r.U != null || r.V != null || r.ExitMap != null)
+            throw new CliException("Only three-body takes u, v or exitMap.");
+        else if (r.Axes != null && r.System != "scattering")
+            throw new CliException("Only three-body and scattering take axes.");
         if (r.Plot == "ftle")
             _direction = r.Direction switch
             {
@@ -73,7 +77,9 @@ internal sealed class FlowPlan
         {
             if (r.Orbits != null || r.Hits != null || r.Warmup != null || r.Exposure != null || r.Gamma != null || r.Knee != null)
                 throw new CliException("Only Duffing density plots take orbits, hits, warmup, exposure, gamma or knee.");
-            _secondary = Palette(r.Secondary!);
+            if (angleColours && r.Secondary != null)
+                throw new CliException("Only the delay plot uses a secondary scattering palette.");
+            if (!angleColours) _secondary = Palette(r.Secondary!);
             if (r.Ss is < 1 or > 8) throw new CliException("Use ss between 1 and 8.");
         }
 
@@ -95,6 +101,14 @@ internal sealed class FlowPlan
             case ThreeBodyFrame b when b.Mu is <= 0 or >= 1 || b.Radius is < .04f or >= .5f ||
                                        b.ExitRadius <= 1 + b.Radius || dt > .02f:
                 throw new CliException("Use 0 < mu < 1, .04 <= radius < .5, exitRadius > 1 + radius and dt <= .02.");
+            case ScatteringFrame s:
+                if (s.Mu is <= 0 or >= 1 || s.Softening < .02f || s.ExitRadius <= 1 || dt > .04f)
+                    throw new CliException("Use 0 < mu < 1, softening >= .02, exitRadius > 1 and dt <= .04.");
+                if (s.ScanSpeed && Math.Abs(s.FixedLaunch) >= s.ExitRadius)
+                    throw new CliException("Use an impact parameter strictly inside the exit circle.");
+                if (!s.ScanSpeed && s.FixedLaunch <= 0)
+                    throw new CliException("Entry speed must be positive.");
+                break;
             case DuffingStabilityFrame d when d.Damping <= 0 || d.Discard is < 0 or >= 1:
                 throw new CliException("Use positive damping and a discard fraction in [0,1).");
             case DuffingSectionFrame s:
@@ -160,6 +174,11 @@ internal sealed class FlowPlan
             "ftle" => new GyreFrame(view, time, P("excursion"), P("amplitude"), P("period"), P("phase"), _direction),
             "contact" => new ThreeBodyFrame(view, time, P("mu"), P("radius"), P("exitRadius"),
                 new Vector4(P("x"), P("y"), P("vx"), P("vy")), _u, _v, _exitMap),
+            "combined" or "deflection" or "delay" => new ScatteringFrame(view, time, P("mu"), P("softening"),
+                P("exitRadius"), _r.ScanSpeed, P(_r.FixedLaunchParameter), _r.Plot switch
+                {
+                    "delay" => ScatteringPlot.Delay, "deflection" => ScatteringPlot.Deflection, _ => ScatteringPlot.Combined
+                }),
             "stability" => new DuffingStabilityFrame(view, time, P("damping"), P("x"), P("velocity"), P("discard")),
             "section" or "bifurcation" => new DuffingSectionFrame(view,
                 P(_r.Plot == "section" ? "amplitude" : "halfRange"), P("omega"), P("damping"), P("phase"), _r.Plot == "bifurcation"),

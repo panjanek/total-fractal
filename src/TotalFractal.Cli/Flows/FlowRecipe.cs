@@ -38,6 +38,9 @@ internal sealed class FlowRecipe
     public float? Knee { get; set; }
     public float? Gamma { get; set; }
 
+    internal bool ScanSpeed => Axes == "angle,speed";
+    internal string FixedLaunchParameter => ScanSpeed ? "impact" : "speed";
+
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -78,13 +81,32 @@ internal sealed class FlowRecipe
         {
             "gyre" or "double-gyre" => "double-gyre",
             "binary" or "cr3bp" or "restricted-three-body" or "three-body" => "three-body",
+            "scattering" or "gravitational-scattering" => "scattering",
             "duffing" => "duffing",
-            _ => throw new CliException($"Unknown flow system '{System}'. Use double-gyre, three-body or duffing.")
+            _ => throw new CliException($"Unknown flow system '{System}'. Use double-gyre, three-body, scattering or duffing.")
         };
-        Plot = (a.Str("plot") ?? Plot ?? (System switch
+        string? previousPlot = Plot?.ToLowerInvariant();
+        Plot = (a.Str("plot") ?? previousPlot ?? (System switch
         {
-            "double-gyre" => "ftle", "three-body" => "contact", _ => "section"
+            "double-gyre" => "ftle", "three-body" => "contact", "scattering" => "combined", _ => "section"
         })).ToLowerInvariant();
+
+        if (System == "scattering")
+        {
+            // A plot override can change the quantity represented by the palettes.
+            if (previousPlot != null && (previousPlot == "delay") != (Plot == "delay"))
+                Colormap = Secondary = null;
+            string? axes = a.Str("axes");
+            if (axes != null && axes != (Axes ?? "angle,impact"))
+            {
+                // This value and its animation are now supplied by the vertical axis.
+                Parameters.Remove(FixedLaunchParameter);
+                To.Remove(FixedLaunchParameter);
+            }
+            Axes = axes ?? Axes ?? "angle,impact";
+            if (Axes is not ("angle,impact" or "angle,speed"))
+                throw new CliException("Scattering axes must be angle,impact or angle,speed.");
+        }
 
         // Define the named parameters and defaults once, for both JSON and direct invocations.
         Dictionary<string, float> defaults = (System, Plot) switch
@@ -92,6 +114,8 @@ internal sealed class FlowRecipe
             ("double-gyre", "ftle") => new() { ["excursion"] = .25f, ["amplitude"] = .1f, ["period"] = 10, ["phase"] = 0 },
             ("three-body", "contact") => new() { ["mu"] = .5f, ["radius"] = .05f, ["exitRadius"] = 4,
                                                  ["x"] = 0, ["y"] = 0, ["vx"] = 0, ["vy"] = 0 },
+            ("scattering", "combined" or "deflection" or "delay") => new()
+                { ["mu"] = .31f, ["softening"] = .05f, ["exitRadius"] = 4, [FixedLaunchParameter] = ScanSpeed ? -.19f : .84f },
             ("duffing", "section") => new() { ["amplitude"] = .39f, ["omega"] = 1.2f, ["damping"] = .15f, ["phase"] = 0 },
             ("duffing", "bifurcation") => new() { ["halfRange"] = .19f, ["omega"] = 1.2f, ["damping"] = .2f, ["phase"] = 0 },
             ("duffing", "stability") => new() { ["damping"] = .2f, ["x"] = 1, ["velocity"] = 0, ["discard"] = .4f },
@@ -111,7 +135,8 @@ internal sealed class FlowRecipe
         View = a.Floats("view", 3) ?? View ?? (Plot switch
         {
             "ftle" => [1, .5f, .5f], "contact" => [0, 0, 1.2f], "section" => [0, 0, 1.4f],
-            "bifurcation" => [.371f, 0, 1.73f], _ => [1.15f, .428f, .352f]
+            "bifurcation" => [.371f, 0, 1.73f], "stability" => [1.15f, .428f, .352f],
+            _ => ScanSpeed ? [1.05f, 1.09f, .86f] : [-.36f, -.24f, 1.38f]
         });
         ToView = a.Floats("to-view", 3) ?? ToView;
         Fps = a.Double("fps", Fps);
@@ -125,8 +150,14 @@ internal sealed class FlowRecipe
         Height = a.Int("height", Height);
         if (Height is < 16 or > 8192) throw new CliException("Height must be 16..8192.");
         Width = a.Int("width", Width ?? (Plot == "ftle" ? 2 * Height : 2 * (int)Math.Round(Height * 8.0 / 9)));
-        Dt = a.Float("dt", Dt ?? (Plot switch { "ftle" => .08f, "contact" => .012f, "stability" => .06f, _ => .05f }));
-        Colormap = a.Str("colormap") ?? Colormap ?? (Plot switch { "contact" => "ember", "section" => "magma", _ => "ice" });
+        Dt = a.Float("dt", Dt ?? (System switch
+        {
+            "double-gyre" => .08f, "three-body" => .012f, "scattering" => .023f, _ => Plot == "stability" ? .06f : .05f
+        }));
+        Colormap = a.Str("colormap") ?? Colormap ?? (Plot switch
+        {
+            "contact" or "delay" => "ember", "combined" or "deflection" => "cyclic", "section" => "magma", _ => "ice"
+        });
 
         if (Plot is "section" or "bifurcation")
         {
@@ -140,9 +171,13 @@ internal sealed class FlowRecipe
         else
         {
             Ss = a.Int("ss", Ss ?? 2);
-            Time = a.Float("time", Time ?? (Plot switch { "ftle" => 17, "contact" => 10, _ => 360 }));
+            Time = a.Float("time", Time ?? (System switch
+            {
+                "double-gyre" => 17, "three-body" => 10, "scattering" => 26, _ => 360
+            }));
             if (a.Has("to-time")) ToTime = a.Float("to-time", 0);
-            Secondary = a.Str("secondary") ?? Secondary ?? (Plot == "contact" ? "ice" : "ember");
+            if (Plot is not ("combined" or "deflection"))
+                Secondary = a.Str("secondary") ?? Secondary ?? (Plot is "contact" or "delay" ? "ice" : "ember");
         }
         if (Plot == "ftle")
             Direction = a.Str("direction") ?? Direction ?? "both";

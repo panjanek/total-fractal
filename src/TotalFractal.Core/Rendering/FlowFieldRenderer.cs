@@ -47,6 +47,27 @@ public sealed record ThreeBodyFrame(Vector3 View, float Time, float Mu, float Ra
     }
 }
 
+public enum ScatteringPlot { Combined, Deflection, Delay }
+
+/// <summary>Finite-radius scattering by a rotating binary. The horizontal axis is the entry heading
+/// in radians. ScanSpeed varies speed at fixed impact, otherwise impact varies at fixed speed.</summary>
+public sealed record ScatteringFrame(Vector3 View, float Time, float Mu, float Softening, float ExitRadius,
+                                     bool ScanSpeed, float FixedLaunch, ScatteringPlot Plot) : FieldFrame(View, Time)
+{
+    public const int CyclicPalette = -1;
+    internal override string Shader => "flow_scattering.comp";
+
+    internal override void Bind(ComputeProgram program)
+    {
+        program.SetFloat("mu", Mu);
+        program.SetFloat("softening", Softening);
+        program.SetFloat("exitRadius", ExitRadius);
+        program.SetInt("scanSpeed", ScanSpeed ? 1 : 0);
+        program.SetFloat("fixedLaunch", FixedLaunch);
+        program.SetInt("plot", (int)Plot);
+    }
+}
+
 /// <summary>Growth of a tangent in the (drive angular frequency, drive amplitude) plane.</summary>
 public sealed record DuffingStabilityFrame(Vector3 View, float Time, float Damping, float X, float Velocity,
                                            float Discard) : FieldFrame(View, Time)
@@ -119,7 +140,7 @@ public sealed class FlowFieldRenderer : IFlowRenderer
 
         // Tile long runs to keep individual dispatches below the GPU watchdog. The restricted
         // three-body solver can take many substeps per nominal step near the two primaries.
-        double budget = f is ThreeBodyFrame ? 80_000_000 : 320_000_000;
+        double budget = f is ThreeBodyFrame or ScatteringFrame ? 80_000_000 : 320_000_000;
         int tile = Math.Max(8, (int)Math.Sqrt(budget / (steps * _ss * _ss)) / 8 * 8);
         for (int y = 0; y < _height; y += tile)
             for (int x = 0; x < _width; x += tile)

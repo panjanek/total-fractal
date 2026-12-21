@@ -1,0 +1,75 @@
+#version 450 core
+#include "flow_field.glsl"
+#include "flow_binary.glsl"
+
+uniform float softening, fixedLaunch;
+uniform bool scanSpeed;
+uniform int plot; // ScatteringPlot: 0 combined, 1 deflection, 2 delay
+
+vec3 angleColour(float deflection) {
+    float phase = fract(deflection/(2.*pi)+.08);
+    if (primaryMap >= 0) {
+        vec3 c = paletteRamp(phase,primaryMap);
+        // Classic already wraps. Join the other palettes across the angular seam.
+        if (primaryMap == 4) return c;
+        return mix(c,paletteRamp(0.,primaryMap),smoothstep(.85,1.,phase));
+    }
+    // Cyclic ramp used by the original scattering study.
+    vec3 sea = vec3(.008,.045,.12);
+    vec3 c = mix(sea, vec3(.064,.55,.69), smoothstep(0.,.20,phase));
+    c = mix(c,vec3(.99,.97,.68),smoothstep(.20,.40,phase));
+    c = mix(c,vec3(.97,.28,.085),smoothstep(.40,.58,phase));
+    c = mix(c,vec3(.35,.028,.23),smoothstep(.58,.78,phase));
+    return mix(c,sea,smoothstep(.78,1.,phase));
+}
+
+vec3 onExit(vec4 s, float t, float heading, float freeTime) {
+    float delay = t-freeTime;
+    float f = .5+.5*delay/(1.1+abs(delay));
+    if (plot == 2) return paletteRamp(.09+1.8*abs(f-.5), delay>0. ? primaryMap : secondaryMap);
+
+    // Inertial velocity is Rot(t) * (v_rot + omega cross r). Its heading
+    // relative to the incoming ray is periodic even after many revolutions.
+    vec2 v = s.zw + vec2(-s.y,s.x);
+    vec3 c = angleColour(atan(v.y,v.x)+t-heading);
+    if (plot == 1) return c;
+    return c*(.48+.52*f)+vec3(.36,.44,.55)*pow(f,5.);
+}
+
+vec3 field(vec2 q) {
+    float speed = scanSpeed ? q.y : fixedLaunch;
+    float impact = scanSpeed ? fixedLaunch : q.y;
+    if (abs(impact)>=exitRadius || speed<=0.) return vec3(0);
+
+    // At t=0 the inertial and rotating axes coincide. Start on the inward
+    // side of the circle at signed perpendicular offset from the barycentre.
+    float R2 = exitRadius*exitRadius;
+    float chord = sqrt(R2-impact*impact);
+    vec2 dir = vec2(cos(q.x),sin(q.x));
+    vec2 pos = -chord*dir+impact*vec2(-dir.y,dir.x);
+    vec4 s = vec4(pos,speed*dir+vec2(pos.y,-pos.x));
+    float t = 0., eps2 = softening*softening;
+
+    // With softening >= .02 the local orbital step is at least 1/90 of the
+    // nominal step. Also limit the distance travelled during fast encounters.
+    for (int i=0; i<steps*96; ++i) {
+        vec2 r = s.xy+vec2(mu,0.), rr = r-vec2(1.,0.);
+        float d = sqrt(min(dot(r,r),dot(rr,rr))+eps2);
+        float scale = d/.4;
+        float h = min(duration-t,stepSize*min(1.,scale*sqrt(scale)));
+        h = min(h,.25*d/max(.001,length(s.zw)));
+        vec4 ds = binaryStep(s,h,eps2);
+        vec2 next = s.xy+ds.xy;
+        if (dot(next,next)>=R2 && dot(next,s.zw+ds.zw)>0.) {
+            // Larger root selects the outward intersection, including a
+            // grazing ray that enters and leaves within its first step.
+            float a = dot(ds.xy,ds.xy), b = dot(s.xy,ds.xy), c = dot(s.xy,s.xy)-R2;
+            float u = clamp((-b+sqrt(max(0.,b*b-a*c)))/a,0.,1.);
+            return onExit(s+u*ds,t+u*h,q.x,2.*chord/speed);
+        }
+        s += ds;
+        t += h;
+        if (t>=duration) return vec3(.009,.013,.028);
+    }
+    return failedSample();
+}

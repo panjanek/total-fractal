@@ -89,6 +89,7 @@ Commands:
   flow     Continuous systems with their own *.flow.json recipes (tfractal flow --help).
            tfractal flow double-gyre --time 17 --ss 3 --out runs/gyre.png
            tfractal flow three-body --axes x,y --mu 0.4 --out runs/binary.png
+           tfractal flow scattering --plot deflection --out runs/deflection.png
            tfractal flow duffing --to-phase 1 --cycle --frames 180 --video runs/duffing.mp4
 
   render   One still image.

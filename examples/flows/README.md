@@ -19,6 +19,7 @@ tfractal flow examples/flows/duffing.flow.json --video runs/section.mp4
 | [Double gyre](double-gyre.flow.json) | Forward and backward stretching | Start phase through one period, 7 s |
 | [Restricted three-body problem](three-body.flow.json) | First contact or exit from an initial position | Mass fraction and vertical launch velocity, 6 s |
 | [Launch plane](launch.flow.json) | First contact or exit from the origin | Initial velocities across the image |
+| [Gravitational scattering](scattering.flow.json) | Outgoing deflection and time delay | Binary mass fraction and entry speed, 7 s |
 | [Duffing section](duffing.flow.json) | Position against velocity once per drive period | Sampling phase through one period, 6 s |
 | [Duffing bifurcation](duffing-bifurcation.flow.json) | Repeated positions against drive amplitude | Drive amplitude across columns |
 | [Duffing stability](duffing-stability.flow.json) | Tangent growth in a parameter plane | Angular frequency across columns, amplitude up the image |
@@ -106,6 +107,55 @@ The left and right absorbing discs use `--colormap ember` and `--secondary ice`.
 angle affect brightness. The first exit beyond the chosen radial cutoff uses `--exit-map neon`.
 Dark pixels had neither event before the horizon. An exit at finite radius does not prove permanent
 escape. Use 0 < μ < 1, 0.04 ≤ radius < 0.5, exit radius > 1 + radius and dt ≤ 0.02.
+
+## Gravitational scattering
+
+The [scattering recipe](scattering.flow.json) makes a seven-second loop of the binary flyby
+study. The right-hand mass fraction rises from 0.285 to 0.462 as entry speed increases from
+0.84 to 0.96, then both return to their starting values. Frame 105 shows the turnaround.
+
+```powershell
+tfractal flow examples/flows/scattering.flow.json --frame 105 --out runs/flyby.png
+tfractal flow examples/flows/scattering.flow.json --video runs/scattering.mp4
+tfractal flow scattering --plot deflection --mu .32 --speed .91 --view .55,.34,.62 --out runs/angle.png
+tfractal flow scattering --plot delay --axes angle,speed --impact -.19 --out runs/delay.png
+```
+
+The primaries have the same units and orbits as in the circular restricted three-body plot.
+A massless particle enters a circle around the barycentre. The horizontal axis is its incoming
+inertial heading in radians, measured counterclockwise from the positive x axis. Choose one
+of two vertical axes.
+
+* `--axes angle,impact` varies the signed perpendicular offset of the incoming ray from the
+  barycentre. Positive values are to the left when facing along the incoming velocity.
+  Set the fixed speed with `--speed .84`. The default view is `-.36,-.24,1.38`.
+* `--axes angle,speed` varies the entry speed at a fixed `--impact -.19`.
+  The default view is `1.05,1.09,.86`. Only the fixed coordinate goes in `parameters` or `to`.
+
+Changing `--axes` on a recipe drops the parameter and destination now supplied by the vertical
+axis. The recipe keeps its camera, so set `--view` to frame the new range. Switching between
+delay and either angular plot resets the palettes to the new defaults before applying any
+command-line colour overrides.
+
+The renderer interpolates the first outward crossing of the same circle. The three plots
+use that event in different ways.
+
+| Plot | Colour |
+|---|---|
+| `combined` (default) | Hue follows deflection. Longer delays increase brightness. |
+| `deflection` | Outgoing inertial heading minus incoming heading, wrapped over one turn. |
+| `delay` | Flight time minus the free-flight time along the incoming chord. Positive delays use `--colormap ember`, negative delays use `--secondary ice`. |
+
+Both angular plots default to `--colormap cyclic`, the blue, cream and coral ramp from the
+prototype. Other CLI palettes also work. Black marks launches outside the valid domain
+(speed ≤ 0 or absolute offset ≥ circle radius). Near-black marks no return by `--time 26`.
+The measurements are at finite radius. A longer run can resolve more late exits.
+
+Defaults are `--mu .31 --softening .05 --exit-radius 4 --dt .023`. The force from each primary
+uses (distance² + softening²) to the power −3/2 as its inverse-cube factor. This allows close
+flybys through the softened potential. Steps shorten near each primary. Use 0 < μ < 1,
+softening ≥ 0.02, radius > 1 and dt ≤ 0.04. Animate these parameters with `--to-mu`,
+`--to-softening`, `--to-exit-radius` and the fixed coordinate with `--to-speed` or `--to-impact`.
 
 ## Driven Duffing oscillator
 

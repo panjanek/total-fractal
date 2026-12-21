@@ -61,6 +61,33 @@ class Recipes(CliTest):
         self.assertNotIn("duration", updated)
         self.assertEqual(updated["parameters"]["mu"], .4)
 
+    def test_scattering_recipe(self):
+        self.cli("flow", "gravitational-scattering", "--plot", "delay", "--axes", "angle,speed",
+                 "--impact", "-.25", "--to-impact", ".5", "--frames", "3", "--save-recipe", "scan.json")
+        data = json.loads((self.work / "scan.json").read_text())
+        self.assertEqual(data["system"], "scattering")
+        self.assertEqual(data["axes"], "angle,speed")
+        self.assertNotIn("speed", data["parameters"])
+        self.assertEqual(data["to"], {"impact": .5})
+        self.cli("flow", "scan.json", "--check")
+        self.cli("flow", "scan.json", "--to-impact", "4", "--check", status=2)
+        data["parameters"]["speed"] = 1
+        (self.work / "bad.json").write_text(json.dumps(data))
+        self.cli("flow", "bad.json", "--check", status=2)
+
+    def test_scattering_overrides(self):
+        self.cli("flow", EXAMPLES / "scattering.flow.json", "--axes", "angle,speed", "--impact", ".45",
+                 "--save-recipe", "speed.json")
+        scan = json.loads((self.work / "speed.json").read_text())
+        self.assertNotIn("speed", scan["parameters"])
+        self.assertNotIn("speed", scan["to"])
+        self.assertEqual(scan["parameters"]["impact"], .45)
+        self.assertEqual(scan["colormap"], "cyclic")
+        self.cli("flow", "speed.json", "--plot", "delay", "--save-recipe", "delay.json")
+        delay = json.loads((self.work / "delay.json").read_text())
+        self.assertEqual((delay["colormap"], delay["secondary"]), ("ember", "ice"))
+        self.cli("flow", "delay.json", "--plot", "deflection", "--colormap", "classic", "--check")
+
     def test_invalid_recipe(self):
         for bad in [{"version": 2}, {"timee": 2}, {"parameters": {"mu": .4}}, {"view": [1, 2]},
                     {"to": {"period": -1}, "frames": 2}, {"axes": "x,y"}]:
@@ -74,6 +101,10 @@ class Recipes(CliTest):
             "gyre --direction up", "gyre --view 1,1,0", "gyre --typo 1", "gyre --mu .35",
             "three-body --axes x,x", "three-body --u 1,1,0,0 --v 2,2,0,0",
             "three-body --mu 1", "three-body --dt .1", "three-body --to-radius .01 --frames 2",
+            "scattering --axes x,y", "scattering --speed 0", "scattering --plot contact",
+            "scattering --softening .01", "scattering --exit-radius 1", "scattering --dt .05",
+            "scattering --axes angle,speed --speed 1", "scattering --to-mu 1 --frames 3",
+            "scattering --to-speed -.1 --frames 3", "scattering --secondary ice",
             "duffing --hits 1000", "duffing --dt 10", "duffing --ss 2",
             "duffing --plot stability --discard 1", "duffing --plot stability --warmup 1",
             "gyre --width 31 --video clip.mp4", "gyre --frames 3 --start 2 --end 1",
@@ -114,6 +145,33 @@ class Gpu(CliTest):
         named = self.still(base + "--axes vx,vy")
         self.assertEqual(named, self.still(base + "--u 0,0,1,0 --v 0,0,0,1"))
         self.assertNotEqual(named, self.still(base + "--axes x,y"))
+
+    def test_scattering_ray(self):
+        # An independent inertial-frame integration (double, RK4 step .0005)
+        # at heading .42, impact -1.05, speed 1.35 gives these two observables.
+        angle, delay = 1.31596733, -.36524389
+        base = "scattering --mu .31 --softening .05 --width 41 --height 33 --ss 1 --dt .01 "
+        impact = base + "--view .42,-1.05,.5 --speed 1.35 "
+        speed = base + "--axes angle,speed --view .42,1.35,.5 --impact -1.05 "
+        centre = (20, 16)
+        # The red channel of the monochrome ramp is linear in its input.
+        direction = self.still(impact + "--plot deflection --colormap monochrome")
+        self.assertAlmostEqual(direction.getpixel(centre)[0], 255 * (angle/math.tau + .08), delta=1)
+        time = self.still(impact + "--plot delay --secondary monochrome")
+        self.assertAlmostEqual(time.getpixel(centre)[0], 255 * (.09 + .9*abs(delay)/(1.1+abs(delay))), delta=1)
+        self.assertEqual(self.still(impact).getpixel(centre), self.still(speed).getpixel(centre))
+
+    def test_scattering_preview(self):
+        size = ["--height", "48", "--ss", "1"]
+        self.cli("flow", EXAMPLES / "scattering.flow.json", "--frame", "105", *size, "--out", "mid.png")
+        image = self.image("mid.png")
+        self.assertIsNone(image.getcolors(100))
+        self.assertEqual(image, self.still("scattering --mu .462 --speed .96 --height 48 --ss 1"))
+        # A nonpositive launch speed is outside the domain. Valid slow launches
+        # without an exit by the observation horizon have a separate colour.
+        mask = self.still("scattering --axes angle,speed --view 0,0,1 --time .01 --height 48 --ss 1")
+        self.assertEqual(mask.getpixel((20, 40)), (0, 0, 0))
+        self.assertEqual(mask.getpixel((20, 10)), (2, 3, 7))
 
     def test_duffing(self):
         base = "duffing --height 64 --orbits 4096 --hits 24 "

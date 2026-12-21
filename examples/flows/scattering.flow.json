@@ -1,0 +1,14 @@
+{
+  "system": "scattering",
+  "plot": "combined",
+  "axes": "angle,impact",
+  "parameters": { "mu": 0.285, "speed": 0.84, "softening": 0.05, "exitRadius": 4 },
+  "to": { "mu": 0.462, "speed": 0.96 },
+  "motion": "loop",
+  "duration": 7,
+  "fps": 30,
+  "view": [-0.36, -0.24, 1.38],
+  "time": 26,
+  "dt": 0.023,
+  "ss": 3
+}

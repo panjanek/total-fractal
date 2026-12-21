@@ -101,6 +101,10 @@ tfractal flow SYSTEM|FILE.flow.json [options]
   three-body (binary)     --plot contact   --axes x,y  (choose two of x,y,vx,vy)
       --mu .5 --radius .05 --exit-radius 4 --x 0 --y 0 --vx 0 --vy 0 --time 10 --dt .012
       Or give both plane directions --u 1,0,0,0 --v 0,1,0,0 in x,y,vx,vy order.
+  scattering              --plot combined|deflection|delay   --mu .31 --softening .05
+      --axes angle,impact --speed .84  or  --axes angle,speed --impact -.19
+      --exit-radius 4 --time 26 --dt .023   (entry angle in radians)
+      Angles use --colormap cyclic. Delay uses --colormap ember --secondary ice.
   duffing                 --plot section|bifurcation|stability
       section (default)   --amplitude .39 --omega 1.2 --damping .15 --phase 0
       bifurcation         --half-range .19 --omega 1.2 --damping .2 --phase 0
@@ -109,7 +113,7 @@ tfractal flow SYSTEM|FILE.flow.json [options]
       stability           --damping .2 --x 1 --velocity 0 --discard .4 --time 360 --dt .06
 
   View      --view cx,cy,halfHeight --width W --height H --colormap NAME
-            Fields use --ss 2 --secondary NAME. Three-body also takes --exit-map NAME.
+            Fields use --ss 2. Two-palette plots take --secondary NAME. Three-body takes --exit-map NAME.
   Motion    --frames N or --duration SECONDS, --fps 30. Prefix a physical parameter with
             --to- to animate it, e.g. --to-phase 1, --to-mu .4, --to-time 20 or --to-view X,Y,H.
             Linear by default. --cycle excludes the last endpoint. --loop goes out and back.
@@ -120,6 +124,7 @@ tfractal flow SYSTEM|FILE.flow.json [options]
 
   tfractal flow double-gyre --phase .12 --out runs/gyre.png
   tfractal flow three-body --mu .35 --axes vx,vy --out runs/launch.png
+  tfractal flow examples/flows/scattering.flow.json --video runs/scattering.mp4
   tfractal flow duffing --to-phase 1 --cycle --frames 180 --video runs/strobe.mp4
 """;
 }
