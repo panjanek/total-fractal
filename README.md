@@ -4,6 +4,28 @@ strange attractors, parameter planes and basins of attraction. A WPF explorer fo
 command-line renderer (`tfractal`) that searches the coefficient space, bakes animated takes from recipes
 and cuts them into music videos.
 
+<table>
+<tr>
+<td width="50%"><img src="examples/images/e05-cubic-swirl-neon.jpg" alt="e05-cubic-swirl-neon"><br><b>escape</b>: an odd cubic halo of marbled swirls (<code>e05</code>)</td>
+<td width="50%"><img src="examples/images/e01-halo-rings-ice.jpg" alt="e01-halo-rings-ice"><br><b>escape</b>: the slow-escape rings of a halo map (<code>e01</code>)</td>
+</tr>
+<tr>
+<td width="50%"><img src="examples/images/o01-walk-ice.jpg" alt="o01-walk-ice"><br><b>orbits</b>: a quadratic strange attractor (<code>o01</code>)</td>
+<td width="50%"><img src="examples/images/g01-ghost-walk-direction.jpg" alt="g01-ghost-walk-direction"><br><b>ghost</b>: a dying attractor, coloured by direction (<code>g01</code>)</td>
+</tr>
+<tr>
+<td width="50%"><img src="examples/images/s03-cubic-split-ink.jpg" alt="s03-cubic-split-ink"><br><b>slice</b>: the B-plane of z^3 + Az + B, both critical points (<code>s03</code>)</td>
+<td width="50%"><img src="examples/images/d04-split-inferno-twins.jpg" alt="d04-split-inferno-twins"><br><b>slice</b>: the Multibrot set splitting into two copies (<code>d04</code>)</td>
+</tr>
+<tr>
+<td width="50%"><img src="examples/images/l01-lyapunov-flame-zoom.jpg" alt="l01-lyapunov-flame-zoom"><br><b>lyapunov</b>: a stable flame in the a2/a9 plane (<code>l01</code>)</td>
+<td width="50%"><img src="examples/images/b01-basins-three-way.jpg" alt="b01-basins-three-way"><br><b>basins</b>: a strange attractor, a 2-cycle and a 6-cycle (<code>b01</code>)</td>
+</tr>
+</table>
+
+Frames from the 4K60 cut of the vortex reel ([Reels](#reels-takes-cut-to-music)), scaled to 1920x1080;
+the codes are the take recipes in `examples/takes-v2` and `examples/drops`.
+
 The 12 coefficients a1..a12 define the general 2-D quadratic map
 
 ```
@@ -76,6 +98,7 @@ and `examples/thumbnail` need Python 3 with numpy and Pillow.
 | `short/` | 9:16 shorts cut from a reel's clips, in Python ([README](examples/short/README.md)) |
 | `thumbnail/` | video thumbnails and covers re-rendered from a reel's bakes, in Python ([README](examples/thumbnail/README.md)) |
 | `common/` | `titles.py`: the title drawing that the shorts and thumbnails share |
+| `images/` | the shots at the top of this page |
 
 Only recipes, specs and scripts are kept in the repo. Bakes, frames and videos go next to the recipe or to
 a reel's work folder, which are git-ignored or outside the repo.
