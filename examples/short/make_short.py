@@ -15,10 +15,14 @@ Sources, per shot ("src"):
                       --video <portraitDir>/<clip>_portrait.mp4
               Framing keeps the half-height, so this is the middle vertical band of the reel frame at full
               resolution, for the cost of a 1080p frame. Use it for takes whose subject stands upright.
+              When the reel clip's own band is at least as wide as the short (1215x2160 in a 4K clip), the
+              band is cut from the clip instead and no portrait render is needed.
   "band"      the middle vertical band (608x1080 of a 1080p clip, "x" its centre as a fraction of the width,
-              default 0.5) of the reel clip, scaled up 1.78x - a quick stand-in before a portrait render.
+              default 0.5) of the reel clip, scaled to the short's size (up 1.78x from 1080p: a quick stand-in
+              before a portrait render; down from 4K).
 Clips of any size work: a 4K reel's frames are turned and scaled down to 1080x1920 (--profile 4k60 --fps 60;
-"t" stays in seconds, so the same compositions cut the same moments at 60 fps).
+"t" stays in seconds, so the same compositions cut the same moments at 60 fps; flashes and dissolves keep
+their length in seconds).
 
 Timing: every shot lasts "beats" beats of the music (fractions allowed); the cuts land on
 round(beats so far * 60 / bpm * fps), so they sit on the beat however the shots are split.
@@ -27,8 +31,8 @@ round(beats so far * 60 / bpm * fps), so they sit on the beat however the shots 
              "end" equal to the hook's "t" leads exactly into the hook, so the platform's loop has no seam.
   "speed"    steps through the clip faster (2 = every other frame); keep it whole to avoid judder.
   "reverse"  plays the window t .. t + duration * speed backwards (a pull-out becomes a dive).
-  "in"       how the shot comes in: "cut" (default), "flash" (a white flash fading over 4 frames) or
-             "dissolve" ("frames" long, default 6, centred on the cut).
+  "in"       how the shot comes in: "cut" (default), "flash" (a white flash fading over 4 frames at 30 fps)
+             or "dissolve" ("frames" long, default 6 at 30 fps, centred on the cut).
 Music: the mp3 from "musicBar" bars in (default 7: 40.24 s for vortex), for the length of the shots, with a
 few-millisecond fade at each end so the loop does not click.
 """
@@ -126,9 +130,28 @@ def fit(w, h, W, H):
     return [f"scale={W}:{H}:flags={'area' if w >= W else 'lanczos'}"]
 
 
+def flash_alphas(fps):
+    """The flash's white per frame: FLASH at 30 fps, the same curve and length in seconds at other rates."""
+    k = fps / 30.0
+    xs, ys = np.arange(len(FLASH) + 1), FLASH + [0.0]
+    return [float(np.interp(i / k, xs, ys)) for i in range(int(round(len(FLASH) * k)))]
+
+
+def effective_src(s, shot):
+    """The shot's source; "portrait" becomes "band" when the reel clip's band already has the short's width."""
+    src = shot.get("src", "fhd")
+    if src == "portrait":
+        clip = os.path.join(s["work"], f"{shot['clip']}{s['_rateTag']}_{s['profile']}.mp4")
+        if os.path.exists(clip):
+            w, h = dims(clip)
+            if 2 * round(h * s["width"] / s["height"] / 2) >= s["width"]:
+                return "band"
+    return src
+
+
 def source(s, shot, W, H):
     """(path, ffmpeg filter that turns a decoded frame into a W x H portrait frame), whatever the clip's size."""
-    src = shot.get("src", "fhd")
+    src = effective_src(s, shot)
     rate = s["_rateTag"]
     if src == "portrait":
         path = os.path.join(s["portraitDir"], f"{shot['clip']}{rate}_portrait.mp4")
@@ -212,7 +235,7 @@ def make(spec_path, args):
     halves = [0] * (len(shots) + 1)  # dissolve half-length at each cut
     for k, sh in enumerate(shots):
         if sh.get("in") == "dissolve":
-            halves[k] = sh.get("frames", 6) // 2
+            halves[k] = sh.get("frames", round(6 * fps / 30)) // 2
 
     print(f"{s['name']}: {len(shots)} shots, {beats:g} beats = {total} frames = {dur:.2f} s at {W}x{H}; "
           f"music {s['musicFrom']:.2f}-{s['musicFrom'] + dur:.2f} s")
@@ -236,12 +259,13 @@ def make(spec_path, args):
             raise SystemExit(f"shot {k + 1} ({sh['clip']}): frames {min(idxs)}..{max(idxs)} outside the clip's 0..{N - 1}")
         nn = int(sh["clip"][:2])
         reel_t = starts.get(nn, float("nan")) + f0 / fps
-        src = sh.get("src", "fhd") + ("" if sh.get("src", "fhd") != "fhd" else "/" + sh.get("rotate", "cw"))
+        eff = effective_src(s, sh)
+        src = eff + ("/" + sh.get("rotate", "cw") if eff == "fhd" else "") + ("*" if eff != sh.get("src", "fhd") else "")
         print(f"  {cuts[k] / fps:6.2f} {sh['beats']:5g}  {sh['clip'][:34]:34s} {src:8s} {f0 / fps:6.2f} "
               f"{int(reel_t // 60)}:{reel_t % 60:04.1f} {speed:>4g}{'r' if sh.get('reverse') else ' '} {sh.get('in', 'cut')}")
         jobs.append((sh, n, pre, post, idxs, path, vf))
 
-    board(s, jobs, cuts, os.path.join(out_dir, f"{s['name']}_board.jpg"))
+    board(s, jobs, cuts, os.path.join(out_dir, f"{s['name']}{suffix}_board.jpg"))
     if args.board_only:
         return
 
@@ -259,7 +283,7 @@ def make(spec_path, args):
     for k, (sh, n, pre, post, idxs, path, vf) in enumerate(jobs):
         frames = read_frames(path, vf, idxs, W, H)
         if sh.get("in") == "flash":
-            for i, a in enumerate(FLASH[:n]):
+            for i, a in enumerate(flash_alphas(fps)[:n]):
                 fr = frames[pre + i].astype(np.float32)
                 frames[pre + i] = (fr + (255 - fr) * a).astype(np.uint8)
         if pre:  # blend the dissolve with the previous shot's tail

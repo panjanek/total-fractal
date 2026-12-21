@@ -47,7 +47,7 @@ platform's loop has no seam.
 | `v1-drop-dive` | neon dust dive | 2-4 beats | the all-round cut |
 | `v2-lyapunov-led` | Lyapunov flame zoom | 4 beats | calmer, every world readable |
 | `v3-attractors` | rainbow orbit walk at 3x | 2 beats, mostly orbits/ghosts | matches the title |
-| `v4-beat-cuts` | neon dust dive | 1 beat for a bar, then 2 | 18 worlds, highest energy |
+| `v4-beat-cuts` | neon dust dive, 1.5 beats, then the split neon dive down to the drop | 1 beat (6 worlds), then 2 | 17 worlds, highest energy |
 | `v5-zoom-journey` | flame dive | 4 beats, 6-frame dissolves | one continuous fall inward |
 
 ## Shot fields
@@ -67,6 +67,9 @@ rate, turned and scaled down to 1080x1920 (sharper than the 1080p clips, and 60 
 python examples/short/make_short.py examples/short/v1-drop-dive.short.json --profile 4k60 --fps 60
 ```
 
-The portrait takes need 60 fps renders of their own: the `take` line above on the reel's `NN-name_60fps` work
-files (recipe and bake), written as `<clip>_60fps_portrait.mp4`. Or use `"src": "band"`: from a 4K frame the
-band is 1215x2160 and is scaled down, so it needs no upscaling.
+The portrait shots need no renders of their own here: a 4K frame's middle band is 1215x2160, wider than the
+short, so `"src": "portrait"` takes it from the reel clip (marked `band*` in the printed table) and scales it
+down. Flashes and dissolves keep their length in seconds (a flash is 8 frames at 60 fps). Outputs carry the
+profile, e.g. `v4-beat-cuts_4k60.mp4` and `v4-beat-cuts_4k60_board.jpg`, next to the 1080p cuts.
+
+`v4-beat-cuts_4k60.mp4` (the reworked v4, 117 MB) took 2 min 22 s to cut from the 4K clips.
