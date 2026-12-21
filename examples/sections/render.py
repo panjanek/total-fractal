@@ -24,15 +24,19 @@ def render(path, options):
     if options.skip and still.exists() and (options.stills or movie.exists()):
         return True
     args = [CLI, 'section', path, '--cache', CACHE]
+    if options.extended:
+        args += ['--profile']
     if options.locked:
         args += ['--yaw','0','--to-yaw','0','--pitch','0','--to-pitch','0','--rock','0']
+        if options.extended:
+            args += ['--zoom','1','--to-zoom','1']
     if options.workers:
         args += ['--workers', str(options.workers)]
     if options.stills:
         poster = recipe.get('poster', 0)
         args += ['--out', still, '--frame', str(poster)]
     else:
-        args += ['--poster', still, '--video', movie, '--crf', '15']
+        args += ['--poster', still, '--video', movie, '--crf', '14' if options.extended else '15']
     log = CACHE / (slug + ('.locked' if options.locked else '') + ('.still.log' if options.stills else '.movie.log'))
     print('Starting', slug, flush=True)
     start = time.monotonic()
@@ -45,7 +49,7 @@ def render(path, options):
     return success
 
 
-def gallery(out, evolution):
+def gallery(out, evolution, extended=False):
     cards = []
     for path in FILES:
         r = json.loads(path.read_text(encoding='utf-8'))
@@ -58,12 +62,12 @@ def gallery(out, evolution):
         if (out/(slug+'.mp4')).exists():
             preview = f'<video aria-label="{name}" controls loop playsinline preload="none" poster="{slug}.png" src="{slug}.mp4"></video>'
             links += f'<a href="{slug}.mp4">Video ↗</a>'
-            if evolution and (out/'locked'/(slug+'.mp4')).exists() and (out/'locked'/(slug+'.png')).exists():
+            if (evolution or extended) and (out/'locked'/(slug+'.mp4')).exists() and (out/'locked'/(slug+'.png')).exists():
                 links += f'<a class="switch" href="locked/{slug}.mp4">Fixed view</a>'
         target = r.get('to',{}).get('jacobi')
         energy = str(r['jacobi']) + (f' → {target}' if target else '')
         sweep = ''
-        if evolution:
+        if evolution or extended:
             labels = dict(jacobi='Jacobi C',mu='Right mass',third='Top mass',
                           launchPitch='Launch elevation offset',launchYaw='Launch heading offset')
             parts = []
@@ -71,14 +75,19 @@ def gallery(out, evolution):
                 if key in r['to']:
                     units = '°' if key.startswith('launch') else ''
                     parts.append(f"{label} &nbsp; {r[key]}{units} → {r['to'][key]}{units}")
+            if extended and 'yaw' in r['to']:
+                parts.append(f"Yaw {r['yaw']}° → {r['to']['yaw']}°")
+                parts.append(f"Zoom {r['zoom']}× → {r['to']['zoom']}×")
             sweep = '<div class="sweep">' + ' &nbsp; · &nbsp; '.join(parts) + '</div>'
+        blend = r.get('blend','additive')
+        color = 'projected density' if blend == 'heat' else f"{escape(r['color'])} &nbsp; {r['range']}"
         tags = r['system']+' '+str(r['dimensions'])+'D'
         cards.append(f"""<article data-system="{r['system']}" id="{slug}">
         {preview}
         <header><span>{slug[:2]} &nbsp; {tags} &nbsp; · &nbsp; {r['frames']/r['fps']:g}s</span><div>{links}</div></header>
         <h2>{name}</h2>{sweep}<p>{escape(r['description'])}</p>
         <details><summary>{escape(r['event'])} &nbsp; · &nbsp; C = {energy}</summary>
-        <p>Axes &nbsp; {escape(r['axes'])}<br>Color &nbsp; {escape(r['color'])} &nbsp; {r['range']}<br>
+        <p>Axes &nbsp; {escape(r['axes'])}<br>Color &nbsp; {color} &nbsp; · &nbsp; {escape(blend)} / {escape(r.get('palette','prism'))}<br>
         Time &nbsp; {r['time']:,} &nbsp; · &nbsp; {r.get('orbits',1):,} launches</p>
         <code>examples/sections/{path.relative_to(HERE).as_posix()}</code><pre>{escape(json.dumps(r,indent=2))}</pre></details>
         </article>""")
@@ -92,7 +101,12 @@ def gallery(out, evolution):
     if evolution:
         intro = ('Each film varies a physical parameter linearly. The four flat plots use a fixed view. '
                  'On spatial plots, use Fixed view where available to switch off camera motion at the same time in the film.')
+    if extended:
+        title = 'Extended sections'
+        intro = ('Each 30-second film sweeps a physical parameter. The spatial clouds turn at constant speed '
+                 'while the camera moves closer or farther away. Brightness shows projected event density.')
     (out/'index.html').write_text(template.replace('@@COUNT@@',str(len(cards)))
+        .replace('@@RESOLUTION@@','1080p' if extended else '720p')
         .replace('@@TITLE@@',title).replace('@@INTRO@@',intro)
         .replace('@@SHORTCUTS@@',' &nbsp; '.join(shortcuts))
         .replace('@@CARDS@@',''.join(cards)),encoding='utf-8')
@@ -101,7 +115,9 @@ def gallery(out, evolution):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out',type=Path,required=True)
-    parser.add_argument('--evolution',action='store_true',help='Render the linear physical sweeps in evolution/')
+    sets = parser.add_mutually_exclusive_group()
+    sets.add_argument('--evolution',action='store_true',help='Render the linear physical sweeps in evolution/')
+    sets.add_argument('--extended',action='store_true',help='Render the 1080p films in extended/')
     parser.add_argument('--locked',action='store_true',help='Add fixed-camera comparisons for the spatial sweeps')
     parser.add_argument('--ids',help='Comma-separated recipe numbers')
     parser.add_argument('--stills',action='store_true',help='Only render poster frames')
@@ -115,6 +131,9 @@ if __name__ == '__main__':
     if options.evolution:
         FILES = sorted((HERE/'evolution').glob('*.section.json'))
         CACHE = ROOT / 'runs/evolution/cache'
+    if options.extended:
+        FILES = sorted((HERE/'extended').glob('*.section.json'))
+        CACHE = ROOT / 'runs/long/cache'
     options.out.mkdir(parents=True,exist_ok=True)
     ok = True
     if not options.index:
@@ -127,5 +146,5 @@ if __name__ == '__main__':
             selected = [by_id[int(i)] for i in options.ids.split(',')]
         with ThreadPoolExecutor(max_workers=options.jobs) as pool:
             ok = all(list(pool.map(lambda p:render(p,options),selected)))
-    gallery(options.out,options.evolution)
+    gallery(options.out,options.evolution,options.extended)
     raise SystemExit(0 if ok else 1)

@@ -64,7 +64,11 @@ class Sections(unittest.TestCase):
                      ['--system', 'square', '--mu', '.2'], ['--to-jacobi', '2'],
                      ['--typo'], ['--axes','x,dx','--to-yaw','90'], ['--window','2'],
                      ['--fan','1'], ['--to-launch-pitch','2'], ['--launch-pitch','4'],
-                     ['--window','-1'], ['--fan','361','--orbits','3']):
+                     ['--window','-1'], ['--fan','361','--orbits','3'], ['--blend','unknown'],
+                     ['--samples','4'], ['--interlace'], ['--retries','65'],
+                     ['--retries','1','--initial','.5,0,0,1,1,0'],
+                     ['--retries','20','--orbits','1000','--seed','2147480000'],
+                     ['--frames','4','--window','1','--to-launch-yaw','3','--samples','1']):
             self.cli(*args, '--check', status=2)
         (self.work/'bad.json').write_text('{"badKey":0}')
         self.cli('bad.json', '--check', status=2)
@@ -89,6 +93,38 @@ class Sections(unittest.TestCase):
             return int(log.split(' plotted points')[0].split()[-1])
         self.assertEqual(render('x,x')-render('x,next.x'),4)
         self.assertEqual(render('x,x')-render('x,next2.x'),8)
+
+    def test_blending_and_cache(self):
+        args = ['--width','280','--height','160','--time','320','--event','y',
+                '--axes','x,dx','--view','-1.3,1.3,-4,4','--cache','cache']
+        self.cli(*args,'--out','default.png')
+        self.cli(*args,'--blend','additive','--out','legacy.png')
+        self.assertEqual(self.image('default.png').tobytes(), self.image('legacy.png').tobytes())
+        log = self.cli(*args,'--blend','density','--out','density.png','--profile')
+        self.assertIn('reused', log)
+        self.assertIn('points/frame', log)
+        self.assertNotEqual(self.image('density.png').tobytes(), self.image('legacy.png').tobytes())
+        # A heat map uses every event even if the unused color would need future events.
+        for color in ('x','next2.dt'):
+            log = self.cli(*args,'--blend','heat','--palette','ember','--color',color,'--out',color+'.png')
+            self.assertIn('reused', log)
+        self.assertEqual(self.image('x.png').tobytes(), self.image('next2.dt.png').tobytes())
+        self.assertNotEqual(self.image('density.png').tobytes(), self.image('x.png').tobytes())
+
+    def test_coincident_splats_add_weight_before_tone_mapping(self):
+        # This fan is narrower than one ulp of the heading. All directions coincide.
+        args = ['--width','320','--height','180','--initial','.5,0,0,1,1,0',
+                '--time','40','--fan','1e-20','--palette','white','--axes','x,y',
+                '--event','speed-min','--view','-1,1,-1,1']
+        for blend in ('density','heat'):
+            def draw(orbits, gain):
+                self.cli(*args,'--blend',blend,'--orbits',str(orbits),'--gain',str(gain),'--out','p.png')
+                return self.image('p.png').convert('L')
+            dim = draw(2, 1)
+            bright = draw(4, 1)
+            self.assertGreater(sum(bright.tobytes()), sum(dim.tobytes()))
+            # Floating-point addition versus multiplication may round by one code.
+            self.assertLessEqual(ImageChops.difference(bright,draw(2, 2)).getextrema()[1], 1)
 
     def test_window_reuses_physical_samples_and_keeps_absolute_time(self):
         args = ['--width','280','--height','160','--frames','11','--time','90',
@@ -116,6 +152,73 @@ class Sections(unittest.TestCase):
         self.cli(*args[:-6], '--launch-pitch','6','--out','target.png')
         self.assertIsNone(ImageChops.difference(self.image('target.png'),self.image('last.png')).getbbox())
         self.assertIsNotNone(ImageChops.difference(self.image('first.png'),self.image('last.png')).getbbox())
+
+    def test_sweep_sample_grid_and_fractional_frames(self):
+        args = ['--width','280','--height','160','--time','85','--window','2',
+                '--to-launch-yaw','20','--blend','density','--cache','cache',
+                '--orbits','6','--fan','10','--interlace','--retries','2']
+        self.cli(*args,'--frames','5','--out','regular')
+        log = self.cli(*args,'--frames','13','--samples','5','--out','slow')
+        self.assertEqual(log.count('reused'),5)
+        self.assertEqual(len(list((self.work/'cache').glob('*.hits'))),5)
+        for i in range(5):
+            self.assertEqual(self.image(f'regular/frame_{i:05}.png').tobytes(),
+                             self.image(f'slow/frame_{3*i:05}.png').tobytes())
+        self.cli(*args,'--frames','13','--samples','5','--workers','1','--frame','7','--out','still.png')
+        still = self.image('still.png').tobytes()
+        self.assertEqual(still, self.image('slow/frame_00007.png').tobytes())
+        self.assertNotEqual(still, self.image('slow/frame_00006.png').tobytes())
+        self.assertNotEqual(still, self.image('slow/frame_00008.png').tobytes())
+
+    def test_interlaced_seeds_use_different_launch_ids(self):
+        args = ['--width','280','--height','160','--time','60','--window','1','--frames','4',
+                '--orbits','6','--to-launch-yaw','0','--cache','cache']
+        self.cli(*args,'--interlace','--out','interlaced')
+        self.assertEqual(len(list((self.work/'cache').glob('*.hits'))),4)
+        self.assertNotEqual(self.image('interlaced/frame_00000.png').tobytes(),
+                            self.image('interlaced/frame_00003.png').tobytes())
+
+    def test_fit_axes_before_rotation(self):
+        # After a quarter turn only depth contributes to screen x, regardless
+        # of how the original horizontal coordinate was scaled.
+        args = ['--width','300','--height','180','--time','120','--axes','x,dx,dy',
+                '--yaw','90','--fit-axes','--blend','density','--cache','cache']
+        self.cli(*args,'--view','-1,1,-2,2','--out','one.png')
+        self.cli(*args,'--view','-10,10,-2,2','--out','two.png')
+        self.assertEqual(self.image('one.png').tobytes(), self.image('two.png').tobytes())
+
+    def test_retries_replace_unsafe_volume_starts(self):
+        args = [RECIPES/'extended'/'15-breathing-trinity.section.json',
+                '--time','165','--frames','4','--samples','4','--window','1',
+                '--guard','.001','--width','256','--height','144']
+        log = self.cli(*args,'--out','retried','--workers','1')
+        self.assertIn('retries', log)
+        self.assertEqual(log.count('completed 6/6'),4)
+        self.cli(*args,'--out','parallel','--workers','6')
+        for i in range(4):
+            self.assertEqual(self.image(f'retried/frame_{i:05}.png').tobytes(),
+                             self.image(f'parallel/frame_{i:05}.png').tobytes())
+
+    def test_extended_films(self):
+        files = sorted((RECIPES/'extended').glob('*.section.json'))
+        self.assertEqual([int(f.name[:2]) for f in files],
+                         [1,3,4,5,9,10,11,14,15,17,20,23,24,25,27,30,31,33,34,38,39,40,41,42,43,44])
+        for f in files:
+            with self.subTest(file=f.name):
+                r = json.loads(f.read_text(encoding='utf-8'))
+                prev = json.loads((RECIPES/'evolution'/f.name).read_text(encoding='utf-8'))
+                self.assertEqual((r['width'],r['height'],r['frames'],r['fps']), (1920,1080,900,30))
+                self.assertIn(r['blend'], ('density','heat'))
+                self.assertEqual(r['motion'],'linear')
+                self.assertEqual(r['orbits'], 6 * (prev['orbits'] if r.get('launch')=='corners' else 1))
+                for key in ('jacobi','mu','third','launchPitch','launchYaw'):
+                    if key in prev['to']:
+                        self.assertGreater(abs(r['to'][key]-r[key]), abs(prev['to'][key]-prev[key]))
+                if r['axes'].count(',') == 2:
+                    self.assertTrue(r['fitAxes'])
+                    self.assertNotEqual(r['yaw'],r['to']['yaw'])
+                    self.assertNotEqual(r['zoom'],r['to']['zoom'])
+                    self.assertNotIn('pitch',r['to'])
 
     def test_quarter_turn_fans(self):
         args = ['--system','square','--jacobi','3.345','--dimensions','3','--event','speed-min',

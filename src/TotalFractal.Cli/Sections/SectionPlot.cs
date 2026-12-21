@@ -83,6 +83,7 @@ internal sealed class SectionPlot
     private readonly int lookAhead;
     private readonly Vector3[] ramp;
     private Vector3[]? accumulation;
+    private DensityBuffer? density;
     private readonly float[] kernel = new float[4096];
     private readonly byte[] tone = new byte[8193];
 
@@ -96,7 +97,7 @@ internal sealed class SectionPlot
         if (r.NormalizeVelocity && (r.Axes != "dx,dy" || axes.Length != 2))
             throw new CliException("Velocity normalization needs axes dx,dy.");
         color = Column.Parse(r.Color, r.Dimensions);
-        lookAhead = Math.Max(axes.Max(a => a.LookAhead), color.LookAhead);
+        lookAhead = Math.Max(axes.Max(a => a.LookAhead), r.Blend == "heat" ? 0 : color.LookAhead);
         ramp = r.Palette switch
         {
             "prism" => [new(.07f, .16f, .95f), new(.10f, .81f, 1), new(.48f, 1, .75f), new(1, .36f, .065f), new(1, .06f, .24f)],
@@ -106,7 +107,8 @@ internal sealed class SectionPlot
             "ice" => [new(.1f, .38f, 1), new(.12f, .96f, .91f), new(1, .44f, .17f)],
             "orchid" => [new(.05f, .8f, 1), new(.32f, .11f, 1), new(1, .09f, .48f), new(1, .63f, .2f)],
             "white" => [Vector3.One, Vector3.One],
-            _ => throw new CliException("Use prism, lagoon, aqua, rose, ice, orchid or white.")
+            "ember" => [new(.12f,.09f,.56f), new(.38f,.25f,1), new(.91f,.28f,.61f), new(1,.63f,.19f), new(1,.98f,.79f)],
+            _ => throw new CliException("Use prism, lagoon, aqua, rose, ice, orchid, white or ember.")
         };
         // Fine Gaussian core with a faint, broader halo. Add light before mapping to bytes.
         for (int i = 0; i < kernel.Length; i++)
@@ -116,18 +118,29 @@ internal sealed class SectionPlot
 
     public int Draw(IEnumerable<Exposure> samples, FrameState camera, byte[] buffer)
     {
-        var pixels = accumulation ??= new Vector3[recipe.Width * recipe.Height];
-        Array.Clear(pixels);
+        if (recipe.Blend == "additive")
+        {
+            accumulation ??= new Vector3[recipe.Width * recipe.Height];
+            Array.Clear(accumulation);
+        }
+        else
+        {
+            density ??= new DensityBuffer(recipe, ramp);
+            density.Clear();
+        }
         int count = 0;
         foreach (var sample in samples)
-            count += Accumulate(sample, camera, pixels);
-        Finish(pixels, buffer);
+            count += Accumulate(sample, camera);
+        if (density != null) density.Finish(buffer, camera.Gain);
+        else Finish(accumulation!, buffer);
         return count;
     }
 
-    private int Accumulate(Exposure sample, FrameState camera, Vector3[] pixels)
+    private int Accumulate(Exposure sample, FrameState camera)
     {
         var r = recipe;
+        var pixels = accumulation;
+        bool heat = r.Blend == "heat";
         int w = r.Width, h = r.Height;
         var (hits, field, f, weight) = sample;
         double size = Math.Max(.78, r.Size * h / 720);
@@ -141,13 +154,17 @@ internal sealed class SectionPlot
         double unit = r.NormalizeVelocity ? f.VelocityScale(field) : 1;
         double midX = (r.View[1] + r.View[0]) / 2, midY = (r.View[3] + r.View[2]) / 2;
         double scaleX = w * camera.Zoom / (r.View[1] - r.View[0]), scaleY = h * camera.Zoom / (r.View[3] - r.View[2]);
+        // Fit dissimilar units before turning the cloud. Then project the rotated
+        // coordinates at one isotropic scale, so yaw cannot stretch the depth axis.
+        double xScale = r.FitAxes ? scaleX / scaleY : 1;
+        if (r.FitAxes) scaleX = scaleY;
         int plotted = 0;
         for (int i = 0; i < hits.Length - lookAhead; i++)
         {
             ref readonly var p = ref hits[i];
             // Never make a return pair across the end of one flight and start of the next.
             if (p.Orbit != hits[i + lookAhead].Orbit || (r.MaxSpeed.HasValue && p.Speed > f.MaxSpeed)) continue;
-            double x = axes[0].Read(hits, i, basis) * unit - midX;
+            double x = (axes[0].Read(hits, i, basis) * unit - midX) * xScale;
             double y = axes[1].Read(hits, i, basis) * unit - midY;
             double z = axes.Length == 3 ? (axes[2].Read(hits, i, basis) - r.DepthCenter) * r.DepthScale : 0;
             double u = x * cy + z * sy;
@@ -155,11 +172,24 @@ internal sealed class SectionPlot
             double px = (w - 1) * .5 + (u * cr - v * sr) * scaleX;
             double py = (h - 1) * .5 + (v * cr + u * sr) * scaleY;
             if (!(px >= 0 && py >= 0 && px < w && py < h)) continue;
+            if (heat)
+            {
+                density!.Add(px, py, default, (float)weight);
+                plotted++;
+                continue;
+            }
             double c = (color.Read(hits, i, basis) - r.Range[0]) / (r.Range[1] - r.Range[0]);
             if (!double.IsFinite(c)) continue;
             double k = Math.Clamp(c, 0, 1) * (ramp.Length - 1);
             int j = Math.Min((int)k, ramp.Length - 2);
-            Vector3 rgb = Vector3.Lerp(ramp[j], ramp[j + 1], (float)(k - j)) * (float)(camera.Gain * weight);
+            Vector3 rgb = Vector3.Lerp(ramp[j], ramp[j + 1], (float)(k - j));
+            if (density != null)
+            {
+                density.Add(px, py, rgb, (float)weight);
+                plotted++;
+                continue;
+            }
+            rgb *= (float)(camera.Gain * weight);
             int x0 = Math.Max(0, (int)px - radius), x1 = Math.Min(w - 1, (int)px + radius);
             for (int iy = Math.Max(0, (int)py - radius); iy <= Math.Min(h - 1, (int)py + radius); iy++)
             {
@@ -167,7 +197,7 @@ internal sealed class SectionPlot
                 for (int ix = x0; ix <= x1; ix++)
                 {
                     int slot = (int)((d + (ix - px) * (ix - px)) * kernelScale);
-                    if (slot < kernel.Length) pixels[iy * w + ix] += rgb * kernel[slot];
+                    if (slot < kernel.Length) pixels![iy * w + ix] += rgb * kernel[slot];
                 }
             }
             plotted++;

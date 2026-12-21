@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using TotalFractal.Cli.Output;
 using TotalFractal.Cli.Sections;
@@ -37,6 +38,7 @@ internal static class SectionCommand
         var plot = new SectionPlot(r);
         int workers = a.Int("workers", Environment.ProcessorCount);
         bool check = a.Flag("check");
+        bool profile = a.Flag("profile");
         string? output = a.Str("out"), poster = a.Str("poster"), save = a.Str("save-recipe"), cache = a.Str("cache");
         var job = new FrameJob
         {
@@ -106,13 +108,34 @@ internal static class SectionCommand
             return hits;
         }
 
+        var sampling = new Stopwatch();
+        var drawing = new Stopwatch();
+        long pointCount = 0;
+        int frameCount = 0;
         void Draw(int index, byte[] buffer)
         {
+            if (profile) sampling.Start();
             FrameState f = r.At(index);
-            IEnumerable<Exposure> events = sweep != null
-                ? sweep.At(index, still ? index + 1 : job.End!.Value)
-                : [new Exposure(Samples(index, f), field, f, 1)];
+            Exposure[] events;
+            if (sweep != null)
+                events = sweep.At(index, still ? index + 1 : job.End!.Value).ToArray();
+            else
+            {
+                var hits = Samples(index, f);
+                events = [new Exposure(hits, field, f, 1)];
+            }
+            if (profile)
+            {
+                sampling.Stop();
+                drawing.Start();
+            }
             int plotted = plot.Draw(events, f, buffer);
+            if (profile)
+            {
+                drawing.Stop();
+                pointCount += plotted;
+                frameCount++;
+            }
             if (plotted == 0) throw new CliException($"No visible points at frame {index}. Check the event, view, time and speed cutoff.");
             if (still || (poster != null && index == r.Poster))
             {
@@ -120,12 +143,13 @@ internal static class SectionCommand
                 ScreenshotWriter.Save(buffer, r.Width, r.Height, still ? output! : poster!);
             }
         }
-        if (still)
-        {
-            Draw(frame, new byte[4 * r.Width * r.Height]);
-            return 0;
-        }
-        return FrameOutput.Write(job, r.Frames, r.Fps, title, (index, buffer, _) => Draw(index, buffer));
+        int result = 0;
+        if (still) Draw(frame, new byte[4 * r.Width * r.Height]);
+        else result = FrameOutput.Write(job, r.Frames, r.Fps, title, (index, buffer, _) => Draw(index, buffer));
+        if (profile && frameCount > 0)
+            Console.WriteLine($"section profile: {frameCount} frames | {pointCount / frameCount} points/frame | " +
+                $"samples {sampling.Elapsed.TotalMilliseconds / frameCount:F2} ms/frame | draw {drawing.Elapsed.TotalMilliseconds / frameCount:F2} ms/frame");
+        return result;
     }
 
     private const string Help = """
@@ -135,6 +159,7 @@ tfractal section [FILE.section.json] [options]
            --jacobi 3.235 --time 12000 --step .13 --guard .000005 --tolerance .000001
            --seed 100 --orbits 1 --launch section|volume|corners --workers N
            --launch-yaw DEG --launch-pitch DEG --fan DEG (spread one launch over N orbits)
+           --retries N retry rejected flights with nearby fan headings or fresh seeds (default 0)
            --initial x,y,z,dx,dy,dz (one position and velocity direction)
            corners replicates the initial fan around a square. Use a multiple of four orbits.
   Event    --event x|y|z --level 0 --direction both|up|down
@@ -143,15 +168,20 @@ tfractal section [FILE.section.json] [options]
   Plot     --axes dx,dy[,DEPTH] --color y --range .625,-.625 --view LEFT,RIGHT,BOTTOM,TOP
            Coordinates x y z dx dy dz speed t dt orbit along across rho r radius lx ly lz
            azimuth bearing inclination vzRatio. Prefix with next. or next2. and/or asinh. log. log1p. abs.
-           --palette prism|lagoon|aqua|rose|ice|orchid|white --gain 2 --size 1 --normalize-velocity
+           --palette prism|lagoon|aqua|rose|ice|orchid|white|ember --gain 2 --size 1 --normalize-velocity
+           --blend additive (original), density (hue from event), heat (palette from density)
            --yaw 0 --pitch 0 --roll 0 --rock 0 --depth-center 0 --depth-scale 1 --zoom 1
+           --fit-axes fit the horizontal range before rotation for unequal axis units
   Motion   --frames N or --duration SECONDS --fps 30 --motion linear|cycle|loop|ease
            --to-level etc. Animate level, heading, jacobi, mu, third, max-speed, yaw, pitch, roll, zoom, gain.
            --to-launch-yaw DEG --to-launch-pitch DEG rotate the initial velocity at fixed speed.
-           --window N average nearby simulated clouds within N frames at the current camera (default 0).
+           --window N average nearby clouds at the current camera with radius N in physical samples (default 0)
+           --samples N physical samples for a windowed linear or eased sweep (default one per frame)
+           --interlace stagger launch directions or seeds across the window
   Output   --width 1280 --height 720 --out FILE.png [--frame N] or --out DIR and/or --video FILE.mp4
            --poster FILE.png [--poster-frame N] --start N --end N --every N --overwrite --crf 16
            --ffmpeg PATH --codec libx264 --cache DIR (fixed or windowed events) --check --save-recipe FILE.section.json
+           --profile report sampling and drawing times, excluding output
 See examples/sections for recipes and projection conventions.
 """;
 }

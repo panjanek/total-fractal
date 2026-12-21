@@ -25,6 +25,9 @@ internal sealed record SectionRecipe
     public double LaunchPitch { get; set; }
     public double Fan { get; set; }
     public int Window { get; set; }
+    public int Samples { get; set; }
+    public bool Interlace { get; set; }
+    public int Retries { get; set; }
 
     public string Event { get; set; } = "x";
     public string Direction { get; set; } = "both";
@@ -35,10 +38,12 @@ internal sealed record SectionRecipe
     public string Color { get; set; } = "y";
     public double[] Range { get; set; } = [.625, -.625];
     public string Palette { get; set; } = "prism";
+    public string Blend { get; set; } = "additive";
     public bool NormalizeVelocity { get; set; }
     public double[] View { get; set; } = [-7.65, 7.65, -3.2, 5.4];
     public double DepthCenter { get; set; }
     public double DepthScale { get; set; } = 1;
+    public bool FitAxes { get; set; }
     public double Yaw { get; set; }
     public double Pitch { get; set; }
     public double Rock { get; set; }
@@ -90,8 +95,12 @@ internal sealed record SectionRecipe
         Launch = a.Str("launch", Launch);
         Fan = a.Double("fan", Fan);
         Window = a.Int("window", Window);
+        Samples = a.Int("samples", Samples);
+        Retries = a.Int("retries", Retries);
+        if (a.Has("interlace")) Interlace = a.Flag("interlace");
         Event = a.Str("event", Event); Direction = a.Str("direction", Direction);
         Axes = a.Str("axes", Axes); Color = a.Str("color", Color); Palette = a.Str("palette", Palette);
+        Blend = a.Str("blend", Blend);
         if (a.Has("normalize-velocity")) NormalizeVelocity = a.Flag("normalize-velocity");
         double[] ArrayOption(string key, int length, double[] previous)
         {
@@ -105,6 +114,7 @@ internal sealed record SectionRecipe
         View = ArrayOption("view", 4, View); Range = ArrayOption("range", 2, Range);
         if (a.Has("initial")) Initial = ArrayOption("initial", 6, []);
         DepthCenter = a.Double("depth-center", DepthCenter); DepthScale = a.Double("depth-scale", DepthScale);
+        if (a.Has("fit-axes")) FitAxes = a.Flag("fit-axes");
         Rock = a.Double("rock", Rock); Size = a.Double("size", Size);
         Width = a.Int("width", Width); Height = a.Int("height", Height);
         Fps = a.Double("fps", Fps);
@@ -170,6 +180,15 @@ internal sealed record SectionRecipe
             throw new CliException("Check integration time, step, guard, tolerance, seed and orbit count.");
         if (Window is < 0 or > 60 || Window > 0 && !MovingField)
             throw new CliException("Use a window radius of 0 to 60 frames. Smoothing requires a physical sweep.");
+        if (Samples != 0 && (Samples < 2 || Samples > 1000000 || Frames < 2 || Window == 0 || Motion is "cycle" or "loop"))
+            throw new CliException("Use 2 to 1000000 samples with a window and a linear or eased multi-frame sweep.");
+        if (Interlace && (Window == 0 || Fan == 0 && Initial != null))
+            throw new CliException("Interlacing requires a window and either generated launches or a fan.");
+        if (Retries is < 0 or > 64 || Retries > 0 && Initial != null && Fan == 0)
+            throw new CliException("Use up to 64 retries with a launch fan or generated starts.");
+        int groups = Interlace ? (Samples == 0 ? Frames : Samples) : 1;
+        if (Fan == 0 && Seed + (long)groups * Orbits * (Retries + 1) > int.MaxValue)
+            throw new CliException("Too many launch IDs for the requested samples and retries.");
         if (!(Fan >= 0 && Fan <= 360) || Fan > 0 && Orbits < 2)
             throw new CliException("Use a fan width of 0 to 360 degrees with multiple orbits.");
         if (Dimensions == 2 && (LaunchPitch != 0 || To.ContainsKey("launchPitch")))
@@ -192,6 +211,8 @@ internal sealed record SectionRecipe
             throw new CliException("Check width, height, frame count, poster index and fps.");
         if (Motion is not ("linear" or "cycle" or "ease" or "loop"))
             throw new CliException("Use linear, cycle, ease or loop motion.");
+        if (Blend is not ("additive" or "density" or "heat"))
+            throw new CliException("Use blend additive, density or heat.");
         if (View is not { Length: 4 } || !(View[1] > View[0] && View[3] > View[2]) ||
            Range is not { Length: 2 } || Range[0] == Range[1] || string.IsNullOrEmpty(Axes) ||
            string.IsNullOrEmpty(Color) || string.IsNullOrEmpty(Palette) || !(Size >= .5 && Size <= 4))

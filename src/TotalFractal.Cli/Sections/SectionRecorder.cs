@@ -37,12 +37,29 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
 
     public Hit[][] Record(Gravity field, FrameState frame, double[] cuts)
     {
-        // Flights run in parallel, then merge by ID to preserve reproducibility.
+        // Flights run in parallel, then merge in launch order for reproducibility.
         var flights = new Flight[recipe.Orbits];
+        int retries = 0;
         var options = new ParallelOptions { MaxDegreeOfParallelism = workers };
         Parallel.For(0, flights.Length, options, i =>
         {
             flights[i] = Integrate(field, frame, recipe.Seed + i, cuts);
+            // Discard the entire unsafe flight. At the same energy, try another
+            // generated start or a heading near the original fan direction.
+            int bins = recipe.Launch == "corners" ? recipe.Orbits / 4 : recipe.Orbits;
+            for (int attempt = 1; !flights[i].Complete && attempt <= recipe.Retries; attempt++)
+            {
+                int id = recipe.Seed + i;
+                var alternate = frame;
+                if (recipe.Fan == 0) id += attempt * recipe.Orbits;
+                else
+                {
+                    double offset = ((attempt * .618033988749895) % 1 - .5) * recipe.Fan / bins;
+                    alternate = frame with { LaunchYaw = frame.LaunchYaw + offset };
+                }
+                flights[i] = Integrate(field, alternate, id, cuts);
+                Interlocked.Increment(ref retries);
+            }
         });
         var complete = flights.Where(x => x.Complete).ToArray();
         int near = flights.Count(x => x.Encounter);
@@ -60,7 +77,8 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
             }
         }
         Console.WriteLine($"C={frame.Jacobi:G9} | completed {complete.Length}/{flights.Length}, close {near}, failed {flights.Length - near - complete.Length} | " +
-            $"clearance >= {complete.Min(x => x.Clearance):G5}, peak |dC| {complete.Max(x => x.Error):G5} | {result.Sum(a => (long)a.Length)} hits on {cuts.Length} cut(s)");
+            $"clearance >= {complete.Min(x => x.Clearance):G5}, peak |dC| {complete.Max(x => x.Error):G5} | {result.Sum(a => (long)a.Length)} hits on {cuts.Length} cut(s)" +
+            (retries == 0 ? "" : $" | {retries} retries"));
         return result;
     }
 
@@ -191,6 +209,7 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
         byte[] key = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
             version = 1,
+            retries = r.Retries == 0 ? (int?)null : r.Retries,
             r.System,
             r.Dimensions,
             f.Mu,
