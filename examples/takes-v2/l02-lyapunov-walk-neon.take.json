@@ -1,7 +1,7 @@
 {
   "$schema": "../takes/tfractal.take.schema.json",
   "name": "l02-lyapunov-walk-neon",
-  "description": "The Lyapunov map of the a1/a7 plane following an attractor's walk (0.1/s), in neon and ember, with a marker on the current map.",
+  "description": "The Lyapunov map of the a1/a7 plane following an attractor's walk (0.1/s), in neon and ember.",
   "mode": "lyapunov",
   "duration": 6,
   "seed": 12,
@@ -34,7 +34,6 @@
   },
   "look": {
     "palette": "neon",
-    "insidePalette": "ember",
-    "marker": true
+    "insidePalette": "ember"
   }
 }

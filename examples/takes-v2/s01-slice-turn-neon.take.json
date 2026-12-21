@@ -1,7 +1,7 @@
 {
   "$schema": "../takes/tfractal.take.schema.json",
   "name": "s01-slice-turn-neon",
-  "description": "The a1/a7 slice around an attractor's map, turning 70 degrees toward a4/a10 over 6 s. Escape in neon, bounded in ember, with a marker on the attractor's own map.",
+  "description": "The a1/a7 slice around an attractor's map, turning 70 degrees toward a4/a10 over 6 s. Escape in neon, bounded in ember.",
   "mode": "slice",
   "duration": 6,
   "motion": {
@@ -49,7 +49,6 @@
   },
   "look": {
     "palette": "neon",
-    "insidePalette": "ember",
-    "marker": true
+    "insidePalette": "ember"
   }
 }
