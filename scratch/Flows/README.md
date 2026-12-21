@@ -1,6 +1,8 @@
 # Continuous dynamics in Total Fractal
 
-This is a stand-alone rendering experiment for the CLI. The existing projects and solution are unchanged. The [local gallery](../../runs/flows/gallery/index.html) contains 16 stills and six silent 480p30 clips. Open the generated index in a browser, choose a thumbnail or use the arrow keys. The first six studies have a Play button. Each study includes the commands used to make it.
+This is a stand-alone rendering experiment for the CLI. The [original local gallery](../../runs/flows/gallery/index.html) contains 16 stills and six silent 480p30 clips. Open the generated index in a browser, choose a thumbnail or use the arrow keys. The first six studies have a Play button. Each study includes the commands used to make it.
+
+The [second series](STUDIES.md) explores Rössler return maps, ABC sections, driven pendulum rotation numbers, energy exchange and binary scattering. For the production CLI versions of the double gyre, circular restricted three-body contact maps and Duffing oscillator, see the [flow guide](../../examples/flows/README.md).
 
 ## What worked
 

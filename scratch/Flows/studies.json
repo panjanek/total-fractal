@@ -1,0 +1,185 @@
+[
+  {
+    "id": "folds",
+    "title": "Rössler attractor",
+    "kind": "Return map · Three peaks apart",
+    "axes": "xₙ · xₙ₊₃ · feedback c",
+    "caption": "Each orbit supplies pairs of local maxima separated by three returns. Points from 96,000 launches form overlapping sheets. Violet to red follows c from 4 to 7.8. Each layer has its own dynamics.",
+    "render": "rossler --params .234,.23,5.9,1.9 --view 8.4,8.4,8.65 --variant 5 --lag 3 --spin .125 --exposure .112 --orbits 96000 --hits 76",
+    "clip": "rossler",
+    "video": "rossler --params .234,.23,5.9,1.9 --view 8.4,8.4,8.65 --variant 5 --lag 3 --spin .125 --exposure .112 --orbits 96000 --hits 76 --to-spin 1.125 --cycle --frames 240",
+    "move": "The camera turns once around a family of return maps. At a side view, feedback c runs horizontally and reveals periodic windows.",
+    "chapter": "Three returns apart   /   Camera orbit"
+  },
+  {
+    "id": "braids",
+    "title": "ABC flow",
+    "kind": "Poincaré section · Crossing speed",
+    "axes": "x · y at fixed z, modulo 2π",
+    "caption": "Each point marks a crossing of the section in either direction. Blue means slow passage across the plane, red means fast. Rings trace regular motion. The repeated shapes at the sides are the same periodic cell.",
+    "render": "abc --params 1,1,.92,.35 --variant 4 --exposure 1.53 --orbits 480 --hits 16384 --dt .071",
+    "clip": "abc",
+    "video": "abc --params 1,1,.92,.35 --variant 4 --exposure 1.53 --orbits 480 --hits 16384 --dt .071 --to-params 1,1,.92,1.35 --cycle --frames 240 --thickness .0038",
+    "move": "The section moves through one spatial period from z = 0.35 × 2π. Five nearby cuts per video frame reduce flicker. The still is a single cut.",
+    "chapter": "Section height   /   One spatial period"
+  },
+  {
+    "id": "exchange",
+    "title": "Coupled oscillators",
+    "kind": "Energy at time 20",
+    "axes": "Initial displacement x₁ · x₂",
+    "caption": "Both oscillators start at rest. Amber shows more energy in the first, blue in the second. Dark seams mark equal shares. The identical oscillators exchange roles across either diagonal.",
+    "render": "exchange --time 20 --params 1,.17,1,0 --view 0,0,1.9 --ss 4",
+    "clip": "oscillators",
+    "video": "exchange --params 1,.17,1,0 --view 0,0,1.9 --time 5 --to-time 21 --frames 240 --ss 3",
+    "move": "Increase the observation time from 5 to 21. Small displacements near the centre stay orderly as thin bands develop farther out.",
+    "chapter": "Energy share   /   Time 5 to 21"
+  },
+  {
+    "id": "locks",
+    "title": "Driven pendulum",
+    "kind": "Rotation number · Forcing plane",
+    "axes": "Angular frequency ω · forcing amplitude A",
+    "caption": "Colours track mean turns per drive cycle. The first four positive integers are teal, orange, cream and violet, then the colours repeat. Scarlet marks negative rotation. Dark edges often separate locked regions.",
+    "render": "rotation --time 42 --params .36,.78,.5,0 --variant 5 --view .88,4.2,4.2 --xscale .085 --ss 5 --dt .06",
+    "clip": "pendulum",
+    "video": "rotation --time 42 --params .36,.78,.5,0 --variant 5 --view .88,4.2,4.2 --xscale .085 --ss 3 --dt .08 --to-params .69,.78,.5,0 --frames 210 --loop",
+    "move": "Damping goes from 0.36 to 0.69 and back. The driving torque has a steady component of 0.78.",
+    "chapter": "Turns per cycle   /   Damping 0.36 to 0.69"
+  },
+  {
+    "id": "flybys",
+    "title": "Binary scattering",
+    "kind": "Deflection and flight time",
+    "axes": "Entry heading α · impact parameter b",
+    "caption": "Hue follows the outgoing direction relative to the incoming one. Extra light marks a longer flight than along the gravity-free chord. Near-black particles have yet to leave the circle at time 26.",
+    "render": "scattering --params .31,.84,.05,0 --variant 1 --view -.36,-.24,1.38 --ss 6 --dt .016",
+    "clip": "scattering",
+    "video": "scattering --params .285,.84,.05,0 --variant 1 --view -.36,-.24,1.38 --ss 3 --dt .023 --to-params .462,.96,.05,0 --frames 210 --loop",
+    "move": "The right-hand mass fraction rises from 0.285 to 0.462 as entry speed rises from 0.84 to 0.96, then both return.",
+    "chapter": "Deflection and delay   /   Mass and speed"
+  },
+  {
+    "id": "ribbon",
+    "title": "Successive maxima",
+    "kind": "Rössler · One return",
+    "axes": "xₙ · xₙ₊₁ · feedback c",
+    "caption": "Each point pairs a peak with its immediate successor. The coloured layers are separate values of c. The bend near the crest splits into overlapping wings when viewed obliquely.",
+    "render": "rossler --params .2,.2,6.1,2.1 --view 8.3,8.3,8.35 --variant 5 --spin .14 --exposure .105 --orbits 96000 --hits 76",
+    "clip": "return",
+    "video": "rossler --params .2,.2,6.1,2.1 --view 8.3,8.3,8.35 --variant 5 --spin .14 --exposure .105 --orbits 96000 --hits 76 --to-spin 1.14 --cycle --frames 240",
+    "move": "Rotate the same measured peak pairs through a full turn. Colour follows c from violet at 4 to red at 8.2."
+  },
+  {
+    "id": "arch",
+    "title": "One attractor",
+    "kind": "Rössler · Fixed feedback",
+    "axes": "zₙ · zₙ₊₁",
+    "caption": "With a = b = 0.2 and c = 5.7, successive z maxima lie close to a single thin arch. Colour tracks time between peaks, from cooler for short intervals to warmer for longer ones.",
+    "render": "rossler --params .2,.2,5.7,0 --view 11.6,11.6,12.7 --width 480 --variant 0 --exposure .36 --orbits 2048 --hits 32"
+  },
+  {
+    "id": "fan",
+    "title": "Feedback sweep",
+    "kind": "Rössler · Front view",
+    "axes": "xₙ · xₙ₊₁",
+    "caption": "The same data as Successive maxima, viewed straight on. Stacking the curves for c between 4 and 8.2 exposes very narrow bands of high return density.",
+    "render": "rossler --params .2,.2,6.1,2.1 --view 8.3,8.3,8.35 --width 480 --variant 5 --exposure .085 --orbits 96000 --hits 76"
+  },
+  {
+    "id": "vortices",
+    "title": "Two directions",
+    "kind": "ABC · A = B = C = 1",
+    "axes": "x · y at z = π/4",
+    "caption": "Blue marks crossings towards increasing z and amber towards decreasing z. Both families share a section, but their regular islands occupy different parts of it.",
+    "render": "abc --params 1,1,1,.125 --variant 1 --exposure 1.65 --orbits 480 --hits 16384 --dt .071"
+  },
+  {
+    "id": "islet",
+    "title": "Inside an island",
+    "kind": "ABC · Positive crossings",
+    "axes": "x · y at z = 0.54π",
+    "caption": "Keep only crossings towards increasing z. Colour reflects each trajectory’s mean vertical drift. Tiny chains of islands follow the base of the large red lobe.",
+    "render": "abc --params 1,.98,.69,.27 --variant 0 --view .2,1.58,1.7 --exposure 3 --orbits 640 --hits 12300 --dt .071"
+  },
+  {
+    "id": "coast",
+    "title": "Separated streams",
+    "kind": "ABC · Launch labels",
+    "axes": "x · y at z = 0.47π",
+    "caption": "Colour follows the starting x coordinate. The distinct rings retain the colour of individual launches. Scattered crossings from many launches mix outside them.",
+    "render": "abc --params 1,.8,.55,.235 --variant 3 --exposure 1.85 --orbits 416 --hits 16384 --dt .065"
+  },
+  {
+    "id": "plumes",
+    "title": "Reversals",
+    "kind": "Pendulum · Weak steady torque",
+    "axes": "Angular frequency ω · forcing amplitude A",
+    "caption": "With a steady torque of just 0.01, regions of opposite rotation sit close together. The red streaks rotate backwards. Shifting the initial drive phase can change which solution a launch reaches.",
+    "render": "rotation --time 42 --params .25,.01,.5,.45 --variant 5 --view .88,4.2,4.2 --xscale .085 --ss 6 --dt .06"
+  },
+  {
+    "id": "lobes",
+    "title": "Locking regions",
+    "kind": "Pendulum · Moderate damping",
+    "axes": "Angular frequency ω · forcing amplitude A",
+    "caption": "At damping 0.56 and steady torque 0.83, larger areas rotate by nearly one or two turns per cycle. The ragged edges contain smaller regions with different averages.",
+    "render": "rotation --time 42 --params .56,.83,.5,0 --variant 5 --view .88,4.2,4.2 --xscale .085 --ss 5 --dt .06"
+  },
+  {
+    "id": "stairs",
+    "title": "Strong damping",
+    "kind": "Pendulum · High steady torque",
+    "axes": "Angular frequency ω · forcing amplitude A",
+    "caption": "Damping 1.1 and steady torque 1.83 give smoother steps. The darker transitions between colours cover intermediate rotation rates.",
+    "render": "rotation --time 42 --params 1.1,1.83,.5,0 --variant 5 --view .88,4.2,4.2 --xscale .085 --ss 4 --dt .06"
+  },
+  {
+    "id": "dwell",
+    "title": "Time in the second oscillator",
+    "kind": "Coupled oscillators · Time fraction",
+    "axes": "Initial displacement x₁ · x₂",
+    "caption": "Blue marks starts where the second oscillator has more energy for most of the interval. Amber favours the first. The comparison softens when the two shares differ by less than three percentage points.",
+    "render": "exchange --time 16 --params 1,.15,1,1 --view 1.45,1.18,1.08 --ss 6"
+  },
+  {
+    "id": "detuning",
+    "title": "Off resonance",
+    "kind": "Coupled oscillators · Unequal frequencies",
+    "axes": "Initial displacement x₁ · x₂",
+    "caption": "The second oscillator’s linear frequency rises to 1.14. A close view of the positive quadrant at time 12 reveals curling bands and tiny alternating fringes.",
+    "render": "exchange --time 12 --params 1,.08,1.14,0 --view 1.68,1.18,1.23 --ss 6"
+  },
+  {
+    "id": "impulse",
+    "title": "A push from rest position",
+    "kind": "Coupled oscillators · Velocity plane",
+    "axes": "Initial velocity v₁ · v₂",
+    "caption": "Both positions start at zero. The initial velocities set the energy. Colour shows which oscillator holds more at time 20. The second oscillator’s linear frequency is 0.95.",
+    "render": "exchange --time 20 --params 1,.25,.95,0 --plane 0,0,0,0,0,0,1,0,0,0,0,1 --view 0,0,4 --ss 4"
+  },
+  {
+    "id": "delay",
+    "title": "Time delay",
+    "kind": "Binary · Equal masses",
+    "axes": "Entry heading α · impact parameter b",
+    "caption": "The reference time is the gravity-free crossing of the same chord. Blue means quicker and gold means slower. Half a turn exchanges the equal masses, so the pattern repeats after π.",
+    "render": "scattering --view 0,0,1.77 --params .5,.85,.025,2 --time 30 --ss 5 --dt .016"
+  },
+  {
+    "id": "deflection",
+    "title": "Outgoing angle",
+    "kind": "Binary · Close view",
+    "axes": "Entry heading α · impact parameter b",
+    "caption": "The cyclic colour scale follows deflection at the first outward crossing. Bright and dark stripes wind into the encounter region. This view omits time-delay shading.",
+    "render": "scattering --params .32,.91,.054,1 --variant 1 --view .55,.34,.62 --ss 5 --dt .016"
+  },
+  {
+    "id": "velocity",
+    "title": "Launch speed",
+    "kind": "Binary · Fixed offset",
+    "axes": "Entry heading α · entry speed",
+    "caption": "The launch line now passes at a fixed signed offset of −0.19 from the centre. The slowest launches produce densely interleaved bands of outgoing direction.",
+    "render": "scattering --view 1.05,1.09,.86 --params .49,-.19,.042,3 --variant 1 --ss 6 --dt .016"
+  }
+]

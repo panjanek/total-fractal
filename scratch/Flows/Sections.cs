@@ -6,11 +6,11 @@ using TotalFractal.Rendering;
 
 sealed class Sampling(CliArgs cli, string kind)
 {
-    public readonly int Orbits = cli.Int("orbits", kind == "section" ? 128 : 65536);
-    public readonly int Hits = cli.Int("hits", kind == "section" ? 5000 : 64);
-    public readonly int Warmup = kind == "section" ? 0 : cli.Int("warmup", 60);
-    public readonly float Exposure = cli.Float("exposure", kind == "section" ? 15 : 90);
-    public readonly int Palette = cli.ColorMap("palette", kind == "section" ? 6 : 3);
+    public readonly int Orbits = cli.Int("orbits", kind switch { "abc"=>256,"rossler"=>16384,"section"=>128,_=>65536 });
+    public readonly int Hits = cli.Int("hits", kind switch { "abc"=>12288,"rossler"=>32,"section"=>5000,_=>64 });
+    public readonly int Warmup = kind is "section" or "abc" ? 0 : cli.Int("warmup", kind=="rossler" ? 36 : 60);
+    public readonly float Exposure = cli.Float("exposure", kind switch { "abc"=>2.5f, "rossler"=>.4f, "section"=>15, _=>90 });
+    public readonly int Palette = kind is "abc" or "rossler" ? 0 : cli.ColorMap("palette", kind == "section" ? 6 : 3);
 }
 
 sealed class Sections : IPlot

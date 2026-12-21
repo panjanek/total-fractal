@@ -15,6 +15,7 @@ if (args.Length == 0 || args[0] == "help")
             [--frames n --fps 30 --to-params a,b,c,d [--loop | --cycle]]
         Fields: [--ss 1] [--time T] [--to-time T] [--plane origin4,u4,v4]
         Sections: [--orbits n] [--hits n] [--warmup n] [--palette name] [--exposure q]
+        Experiments: [--variant n] [--lag n] [--spin turns] [--to-spin turns] [--thickness turns] [--xscale s]
         See scratch/Flows/README.md for the parameter order and examples.
         """);
     foreach (var (name, preset) in Shot.All)
@@ -36,17 +37,34 @@ try
     bool cycle = cli.Flag("cycle");
     if (cycle && loop) throw new CliException("Choose --cycle or --loop.");
     int repeats = cli.Int("repeat", 1);
-    bool section = shot.Kernel is "section" or "duffing" or "fork";
+    bool cloud = shot.Kernel is "abc" or "rossler";
+    bool section = shot.Kernel is "section" or "duffing" or "fork" || cloud;
+    int variant = (cloud || shot.Kernel is "rotation" or "scattering") ? cli.Int("variant",0) : 0;
+    int lag = shot.Kernel=="rossler" ? cli.Int("lag",1) : 1;
+    float thickness = shot.Kernel=="abc" ? cli.Float("thickness",0) : 0;
+    float xScale = shot.Kernel=="rotation" ? cli.Float("xscale",.30f) : 1;
+    if (shot.Kernel=="rossler")
+    {
+        time=cli.Float("spin",0);
+        until=cli.Float("to-spin",time);
+    }
     var sampling = section ? new Sampling(cli, shot.Kernel) : null;
-    var plane = shot.Kernel is "pendulum" or "binary" or "lorenz" or "magnets"
+    var plane = shot.Kernel is "pendulum" or "binary" or "lorenz" or "magnets" or "exchange"
         ? cli.Floats("plane",12) : null;
     cli.EnsureAllUsed();
     if (w is < 8 or > 8192 || h is < 8 or > 8192 || count < 1 || fps < 1 || repeats < 1 ||
-        ss is < 1 or > 8 || !(view[2] > 0 && dt > 0 && time > 0 && until > 0) ||
+        ss is < 1 or > 8 || !(view[2] > 0 && dt > 0) ||
+        !float.IsFinite(time) || !float.IsFinite(until) ||
+        (shot.Kernel!="rossler" && (time<=0 || until<=0)) ||
         Math.Max(until,time)/dt > 30000 || !view.Concat(par).Concat(end).Concat(plane ?? []).Append(dt).All(float.IsFinite))
         throw new CliException("Invalid dimensions, sampling or integration settings.");
     shot.Validate(par, dt);
     shot.Validate(end, dt);
+    if (shot.Kernel=="rotation" && (time<1 || time!=until || time!=MathF.Round(time) ||
+        !(float.IsFinite(xScale) && xScale>0) || time*Math.Tau/(.15*dt)>100_000))
+        throw new CliException("Use an integer number of periods, a positive xscale and a shorter run or larger dt.");
+    if (shot.Kernel is "exchange" or "scattering" && par[3]!=end[3])
+        throw new CliException("Keep the display selector fixed over a take.");
     if (shot.Kernel == "pendulum" && par[3] != end[3])
         throw new CliException("Keep the pendulum display fixed over a take.");
     if (!file.EndsWith(count > 1 ? ".mp4" : ".png", StringComparison.OrdinalIgnoreCase))
@@ -58,7 +76,8 @@ try
     Console.WriteLine($"{GL.GetString(StringName.Renderer)} / {cli.Command} {w}x{h} ss{ss}");
     if (section && (ss != 1 || cli.Has("time") || cli.Has("to-time")))
         throw new CliException("Use --orbits and --hits for sections instead of --ss and --time.");
-    using IPlot renderer = sampling == null ? new Fields(shot.Kernel, w, h, ss, plane)
+    using IPlot renderer = sampling == null ? new Fields(shot.Kernel, w, h, ss, plane, variant, xScale)
+        : cloud ? new Clouds(shot.Kernel,w,h,sampling,variant,lag,thickness)
         : new Sections(shot.Kernel, w, h, sampling);
     var pool = new BufferPool(w*h*4, 4);
     using var sink = count > 1 ? new FfmpegSink(file, w, h, fps, "libx264", 15, "ffmpeg", pool) : null;
@@ -106,6 +125,11 @@ record Shot(string Kernel, float Time, float Dt, float X, float Y, float HalfHei
         ["section"] = new("section", 1, .06f, .09f, 0, .53f, .125f),
         ["duffing"] = new("duffing", 1, .05f, 0, 0, 1, .3f, 1.2f, .2f, 0),
         ["fork"] = new("fork", 1, .05f, .35f, 0, 1.65f, .25f, 1.2f, .2f, 0),
+        ["rotation"] = new("rotation", 32, .09f, 1.05f, 1.5f, 1.45f, .2f, 0, .45f, 0),
+        ["exchange"] = new("exchange", 22, .025f, 0, 0, 2.4f, 1, 0, 1, 0),
+        ["scattering"] = new("scattering", 26, .024f, 0, 0, 1.77f, .35f, .85f, .05f, 0),
+        ["abc"] = new("abc",1,.055f,0,0,MathF.PI,1,1,1,0),
+        ["rossler"] = new("rossler",1,.024f,11.5f,11.5f,12,.2f,.2f,5.7f,0),
     };
 
     public void Validate(float[] p, float dt)
@@ -117,6 +141,13 @@ record Shot(string Kernel, float Time, float Dt, float X, float Y, float HalfHei
             "pendulum" when p[0] is <= 0 or >= 1 || p[1] <= 0 || p[3] is not (0 or 1 or 2) =>
                 "Use 0 < mass fraction < 1, positive length and display 0, 1 or 2.",
             "gyre" when p[2] <= 0 => "Drive period must be positive.",
+            "abc" when 4*dt*(Math.Abs(p[0])+Math.Abs(p[1])+Math.Abs(p[2]))>=Math.PI =>
+                "Reduce dt so an ABC segment cannot wrap more than half a period.",
+            "rossler" when p[3]<0 => "Use nonnegative c half-width.",
+            "rotation" when p[0] < 0 || p[2] is < 0 or >= 1 => "Check damping and discard fraction.",
+            "exchange" when p[0] < 0 || p[1] < 0 || p[2] <= 0 => "Use nonnegative coupling and quartic terms and positive frequency.",
+            "scattering" when p[0] is <= 0 or >= 1 || p[2] < .02 || dt > .04 =>
+                "Check binary mass fraction, softening >= .02 and dt <= .04.",
             "magnets" when p[0] <= 0 || p[1] <= 0 || p[2] < 0 =>
                 "Use positive damping and height, and a nonnegative spring.",
             "stability" when p[0] <= 0 || p[3] is < 0 or >= 1 =>
@@ -137,11 +168,13 @@ interface IPlot : IDisposable
 sealed class Fields : IPlot
 {
     private readonly int w, h, ss;
+    private readonly string kernel;
     private readonly ComputeProgram program;
     private readonly ShaderStorageBuffer pixels = new();
 
-    public Fields(string kernel, int w, int h, int ss, float[]? plane)
+    public Fields(string kernel, int w, int h, int ss, float[]? plane, int variant, float xScale)
     {
+        this.kernel = kernel;
         this.w = w;
         this.h = h;
         this.ss = ss;
@@ -150,6 +183,9 @@ sealed class Fields : IPlot
             .Replace("// PALETTES", EmbeddedShaderSource.Load("palette.glsl"))
             .Replace("// SYSTEM", Read(kernel)), kernel);
         pixels.Upload(new uint[w*h]);
+        program.Use();
+        program.SetInt("variant",variant);
+        program.SetFloat("xScale",xScale);
         if (plane != null)
         {
             program.Use();
@@ -174,7 +210,9 @@ sealed class Fields : IPlot
         pixels.Bind(0);
 
         // Tiled like PlaneRenderer. A single RK4 update is much heavier than one polynomial step.
-        int tile = Math.Max(8, (int)Math.Sqrt(80_000_000.0 / (n*ss*ss)) / 8 * 8);
+        if (kernel=="rotation") n = (int)Math.Ceiling(time * Math.Tau / dt);
+        int budget = kernel switch { "exchange" => 500_000_000, "rotation" => 240_000_000, _ => 80_000_000 };
+        int tile = Math.Max(8, (int)Math.Sqrt((double)budget / (n*ss*ss)) / 8 * 8);
         for (int y = 0; y < h; y += tile)
         for (int x = 0; x < w; x += tile)
         {

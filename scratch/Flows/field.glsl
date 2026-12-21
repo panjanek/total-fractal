@@ -7,6 +7,7 @@ uniform vec3 view;
 uniform vec4 P;
 uniform float duration, stepSize;
 uniform int usePlane;
+uniform int variant;
 uniform vec4 plane[3];
 
 vec4 initial(vec2 q, vec4 standard) {
