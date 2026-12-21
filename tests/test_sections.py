@@ -83,6 +83,18 @@ class Sections(unittest.TestCase):
             self.assertIsNotNone(ImageChops.difference(self.image('single.png'),
                                  self.image(event+'/frame_00000.png')).getbbox())
 
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'FFmpeg needed for video')
+    def test_energy_sweep_poster(self):
+        args = ['--width','320','--height','180','--time','80','--orbits','8',
+                '--frames','5','--to-jacobi','3.26','--poster-frame','3','--cache','cache']
+        self.cli(*args, '--video','sweep.mp4','--poster','poster.png')
+        self.assertGreater((self.work/'sweep.mp4').stat().st_size, 0)
+        self.cli(*args, '--frame','3','--out','still.png')
+        self.assertIsNone(ImageChops.difference(self.image('poster.png'), self.image('still.png')).getbbox())
+        self.cli(*args, '--frame','0','--out','initial.png')
+        self.assertIsNotNone(ImageChops.difference(self.image('poster.png'), self.image('initial.png')).getbbox())
+        self.assertFalse(list((self.work/'cache').glob('*.hits')))
+
     def test_spatial_models(self):
         for model in ('triangle','square'):
             args=['--system',model,'--dimensions','3','--event','z','--direction','up',

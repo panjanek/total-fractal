@@ -14,7 +14,7 @@
   "color": "speed",
   "range": [0, 0.077],
   "palette": "lagoon",
-  "view": [-1.19, 1.57, -0.776, 0.776],
+  "view": [-1.29, 1.67, -0.836, 0.836],
   "gain": 3.3,
   "size": 1.74,
   "width": 1280,
@@ -28,5 +28,6 @@
   "maxSpeed": 0.01,
   "to": {
     "maxSpeed": 0.095
-  }
+  },
+  "poster": 84
 }

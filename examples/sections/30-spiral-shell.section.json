@@ -6,7 +6,7 @@
   "dimensions": 3,
   "jacobi": 3.405,
   "seed": 10,
-  "time": 32000,
+  "time": 96000,
   "guard": 0.00002,
   "event": "z",
   "axes": "x,y,log1p.dz",
@@ -14,8 +14,8 @@
   "range": [0, 1.5],
   "palette": "ice",
   "view": [-1.16, 0.16, -0.66, 0.082],
-  "gain": 2.78,
-  "size": 1.46,
+  "gain": 2.04,
+  "size": 1.08,
   "width": 1280,
   "height": 720,
   "frames": 180,
@@ -24,5 +24,6 @@
   "depthCenter": 1.29,
   "depthScale": 0.19,
   "rock": 49,
-  "direction": "up"
+  "direction": "up",
+  "poster": 54
 }

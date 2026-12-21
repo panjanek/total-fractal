@@ -7,7 +7,7 @@
   "mu": 0.02,
   "jacobi": 3.235,
   "seed": 100,
-  "time": 120000,
+  "time": 270000,
   "guard": 0.000005,
   "event": "x",
   "axes": "dx,dy",
@@ -15,8 +15,8 @@
   "range": [0.625, -0.625],
   "palette": "prism",
   "view": [-1.41, 1.41, -0.646, 1.07],
-  "gain": 2.45,
-  "size": 1.38,
+  "gain": 2.03,
+  "size": 1.11,
   "width": 1280,
   "height": 720,
   "frames": 210,
@@ -26,5 +26,5 @@
   "to": {
     "level": 0.56
   },
-  "poster": 12
+  "poster": 55
 }

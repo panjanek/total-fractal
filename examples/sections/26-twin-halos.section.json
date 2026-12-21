@@ -24,6 +24,6 @@
   "fps": 30,
   "motion": "cycle",
   "depthCenter": 0.56,
-  "depthScale": 0.63,
+  "depthScale": 0.42,
   "rock": 49
 }

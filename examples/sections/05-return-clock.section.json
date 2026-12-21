@@ -14,7 +14,7 @@
   "color": "next.x",
   "range": [-0.7, 0.76],
   "palette": "prism",
-  "view": [-0.48, 5.6, -0.29, 5.37],
+  "view": [-0.4, 5.45, -0.525, 5.575],
   "gain": 1.88,
   "size": 1.13,
   "width": 1280,
@@ -23,7 +23,7 @@
   "fps": 30,
   "motion": "cycle",
   "depthCenter": 0.13,
-  "depthScale": 2.15,
+  "depthScale": 1.55,
   "rock": 41,
   "direction": "up"
 }

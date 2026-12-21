@@ -55,7 +55,12 @@ For x extrema, `heading` rotates the measured coordinate in the orbital plane by
 
 ## Catalogue
 
-Compare Shifting Crests with Folded Time to isolate the changing measurement direction. Compare Breathing Trinity with Three Gravity Wells for the effect of sweeping the Jacobi constant. The last eight recipes explore additional triangle projections and four-primary dynamics.
+The first six recipes cover the requested planar events. Recipes 07–12 reproduce the six spatial studies. For the original moving sections, see Swallowtail, Three Gravity Wells, Closing Gate, Rising Tide and Folded Time. The two versions of the rotating peak cloud with changing shape use different controls.
+
+- **Shifting Crests** turns the measurement axis from 0° to 22° and back on the same orbit. Use this for smooth motion. **Folded Time** keeps the axis at 0°.
+- **Resonance Drift** keeps the x axis fixed and sweeps C from 3.232 to 3.26. **Breathing Trinity** uses the same approach on three wells, from 3.365 to 3.68. Compare it with **Three Gravity Wells** at constant C. These sweeps change the accessible region while keeping each individual trajectory conservative.
+
+For three primaries, try the return times between speed minima in **Glass Orrery** and the vertical peaks in **Time Capsule**. The square studies 37–40 show ensembles across all four wells. Studies 45–48 follow individual orbits in the same geometry.
 
 | Recipe | Model | Event and motion |
 | --- | --- | --- |
@@ -99,3 +104,11 @@ Compare Shifting Crests with Folded Time to isolate the changing measurement dir
 | [Quadrant](38-quadrant.section.json) | square 3D | Four masses. A sliding z section samples upward crossings on both sides of the orbital plane. |
 | [Petal Engine](39-petal-engine.section.json) | square 3D | Four masses. Positions at maximum height, colored by the velocity bearing. Rotation reveals the arches above each mass. |
 | [Rose Window](40-rose-window.section.json) | square 3D | Four masses. The closest passages to the barycenter are colored by the vertical velocity. |
+| [Resonance Drift](41-resonance-drift.section.json) | binary 2D | Three successive x maxima as C rises from 3.232 to 3.26. The energy sweep brings stable and chaotic trajectories into the same view. |
+| [Glass Orrery](42-glass-orrery.section.json) | triangle 3D | Three successive time gaps between speed minima in the triangle. Color gives the height at the shared event. |
+| [Time Capsule](43-time-capsule.section.json) | triangle 3D | Three return intervals between successive vertical peaks. Color marks the height of the second peak. |
+| [Iris](44-iris.section.json) | triangle 3D | Horizontal velocity at the top of each vertical excursion. Both axes compress fast flybys. Color gives height. |
+| [Corner Orbit](45-corner-orbit.section.json) | square 3D | A single spatial trajectory near the lower left mass of the square. Upward crossings of the orbital plane are colored by vertical speed. |
+| [Loom](46-loom.section.json) | square 3D | Local azimuth versus vertical angular momentum at speed minima around one corner of the square. Height separates the ripples. |
+| [Iridescence](47-iridescence.section.json) | square 3D | A single square orbit viewed at speed minima. Each horizontal radius from the first primary is paired with the height of the particle. |
+| [Moon Gates](48-moon-gates.section.json) | square 3D | Horizontal position and vertical velocity on a single orbit of the square. Color reveals the transverse position at speed minima. |

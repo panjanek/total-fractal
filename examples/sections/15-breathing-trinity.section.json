@@ -6,9 +6,9 @@
   "dimensions": 3,
   "jacobi": 3.365,
   "seed": 1,
-  "time": 54,
+  "time": 28,
   "guard": 0.00002,
-  "orbits": 1060,
+  "orbits": 4352,
   "launch": "volume",
   "event": "speed-min",
   "axes": "x,y,z",
@@ -16,8 +16,8 @@
   "range": [-0.25, 0.25],
   "palette": "prism",
   "view": [-2.07, 2.07, -1.165, 1.165],
-  "gain": 2.46,
-  "size": 1.49,
+  "gain": 1.88,
+  "size": 1.17,
   "width": 1280,
   "height": 720,
   "frames": 168,
@@ -29,5 +29,6 @@
   "to": {
     "yaw": 360,
     "jacobi": 3.68
-  }
+  },
+  "poster": 14
 }

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "Resonance Drift",
+  "description": "Three successive x maxima as C rises from 3.232 to 3.26. The energy sweep brings stable and chaotic trajectories into the same view.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.02,
+  "jacobi": 3.232,
+  "seed": 1,
+  "time": 53,
+  "guard": 0.000005,
+  "orbits": 1450,
+  "event": "x-max",
+  "axes": "x,next.x,next2.x",
+  "color": "dt",
+  "range": [0.5, 4.35],
+  "palette": "lagoon",
+  "view": [-1.88, 2.2, -1.15, 1.47],
+  "gain": 2.45,
+  "size": 1.44,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "linear",
+  "depthCenter": 0.16,
+  "depthScale": 1,
+  "rock": 26,
+  "to": {
+    "yaw": 360,
+    "jacobi": 3.26
+  }
+}

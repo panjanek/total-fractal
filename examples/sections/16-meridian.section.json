@@ -23,7 +23,7 @@
   "fps": 30,
   "motion": "cycle",
   "depthCenter": 0.97,
-  "depthScale": 1.48,
+  "depthScale": 0.94,
   "rock": 36,
   "direction": "up"
 }

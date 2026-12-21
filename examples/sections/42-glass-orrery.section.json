@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Glass Orrery",
+  "description": "Three successive time gaps between speed minima in the triangle. Color gives the height at the shared event.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "time": 96000,
+  "guard": 0.00002,
+  "event": "speed-min",
+  "axes": "dt,next.dt,next2.dt",
+  "color": "next.z",
+  "range": [-0.2, 0.2],
+  "palette": "prism",
+  "view": [0.81, 1.06, 0.838, 1.031],
+  "gain": 1.97,
+  "size": 1.07,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 0.934,
+  "depthScale": 1,
+  "rock": 36,
+  "to": {
+    "yaw": 360
+  }
+}

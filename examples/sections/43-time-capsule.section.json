@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Time Capsule",
+  "description": "Three return intervals between successive vertical peaks. Color marks the height of the second peak.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "time": 96000,
+  "guard": 0.00002,
+  "event": "z-max",
+  "axes": "dt,next.dt,next2.dt",
+  "color": "next.z",
+  "range": [0, 0.215],
+  "palette": "ice",
+  "view": [0.729, 1.011, 0.777, 0.963],
+  "gain": 2.06,
+  "size": 1.1,
+  "width": 1280,
+  "height": 720,
+  "frames": 180,
+  "fps": 30,
+  "motion": "cycle",
+  "depthCenter": 0.87,
+  "depthScale": 1,
+  "rock": 34,
+  "to": {
+    "yaw": 360
+  }
+}

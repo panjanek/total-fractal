@@ -64,8 +64,12 @@ def gallery(out):
         Time &nbsp; {r['time']:,} &nbsp; · &nbsp; {r.get('orbits',1):,} launches</p>
         <code>examples/sections/{path.name}</code><pre>{escape(json.dumps(r,indent=2))}</pre></details>
         </article>""")
+    shortcuts = [f'<a href="{file}">{label} ↗</a>'
+                 for file, label in [('overview.mp4', 'Watch the overview'), ('highlights.png', 'View highlights')]
+                 if (out/file).exists()]
     template = (HERE/'gallery.html').read_text(encoding='utf-8')
     (out/'index.html').write_text(template.replace('@@COUNT@@',str(len(cards)))
+        .replace('@@SHORTCUTS@@',' &nbsp; '.join(shortcuts))
         .replace('@@CARDS@@',''.join(cards)),encoding='utf-8')
 
 

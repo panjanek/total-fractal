@@ -7,7 +7,7 @@
   "mu": 0.02,
   "jacobi": 3.235,
   "seed": 100,
-  "time": 180000,
+  "time": 320000,
   "guard": 0.000005,
   "event": "x-max",
   "axes": "along,next.along,next2.along",
@@ -15,8 +15,8 @@
   "range": [0, 4.35],
   "palette": "prism",
   "view": [-1.32, 2.04, -0.726, 1.466],
-  "gain": 2.45,
-  "size": 1.32,
+  "gain": 2.06,
+  "size": 1.15,
   "width": 1280,
   "height": 720,
   "frames": 240,
@@ -28,5 +28,6 @@
   "to": {
     "yaw": 360,
     "heading": 22
-  }
+  },
+  "poster": 86
 }
