@@ -18,6 +18,17 @@ python examples/thumbnail/make_thumbnail.py examples/thumbnail/vortex.thumb.json
 title right-aligned in the empty top right (`"align": "right"`, `x` is then the block's right edge). Its
 glow lines are already wide, so it keeps `thick` at 1: a smaller render mixed in only blurs them.
 
+`vortex-short-cover.thumb.json` is a 9:16 cover for the v4 short (`vortex-short-cover_1080.jpg`,
+1080x1920). It shows the ring map at the short's 0:20 (`"clip"` and `"t"` pick a clip frame directly,
+as in the shorts specs), turned upright as the short shows it (`"rotate": "cw"`). The title is in the
+short's own style.
+
+At that frame the ring fills the upright image, so it is rendered smaller and lower: `"viewShift":
+[-0.75, 0.1, 1.4]` scales the view by 1.4 and moves its centre (by multiples of the view's scale,
+applied to every frame of a copied bake because the renderer smooths the camera). That frees the top
+third for the title, which starts 13% from the top. That keeps it inside the middle 3:4 that
+Instagram's profile grid shows.
+
 ## How the frame is made
 
 Nothing is taken from the video. The reel time `at` is mapped to the clip and frame `tfractal reel`

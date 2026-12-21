@@ -1,0 +1,16 @@
+{
+  "reel": "../reels/vortex.reel.json",
+  "clip": "04-e01-halo-rings-ice",
+  "t": 4.63,
+  "fps": 60,
+  "size": [1920, 1080],
+  "rotate": "cw",
+  "viewShift": [-0.75, 0.1, 1.4],
+  "thick": 1,
+  "title": {
+    "lines": ["STRANGE", "ATTRACTORS"],
+    "colors": ["#ffffff", "#ffd23f"],
+    "align": "right", "x": 0.95, "y": 0.13, "width": 0.78,
+    "outline": 0.007, "halo": 0.6, "glowOpacity": 0.35
+  }
+}
