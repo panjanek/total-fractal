@@ -20,6 +20,9 @@ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(445px,100%),1
 article{min-width:0}img,video{width:100%;display:block;background:black;object-fit:contain;aspect-ratio:16/9}
 header{margin:14px 0 4px;justify-content:space-between;font-size:14px}
 header a{margin-left:18px}span{font-size:12px;letter-spacing:1.8px;text-transform:uppercase;color:#8ab9d4}
+.chapters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:14px}
+.chapters button{font-variant-numeric:tabular-nums;padding:5px 12px}
+.chapters span{margin-left:auto}
 summary,code,pre{font:14px/1.55 Consolas,monospace}
 pre{white-space:pre-wrap;color:#b5c6e5}code{overflow-wrap:anywhere}
 </style></head>
@@ -41,7 +44,7 @@ function filter(){
   }
 }
 search.oninput=filter
-for(const button of document.querySelectorAll('button')){
+for(const button of document.querySelectorAll('button[data-tag]')){
   button.onclick=()=>{
     document.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false')
     button.setAttribute('aria-pressed','true')
@@ -50,6 +53,18 @@ for(const button of document.querySelectorAll('button')){
   }
 }
 document.addEventListener('play',e=>{for(const v of document.querySelectorAll('video'))if(v!==e.target)v.pause()},true)
+for(const button of document.querySelectorAll('button[data-seek]')){
+  const video=button.closest('article').querySelector('video')
+  button.onclick=()=>{
+    const seek=()=>{video.currentTime=Number(button.dataset.seek)}
+    if(video.readyState)seek()
+    else video.onloadedmetadata=()=>{
+      video.onloadedmetadata=null
+      seek()
+    }
+    video.play()
+  }
+}
 for(const link of document.querySelectorAll('.switch')){
   const video=link.closest('article').querySelector('video')
   link.onclick=event=>{

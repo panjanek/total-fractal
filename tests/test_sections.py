@@ -1,8 +1,10 @@
 """Build the Release CLI first. No OpenGL context is needed for these tests."""
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import unittest
 import uuid
 
@@ -219,6 +221,95 @@ class Sections(unittest.TestCase):
                     self.assertNotEqual(r['yaw'],r['to']['yaw'])
                     self.assertNotEqual(r['zoom'],r['to']['zoom'])
                     self.assertNotIn('pitch',r['to'])
+
+    def test_flight_catalogue(self):
+        files = sorted((RECIPES/'flights').glob('*.section.json'))
+        self.assertEqual([int(f.name[:2]) for f in files],
+                         [1,3,10,11,14,17,23,24,30,31,33,34,38,39,40,42,43,44])
+        for file in files:
+            with self.subTest(file=file.name):
+                r = json.loads(file.read_text(encoding='utf-8'))
+                extended = json.loads((RECIPES/'extended'/file.name).read_text(encoding='utf-8'))
+                self.assertEqual((r['width'],r['height'],r['frames'],r['fps']), (1920,1080,1200,30))
+                self.assertEqual(len(r['axes'].split(',')), 3)
+                self.assertEqual(r['axes'].split(',')[:2], extended['axes'].split(',')[:2])
+                self.assertEqual(r['event'], extended['event'])
+                self.assertEqual(r['motion'], 'linear')
+                self.assertNotEqual(r['yaw'], r['to']['yaw'])
+                self.assertNotIn('zoom', r['to'])
+                camera = r['flight']
+                self.assertGreater(camera['from'][2], camera['to'][2])
+                self.assertGreater(camera['fade'], 0)
+                self.assertGreaterEqual(r['poster'], camera['arrive']*(r['frames']-1))
+                self.assertLess(r['poster'], r['frames'])
+
+    def test_flight_gallery_chapters(self):
+        recipes = sorted((RECIPES/'flights').glob('*.section.json'))
+        for path in recipes:
+            for ext in ('.png','.mp4'):
+                (self.work/(path.name.split('.')[0]+ext)).touch()
+        subprocess.run([sys.executable, RECIPES/'render.py', '--flights', '--index', '--out', self.work],
+                       check=True, timeout=30)
+        html = (self.work/'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('@@', html)
+        cards = html.split('<article ')[1:]
+        self.assertEqual(len(cards), len(recipes))
+        for path, card in zip(recipes, cards):
+            with self.subTest(file=path.name):
+                r = json.loads(path.read_text(encoding='utf-8'))
+                slug = path.name.split('.')[0]
+                arrival = math.ceil((r['frames']-1) * r['flight']['arrive']) / r['fps']
+                self.assertIn(f'poster="{slug}.png" src="{slug}.mp4"', card)
+                self.assertIn('data-seek="0"', card)
+                self.assertIn(f'data-seek="{arrival}"', card)
+
+    def test_flight_stop_and_absolute_time(self):
+        args = ['--width','320','--height','180','--axes','dx,dy,y','--time','240',
+                '--frames','9','--flight','--eye','0,0,1.1','--stop-at','.03,-.01,.5',
+                '--fov','79','--arrive','.5','--fade','.7','--blend','density','--cache','cache']
+        self.cli(*args,'--out','seq','--save-recipe','flight.json')
+        self.assertEqual(json.loads((self.work/'flight.json').read_text())['flight']['to'], [.03,-.01,.5])
+        def image(i):
+            return self.image(f'seq/frame_{i:05}.png').tobytes()
+        self.assertNotEqual(image(0), image(2))
+        self.assertNotEqual(image(3), image(4))
+        for i in range(5,9):
+            self.assertEqual(image(4), image(i))
+        for i in (2,7):
+            log = self.cli('flight.json','--frame',str(i),'--cache','cache','--out','still.png')
+            self.assertIn('reused', log)
+            self.assertEqual(image(i), self.image('still.png').tobytes())
+        self.cli('flight.json','--to-yaw','135','--start','4','--out','turn')
+        self.assertNotEqual(self.image('turn/frame_00004.png').tobytes(),
+                            self.image('turn/frame_00008.png').tobytes())
+
+    def test_perspective_scale_fade_and_clipping(self):
+        # All events lie on x=0. At half a view height a 90° lens frames exactly one view height.
+        args = ['--width','320','--height','180','--axes','dx,dy,x','--event','x',
+                '--fit-axes','--palette','white','--time','240','--cache','cache']
+        def draw(*camera):
+            self.cli(*args,*camera,'--out','still.png')
+            return self.image('still.png').tobytes()
+        lens = ['--eye','0,0,.5','--fov','90']
+        self.assertEqual(draw(), draw(*lens))
+        self.assertEqual(draw('--zoom','2'), draw(*lens,'--depth-center','-2.15'))
+        for blend in ('density','heat','additive'):
+            bright = draw(*lens,'--blend',blend)
+            dark = draw(*lens,'--blend',blend,'--fade','.5')
+            self.assertGreater(sum(bright), sum(dark))
+        for z in ('0','-1'):
+            log = self.cli(*args,'--eye','0,0,'+z,'--out','behind.png',status=2)
+            self.assertIn('No visible points', log)
+            self.assertFalse((self.work/'behind.png').exists())
+
+    def test_flight_validation(self):
+        self.cli('--flight','--check',status=2)
+        for option, value in [('eye','0,1'), ('stop-at','0,0,0,0'), ('fov','180'),
+                              ('fov','0'), ('fade','-1'), ('arrive','0'), ('arrive','1.1')]:
+            self.cli('--axes','dx,dy,y','--'+option,value,'--check',status=2)
+        for flight in ({'from':None}, {'to':[0]}, {'unknown':0}):
+            (self.work/'bad.json').write_text(json.dumps({'axes':'dx,dy,y','flight':flight}))
+            self.cli('bad.json','--check',status=2)
 
     def test_quarter_turn_fans(self):
         args = ['--system','square','--jacobi','3.345','--dimensions','3','--event','speed-min',

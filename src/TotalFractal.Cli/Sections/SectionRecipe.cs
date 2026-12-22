@@ -44,6 +44,7 @@ internal sealed record SectionRecipe
     public double DepthCenter { get; set; }
     public double DepthScale { get; set; } = 1;
     public bool FitAxes { get; set; }
+    public CameraFlight? Flight { get; set; }
     public double Yaw { get; set; }
     public double Pitch { get; set; }
     public double Rock { get; set; }
@@ -115,6 +116,16 @@ internal sealed record SectionRecipe
         if (a.Has("initial")) Initial = ArrayOption("initial", 6, []);
         DepthCenter = a.Double("depth-center", DepthCenter); DepthScale = a.Double("depth-scale", DepthScale);
         if (a.Has("fit-axes")) FitAxes = a.Flag("fit-axes");
+        if (a.Has("flight")) Flight = a.Flag("flight") ? Flight ?? new CameraFlight() : null;
+        if (a.Has("eye") || a.Has("stop-at") || a.Has("arrive") || a.Has("fov") || a.Has("fade"))
+        {
+            Flight ??= new CameraFlight();
+            Flight.From = ArrayOption("eye", 3, Flight.From);
+            Flight.To = ArrayOption("stop-at", 3, Flight.To);
+            Flight.Arrive = a.Double("arrive", Flight.Arrive);
+            Flight.Fov = a.Double("fov", Flight.Fov);
+            Flight.Fade = a.Double("fade", Flight.Fade);
+        }
         Rock = a.Double("rock", Rock); Size = a.Double("size", Size);
         Width = a.Int("width", Width); Height = a.Int("height", Height);
         Fps = a.Double("fps", Fps);
@@ -213,6 +224,7 @@ internal sealed record SectionRecipe
             throw new CliException("Use linear, cycle, ease or loop motion.");
         if (Blend is not ("additive" or "density" or "heat"))
             throw new CliException("Use blend additive, density or heat.");
+        Flight?.Validate();
         if (View is not { Length: 4 } || !(View[1] > View[0] && View[3] > View[2]) ||
            Range is not { Length: 2 } || Range[0] == Range[1] || string.IsNullOrEmpty(Axes) ||
            string.IsNullOrEmpty(Color) || string.IsNullOrEmpty(Palette) || !(Size >= .5 && Size <= 4))

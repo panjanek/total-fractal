@@ -1,5 +1,7 @@
 # Gravitational Poincaré sections
 
+The [camera flights](flights/README.md) move into 18 rotating point clouds and stop inside them. These 40-second films use a perspective lens and fade distant points. Use `python examples/sections/render.py --flights --out runs/flights` to build the offline gallery.
+
 The [extended collection](extended/README.md) contains 26 thirty-second films at 1080p. Each sweeps a wider physical range. Spatial plots turn about the vertical axis and zoom in or out, with [density blending](density/README.md) for overlapping points.
 
 The [evolution catalogue](evolution/README.md) pairs every original plot with a second recipe that changes the dynamics. It includes a comparison at a fixed camera angle, advice on selecting a parameter and the exact range used in each film.
@@ -55,6 +57,7 @@ The [physical sweep guide](evolution/README.md) describes the additional launch 
 
 - `view` gives left, right, bottom and top axis limits. Each axis fills its screen dimension. Choose a matching aspect ratio when physical proportions matter. The depth coordinate is offset by `depthCenter` and multiplied by `depthScale`. The camera rotates about the view center. `normalizeVelocity` scales both binary x-cut velocity axes by the inverse of the allowed speed at (level, 0).
 - `palette` selects prism, lagoon, aqua, rose, ice, orchid, white or ember. `range` gives the color bounds, which may be reversed. `size` controls dot width relative to 720p. `gain` changes the exposure before highlight compression.
+- `flight` enables [perspective projection](flights/README.md#camera-controls) for triples of coordinates. Set `from` and `to` in unzoomed view heights, `arrive` as a fraction of the film, `fov` in vertical degrees and `fade` as the half-weight distance. Mesh angles and simulation parameters can keep changing after arrival.
 - `blend` defaults to `additive`, which sums colored light and compresses each channel separately. Try `density` to preserve event colors with brightness from local density, or `heat` to map density to the palette as well. See the [high-density examples](density/README.md) for exposure, splat width and profiling.
 - `frames` and `fps` set the movie length. Command-line `--duration` can set frames in seconds. Use `to` for target values of `level`, `heading`, `jacobi`, `mu`, `third`, `maxSpeed`, `yaw`, `pitch`, `roll`, `zoom` and `gain`. On the command line use e.g. `--to-level .4`. Camera angles are degrees. `rock` adds a sinusoidal pitch swing. `motion` can be linear, ease, cycle (exclude last endpoint) or loop (cosine out and back while yaw advances).
 - A fixed section is recorded once. `--cache DIR` reuses it across projections, filter settings and camera moves. Cache files are local binary plotting data. Remove a stale file to recompute. Moving planes and headings use sorted batches of cuts on the same orbit. Changes of mass or Jacobi constant require independent integrations per frame. Each flight keeps constant parameters and a new ensemble can introduce visible grain.

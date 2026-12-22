@@ -129,7 +129,7 @@ internal static class SectionCommand
                 sampling.Stop();
                 drawing.Start();
             }
-            int plotted = plot.Draw(events, f, buffer);
+            int plotted = plot.Draw(events, f, index, buffer);
             if (profile)
             {
                 drawing.Stop();
@@ -172,6 +172,10 @@ tfractal section [FILE.section.json] [options]
            --blend additive (original), density (hue from event), heat (palette from density)
            --yaw 0 --pitch 0 --roll 0 --rock 0 --depth-center 0 --depth-scale 1 --zoom 1
            --fit-axes fit the horizontal range before rotation for unequal axis units
+  Flight   --flight use a perspective camera with three plot coordinates
+           --eye 0,0,1.3 --stop-at 0,0,0 (right, up, toward viewer in view heights)
+           --arrive .6 fraction of film before stopping, independent of mesh motion
+           --fov 60 vertical degrees, --fade 0 half-light distance in view heights (0 disables)
   Motion   --frames N or --duration SECONDS --fps 30 --motion linear|cycle|loop|ease
            --to-level etc. Animate level, heading, jacobi, mu, third, max-speed, yaw, pitch, roll, zoom, gain.
            --to-launch-yaw DEG --to-launch-pitch DEG rotate the initial velocity at fixed speed.
