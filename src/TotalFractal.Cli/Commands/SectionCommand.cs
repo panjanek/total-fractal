@@ -161,6 +161,7 @@ tfractal section [FILE.section.json] [options]
            --launch-yaw DEG --launch-pitch DEG --fan DEG (spread one launch over N orbits)
            --retries N retry rejected flights with nearby fan headings or fresh seeds (default 0)
            --initial x,y,z,dx,dy,dz (one position and velocity direction)
+           --initial-speed V set speed and derive Jacobi instead (requires --initial)
            corners replicates the initial fan around a square. Use a multiple of four orbits.
   Event    --event x|y|z --level 0 --direction both|up|down
            or x-max|x-min|y-max|y-min|z-max|z-min|speed-max|speed-min|radius-max|radius-min|periapsis|apoapsis
@@ -179,6 +180,7 @@ tfractal section [FILE.section.json] [options]
   Motion   --frames N or --duration SECONDS --fps 30 --motion linear|cycle|loop|ease
            --to-level etc. Animate level, heading, jacobi, mu, third, max-speed, yaw, pitch, roll, zoom, gain.
            --to-launch-yaw DEG --to-launch-pitch DEG rotate the initial velocity at fixed speed.
+           --to-initial-x X --to-initial-y Y --to-initial-z Z move the explicit launch point at the specified Jacobi constant.
            --window N average nearby clouds at the current camera with radius N in physical samples (default 0)
            --samples N physical samples for a windowed linear or eased sweep (default one per frame)
            --interlace stagger launch directions or seeds across the window

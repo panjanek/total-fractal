@@ -21,6 +21,7 @@ internal sealed record SectionRecipe
     public int Orbits { get; set; } = 1;
     public string Launch { get; set; } = "section";
     public double[]? Initial { get; set; }
+    public double? InitialSpeed { get; set; }
     public double LaunchYaw { get; set; }
     public double LaunchPitch { get; set; }
     public double Fan { get; set; }
@@ -60,7 +61,8 @@ internal sealed record SectionRecipe
     public string Motion { get; set; } = "linear";
     public Dictionary<string, double> To { get; set; } = new();
 
-    [JsonIgnore] public bool MovingField => To.ContainsKey("jacobi") || To.ContainsKey("mu") || To.ContainsKey("third") ||
+    private bool MovingStart => To.ContainsKey("initialX") || To.ContainsKey("initialY") || To.ContainsKey("initialZ");
+    [JsonIgnore] public bool MovingField => MovingStart || To.ContainsKey("jacobi") || To.ContainsKey("mu") || To.ContainsKey("third") ||
         To.ContainsKey("launchYaw") || To.ContainsKey("launchPitch");
     [JsonIgnore] public bool MovingCut => To.ContainsKey("heading") || To.ContainsKey("level");
     [JsonIgnore] public bool Plane => Event is "x" or "y" or "z";
@@ -114,6 +116,10 @@ internal sealed record SectionRecipe
         }
         View = ArrayOption("view", 4, View); Range = ArrayOption("range", 2, Range);
         if (a.Has("initial")) Initial = ArrayOption("initial", 6, []);
+        if (a.Has("initial-speed")) InitialSpeed = a.Double("initial-speed", 0);
+        foreach (string axis in new[] { "x", "y", "z" })
+            if (a.Has("to-initial-" + axis))
+                To["initial" + axis.ToUpperInvariant()] = a.Double("to-initial-" + axis, 0);
         DepthCenter = a.Double("depth-center", DepthCenter); DepthScale = a.Double("depth-scale", DepthScale);
         if (a.Has("fit-axes")) FitAxes = a.Flag("fit-axes");
         if (a.Has("flight")) Flight = a.Flag("flight") ? Flight ?? new CameraFlight() : null;
@@ -168,10 +174,21 @@ internal sealed record SectionRecipe
             ? start + (target - start) * (key == "yaw" && Motion == "loop" ? u : p) : start;
         double third = System == "triangle" ? Mix("third", Third ?? 1.0 / 3) : 0;
         double mu = Mix("mu", Mu ?? (System == "binary" ? .02 : (1 - third) / 2));
-        return new FrameState(Mix("jacobi", Jacobi), mu, third, Mix("level", Level), Mix("heading", Heading),
+        double[]? initial = Initial;
+        if (MovingStart && Initial is { } q)
+            initial = [Mix("initialX", q[0]), Mix("initialY", q[1]), Mix("initialZ", q[2]), q[3], q[4], q[5]];
+        double jacobi = Mix("jacobi", Jacobi);
+        if (InitialSpeed is double speed && initial is { } pos)
+        {
+            // Moving the start at fixed speed gives each integration its own C.
+            var field = new Gravity(this, mu, third);
+            jacobi = field.TwicePotential(new(pos[0], pos[1], pos[2])) - speed * speed;
+            if (!double.IsFinite(jacobi)) throw new CliException("Invalid potential at the launch position.");
+        }
+        return new FrameState(jacobi, mu, third, Mix("level", Level), Mix("heading", Heading),
             Mix("maxSpeed", MaxSpeed ?? double.PositiveInfinity), Mix("yaw", Yaw),
             Mix("pitch", Pitch) + Rock * Math.Sin(Math.Tau * u), Mix("roll", Roll), Mix("zoom", Zoom), Mix("gain", Gain),
-            Mix("launchYaw", LaunchYaw), Mix("launchPitch", LaunchPitch));
+            Mix("launchYaw", LaunchYaw), Mix("launchPitch", LaunchPitch), initial);
     }
 
     public void Validate()
@@ -204,9 +221,12 @@ internal sealed record SectionRecipe
             throw new CliException("Use a fan width of 0 to 360 degrees with multiple orbits.");
         if (Dimensions == 2 && (LaunchPitch != 0 || To.ContainsKey("launchPitch")))
             throw new CliException("Launch pitch requires three dimensions.");
-        if (Initial is { } q && (q.Length != 6 || Orbits != 1 && Fan == 0 || !(q[0] * q[0] + q[1] * q[1] < Gravity.Radius * Gravity.Radius &&
-            Math.Abs(q[2]) < Gravity.Radius) || Dimensions == 2 && (q[2] != 0 || q[5] != 0)))
-            throw new CliException("Use one initial x,y,z,dx,dy,dz inside the cylinder, with z=dz=0 for planar runs.");
+        if (InitialSpeed is double speed && (!(speed > 0) || Initial == null || To.ContainsKey("jacobi")))
+            throw new CliException("A positive initial speed requires an explicit initial state and cannot be combined with a Jacobi sweep.");
+        if (MovingStart && Initial == null)
+            throw new CliException("Animating the launch position requires an explicit initial state.");
+        if (Initial is { } q && (q.Length != 6 || Orbits != 1 && Fan == 0))
+            throw new CliException("Use one initial x,y,z,dx,dy,dz or specify a fan for multiple orbits.");
         if (!Plane && !Peak && Event is not ("y-max" or "y-min" or "z-max" or "z-min" or "speed-max" or "speed-min"
             or "radius-max" or "radius-min" or "periapsis" or "apoapsis"))
             throw new CliException("Unknown section event.");
@@ -231,7 +251,8 @@ internal sealed record SectionRecipe
             throw new CliException("Specify axes, color, palette, range, size and an ordered left,right,bottom,top view.");
         if (To.ContainsKey("maxSpeed") && !MaxSpeed.HasValue) throw new CliException("Set maxSpeed before animating it.");
         foreach (var key in To.Keys)
-            if (key is not ("jacobi" or "mu" or "third" or "launchYaw" or "launchPitch" or "level" or "heading" or "maxSpeed" or "yaw" or "pitch" or "roll" or "zoom" or "gain"))
+            if (key is not ("jacobi" or "mu" or "third" or "launchYaw" or "launchPitch" or "initialX" or "initialY" or "initialZ" or
+                "level" or "heading" or "maxSpeed" or "yaw" or "pitch" or "roll" or "zoom" or "gain"))
                 throw new CliException($"Unknown animation parameter '{key}'.");
         try { _ = JsonSerializer.Serialize(this, Json); }
         catch (ArgumentException) { throw new CliException("All parameters must be finite."); }
@@ -243,7 +264,13 @@ internal sealed record SectionRecipe
                System == "triangle" && f.Third <= 0)
                 throw new CliException("Use positive zoom, gain, speed cutoff, masses and Jacobi constant. Keep heading strictly within ±90 degrees.");
             Gravity g = Field(f);
-            if (Initial != null) g.Launch(this, Seed, f);
+            if (f.Initial is { } p)
+            {
+                if (!(p[0] * p[0] + p[1] * p[1] < Gravity.Radius * Gravity.Radius && Math.Abs(p[2]) < Gravity.Radius) ||
+                    Dimensions == 2 && (p[2] != 0 || p[5] != 0))
+                    throw new CliException("Keep the initial position inside the cylinder, with z=dz=0 for planar runs.");
+                g.Launch(this, Seed, f);
+            }
             if (NormalizeVelocity) f.VelocityScale(g);
         }
     }
@@ -259,7 +286,8 @@ internal sealed record SectionRecipe
 }
 
 internal readonly record struct FrameState(double Jacobi, double Mu, double Third, double Level, double Heading,
-    double MaxSpeed, double Yaw, double Pitch, double Roll, double Zoom, double Gain, double LaunchYaw, double LaunchPitch)
+    double MaxSpeed, double Yaw, double Pitch, double Roll, double Zoom, double Gain, double LaunchYaw, double LaunchPitch,
+    double[]? Initial)
 {
     public double Slope => Math.Tan(Heading * Math.PI / 180);
     public double VelocityScale(Gravity g)

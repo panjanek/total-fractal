@@ -1,4 +1,4 @@
-"""Build the sixth film edit from the section catalogues."""
+"""Build the seventh film edit from the section catalogues."""
 from pathlib import Path
 import json
 import os
@@ -9,7 +9,7 @@ ROOT = HERE.parents[1]
 ORIGINAL = ROOT/'examples/sections'
 PROFILE = os.getenv('SECTION_FILM_PROFILE', '1080p30')
 SCALE = {'1080p30':1, '4k60':2}[PROFILE]
-WORK = ROOT/'runs'/('movie6' if SCALE==1 else 'movie6-4k60')
+WORK = ROOT/'runs'/('movie7' if SCALE==1 else 'movie7-4k60')
 RECIPES = (HERE if SCALE==1 else WORK)/'recipes'
 FPS = 30*SCALE
 WIDTH,HEIGHT = 1920*SCALE,1080*SCALE

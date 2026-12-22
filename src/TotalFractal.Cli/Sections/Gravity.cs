@@ -37,7 +37,7 @@ sealed class Gravity
     {
         // A fan shares one starting point and Jacobi constant. Sample bin centers
         // so a full 360 degree fan never duplicates its first direction.
-        State s = Start(r, r.Fan > 0 ? r.Seed : id, f.Jacobi);
+        State s = Start(r, r.Fan > 0 ? r.Seed : id, f);
         int bin = id - r.Seed, count = r.Orbits;
         if (r.Launch == "corners")
         {
@@ -57,9 +57,10 @@ sealed class Gravity
         return new(s.Q, new(planar * Math.Cos(angle), planar * Math.Sin(angle), speed * Math.Sin(tilt)));
     }
 
-    private State Start(SectionRecipe r, int id, double jacobi)
+    private State Start(SectionRecipe r, int id, FrameState frame)
     {
-        if (r.Initial is { } p)
+        double jacobi = frame.Jacobi;
+        if (frame.Initial is { } p)
         {
             Vec q = new(p[0], p[1], p[2]), v = new(p[3], p[4], p[5]);
             double available = TwicePotential(q) - jacobi;

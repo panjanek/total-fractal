@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "name": "Dragonfly",
+  "description": "Fixed view of Dragonfly. Raise the start along z at fixed Jacobi constant.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "guard": 5e-06,
+  "event": "periapsis",
+  "axes": "z,asinh.dx,y",
+  "color": "y",
+  "range": [
+    -0.376,
+    -0.202
+  ],
+  "palette": "orchid",
+  "view": [
+    -0.0305,
+    0.0305,
+    -4.88,
+    3.07
+  ],
+  "width": 1280,
+  "height": 720,
+  "depthCenter": -0.289,
+  "depthScale": 45,
+  "time": 2050,
+  "step": 0.132,
+  "window": 9,
+  "frames": 210,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 76,
+  "size": 1.34,
+  "poster": 115,
+  "third": 0.3315,
+  "to": {
+    "initialZ": 0.03
+  },
+  "orbits": 5,
+  "blend": "density",
+  "samples": 91,
+  "fan": 0.024,
+  "retries": 4,
+  "fitAxes": true,
+  "zoom": 0.82,
+  "yaw": -5,
+  "pitch": 6,
+  "roll": 0,
+  "initial": [
+    -0.5402255901267746,
+    0,
+    0.009,
+    0.3103398978383046,
+    0.38555520593414383,
+    -0.8689282657312919
+  ]
+}

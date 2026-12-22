@@ -75,7 +75,7 @@ def contact(rows):
         font=ImageFont.truetype('seguisb.ttf' if bold else 'segoeui.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor='lt')
     write(38,28,'Order From Chaos',48)
-    write(40,93,f'DRAFT 06      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
+    write(40,93,f'DRAFT 07      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
     write(862,41,'Select a shot by number or name.',25)
     write(862,83,'Times mark the center of each dissolve.',22,'#acb8c5',False)
     for i,r in enumerate(rows):
@@ -115,7 +115,10 @@ def main(preview=False):
         writer.writerows(rows)
     template=(HERE/'review.html').read_text(encoding='utf-8')
     content='\n'.join(table_row(r) for r in rows)
-    samples=[('compare-05-06.mp4','Compare cuts 5 and 6'),('ribbons-4k60.mp4','Ribbons in 4K60'),('density-comparison.png','Compare point density')]
+    samples=[('compare-06-07.mp4','Compare cuts 6 and 7'),
+             ('launch-studies/index.html','Launch studies'),
+             ('ribbons-4k60.mp4','Ribbons in 4K60'),
+             ('density-comparison.png','Compare point density')]
     links=''.join(f'<a href="{file}" target="_blank">{title} ↗</a>'
                   for file,title in samples if (OUTPUT/file).is_file())
     (OUTPUT/'index.html').write_text(template.replace('@@MOVIE@@',MOVIE).replace('@@ROWS@@',content)

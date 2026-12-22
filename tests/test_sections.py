@@ -350,6 +350,40 @@ class Sections(unittest.TestCase):
         for box in [(0,0,128,128),(128,0,256,128),(0,128,128,256),(128,128,256,256)]:
             self.assertIsNotNone(cloud.crop(box).getbbox())
 
+    def test_moving_initial_position(self):
+        args = ['--system','triangle','--dimensions','3','--jacobi','3.405',
+                '--time','125','--event','speed-min','--axes','z,dx','--color','y',
+                '--width','260','--height','160','--view','-.25,.25,-1,1']
+        sweep = ['--initial','-.54,0,.02,.31,.38,-.86','--frames','3',
+                 '--to-initial-x','-.53','--to-initial-y','.002','--to-initial-z','.03']
+        self.cli(*args,*sweep,'--save-recipe','move.json','--out','frames')
+        self.cli('move.json','--samples','3','--window','1','--cache','cache','--out','smooth')
+        self.assertEqual(len(list((self.work/'cache').glob('*.hits'))),3)
+        for i in range(3):
+            u = i/2
+            initial = f'{-.54+.01*u},{.002*u},{.02+.01*u},.31,.38,-.86'
+            self.cli(*args,'--initial',initial,'--out','still.png')
+            self.assertEqual(self.image(f'frames/frame_{i:05}.png').tobytes(),
+                             self.image('still.png').tobytes())
+        # Fixed launch speed implies different Jacobi constants along the segment.
+        log = self.cli(*args,*sweep,'--initial-speed','.8','--out','fixed')
+        actual = [float(s.split()[0]) for s in log.split('C=')[1:]]
+        self.assertEqual(len(actual), 3)
+        # Equilateral triangle of unit side with three equal masses.
+        h = math.sqrt(3) / 6
+        primaries = [(-.5,-h,0),(.5,-h,0),(0,2*h,0)]
+        for i, c in enumerate(actual):
+            u = i/2
+            q = (-.54+.01*u, .002*u, .02+.01*u)
+            potential = q[0]**2 + q[1]**2 + sum((2/3)/math.dist(q,p) for p in primaries)
+            self.assertAlmostEqual(c, potential - .8**2, delta=1e-8)
+        for invalid in (['--to-initial-x','.1'], ['--initial-speed','.3'],
+                        ['--initial','-.54,0,0,.31,.38,0','--to-initial-z','.01'],
+                        ['--initial','-.54,0,0,.31,.38,0','--to-initial-y','1.2'],
+                        ['--initial','-.54,0,0,.31,.38,0','--initial-speed','-1'],
+                        ['--initial','-.54,0,0,.31,.38,0','--initial-speed','.5','--to-jacobi','4']):
+            self.cli(*invalid,'--check',status=2)
+
     def test_sweep_matches_separate_still(self):
         for event, axes, change, view in [('x','dx,dy','--to-level','-8,8,-4,6'),
                 ('x-max','along,next.along,next2.along','--to-heading','-1.5,1.5,-1.5,1.5')]:

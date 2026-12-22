@@ -221,7 +221,7 @@ internal sealed class SectionRecorder(SectionRecipe recipe, int workers)
             r.Tolerance,
             r.Seed,
             r.Orbits,
-            r.Initial,
+            f.Initial,
             r.Launch,
             r.Fan,
             f.LaunchYaw,

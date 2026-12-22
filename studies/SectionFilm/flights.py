@@ -1,27 +1,37 @@
 """Camera paths. Each key sets time, screen-relative eye XYZ and yaw/pitch/roll in degrees."""
+from math import comb
+
+
+def bezier(*controls):
+    """Sample a single curve in eye XYZ and unwrapped yaw, pitch and roll."""
+    # The CLI interpolates the sampled keys. A control point shapes the entire
+    # pass without forcing the camera to reach it or to stop turning there.
+    degree = len(controls) - 1
+    keys = []
+    for i in range(33):
+        t = i / 32
+        weights = [comb(degree, j) * t**j * (1-t)**(degree-j) for j in range(degree+1)]
+        coords = [round(sum(w*x for w,x in zip(weights, axis)), 6) for axis in zip(*controls)]
+        keys.append((t, *coords))
+    return keys
+
+
 PATHS = {
-    # Cross one outer band on the way into the twin loops.
-    10: [
-        (0, 0, 0, 0.78, -100, 9, 0),
-        (0.22, -0.018, 0.023, 0.47, -137, 23, -8),
-        (0.355, -0.162, -0.008, 0.31, -150, 13, 2),
-        (0.493, -0.172185, -0.063404, 0.244625, -162, 29, 19),
-        (0.59, -0.299838, -0.053457, 0.124179, -171, 33, 22),
-        (0.665, -0.278867, 0.087433, 0.209797, -144, 21, 14),
-        (0.76, -0.172188, 0.149201, 0.211831, -138, 6, 3),
-        (0.89, -0.06, 0.02, 0.128, -182, 6, -6),
-        (1, 0.018, 0.001, 0.12, -217, 14, -13),
-    ],
-    # Descend early, linger above the blue rings, then look back through the copper arch.
-    30: [
-        (0, 0.199642, 0.004656, 0.674683, 29.395841, 27.019843, 54.11772),
-        (0.155, 0.23549, -0.082433, 0.227788, 36.85216, 38.31249, 57.404711),
-        (0.38, 0.265484, -0.194843, 0.133066, 60.041216, 64.373897, 63.539321),
-        (0.65, 0.130618, -0.239372, 0.163209, -77.446854, 64.812717, -90.607613),
-        (0.79, 0.057569, -0.015289, 0.149094, -114.44682, 0.044393, -95.020181),
-        (0.9, 0.007833, 0.006807, 0.094447, -43.168556, -32.193394, -105.59554),
-        (1, 0.011505, 0.00447, 0.115554, -7.531573, -11.288495, -117.96408),
-    ],
+    # Line up with the green arc on approach and keep turning through the opening.
+    10: bezier(
+        (-0.155, -0.15, 0.718, -151, 30, 18),
+        (-0.270661, -0.140222, 0.364858, -151, 33, 21),
+        (-0.261661, 0.080778, 0.151858, -149, 25, 19),
+        (-0.035, 0.152, 0.172, -116, -14, 0),
+    ),
+    # Let pitch continue past 90 degrees to follow the cyan rim up to the copper arch.
+    30: bezier(
+        (0.178, -0.005, 0.59, 31, 32, 49),
+        (0.336, -0.143, -0.035, 55, 47, 63),
+        (0.331, -0.306, 0.228, 71, 68, 77),
+        (0.059, -0.174, 0.149, 81, 145, 78),
+        (0.047, -0.012, 0.108, 82, 199, 88),
+    ),
     # Round the red wing before the wings close.
     3: [
         (0, 0.025, 0.044, 0.66, 43, 48, 0),
@@ -30,17 +40,13 @@ PATHS = {
         (0.78, -0.016, -0.025, 0.194, 92, 18, -9),
         (1, 0.043, 0.041, 0.197, 112, 31, 9),
     ],
-    # Meet the folded sheet at mid-shot, then turn to see the strands reopen.
-    11: [
-        (0, -0.073125, -0.069448, 0.430512, -57.33901, 7.21455, 10.607759),
-        (0.16, -0.043344, -0.101757, 0.248983, -75.827206, 13.929215, 18.998985),
-        (0.316, 0.044, -0.128, 0.162, -99, 28, 5),
-        (0.407, 0.06189, -0.110408, 0.150035, -110.505533, 25.99586, -0.130464),
-        (0.5, 0.083, -0.073, 0.143, -124, 22, -5),
-        (0.613, 0.093, -0.035, 0.13, -135, 17, -10),
-        (0.78, 0.079, 0.014, 0.154, -150, 8, -14),
-        (1, 0.024, 0.044, 0.21, -169, -7, -13),
-    ],
+    # Pass through the same eye and orientation at halfway in one continuous bank.
+    11: bezier(
+        (-0.074, -0.068, 0.424, -58, 7, 17),
+        (0.047, -0.216833, 0.011, -106, 38.833333, 11),
+        (0.191, 0.030167, 0.159, -149, 19.833333, -25),
+        (0.024, 0.044, 0.21, -169, -7, -15),
+    ),
     # Cross the gold branch at a shallow angle, looking toward the blue arches.
     14: [
         (0, 0, 0, 0.69, -44, -21, -2),
