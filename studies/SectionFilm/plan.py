@@ -1,4 +1,4 @@
-"""Build the seventh film edit from the section catalogues."""
+"""Build the eighth film edit from the section catalogues."""
 from pathlib import Path
 import json
 import os
@@ -9,7 +9,7 @@ ROOT = HERE.parents[1]
 ORIGINAL = ROOT/'examples/sections'
 PROFILE = os.getenv('SECTION_FILM_PROFILE', '1080p30')
 SCALE = {'1080p30':1, '4k60':2}[PROFILE]
-WORK = ROOT/'runs'/('movie7' if SCALE==1 else 'movie7-4k60')
+WORK = ROOT/'runs'/('movie8' if SCALE==1 else 'movie8-4k60')
 RECIPES = (HERE if SCALE==1 else WORK)/'recipes'
 FPS = 30*SCALE
 WIDTH,HEIGHT = 1920*SCALE,1080*SCALE
@@ -38,8 +38,7 @@ PLANS = {
     40: (.14,  .98,  31.59,  .95,  93, .64),
      1: (.12,  .93, 122.10,  .96,  92, .48),
      3: (.08,  .596, 71.76,  .94, 105, .70),
-    # Later start, same sample spacing. Pass through equal masses near half time.
-    11: (.7594,1.0298,63.91, .98,  87, .73),
+    11: (0,    1,    63.91,  .98,  87, .73),
     14: (.13,  .649, 93.00,  .98,  85, .72),
     17: (.37,  .995, 74.70, 1.06,  66, .75),
     23: (.36,  .995, 90.85, 1.05,  80, .74),
@@ -54,7 +53,7 @@ PLANS = {
     43: (.32,  .996, 46.23, 1.03,  67, .63),
     44: (.32,  .996, 84.00,  .97,  66, .65),
     20: (14/73,72/73,55.00, 1.00,  80, .74),
-    36: (.32,  .996, 78.00, 1.00,  81, 1.0),
+    36: (0,    1,    78.00, 1.00,  81, 1.0),
     26: (0, 256/295, 42.00, 1.00,  79, .87),
     18: (73/111, 0,  24.00, 1.00,  66, 1.1),
 }
@@ -85,6 +84,9 @@ def source(ident):
 def load(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
+def sweep_start(r, key):
+    return r['initial'][2] if key=='initialZ' else r[key]
+
 def build():
     RECIPES.mkdir(parents=True,exist_ok=True)
     for i,(ident,plan) in enumerate(PLANS.items()):
@@ -94,7 +96,6 @@ def build():
         r['samples']={'triangle':181,'binary':211,'square':151}[r['system']]
         # Cut the physical sweeps short of the broken or thin branches.
         if ident==3: r['samples']=127
-        if ident==11: r['samples']=73
         if ident==14:
             r.update(samples=109,description="Reduce the upper mass while following the connected rings at z = 0.059.")
         if ident==20: r.update(size=1.42)
@@ -105,12 +106,20 @@ def build():
         if ident==26:
             r.update(orbits=1080,time=44,window=13,samples=181,blend='density',fitAxes=True,
                      size=1.36,retries=12,interlace=True)
-        if ident==36:
-            # Northern Lights and Ribbons are different plots of the same events.
-            other=load(source(33))
-            for key in ('time','third','fan','retries','window','blend','fitAxes'):
-                r[key]=other[key]
-            r.update(orbits=2*other['orbits'],size=1.42,to=dict(third=other['to']['third']))
+        if ident in (11,36):
+            # Use the tested launch coordinates with the film's integration
+            # length and density. Both views share the same speed minima.
+            name='silk-curtain' if ident==11 else 'northern-lights'
+            study=load(HERE/'launch-studies'/f'{name}-height-at-constant-C.section.json')
+            for key in ('initial','jacobi','third','to'):
+                r[key]=study[key]
+            r['description']=("Raise the launch point at fixed C to spread the folds in height and horizontal velocity."
+                              if ident==11 else "Raise the launch point at fixed C to separate the velocity bands at speed minima.")
+            if ident==36:
+                silk=load(source(11))
+                for key in ('time','fan','retries','window','blend','fitAxes'):
+                    r[key]=silk[key]
+                r.update(orbits=2*silk['orbits'],size=1.42)
         count=cuts()[i+1]-cuts()[i]+(FADE if i+1<len(PLANS) else FADE//2)
         # Refine the physical grid without changing the Hann kernel's
         # zero-to-zero width in parameter space or total exposure.
@@ -139,8 +148,12 @@ def build():
                          for t,x,y,z,yaw,pitch,roll in PATHS[ident]]
         for key,end in r['to'].items():
             lo,hi=(a,b) if key=='yaw' else (p,q)
-            start=r[key]
-            r[key]=round(start+(end-start)*lo,10)
+            start=sweep_start(r,key)
+            first=round(start+(end-start)*lo,10)
+            if key=='initialZ':
+                r['initial'][2]=first
+            else:
+                r[key]=first
             r['to'][key]=round(start+(end-start)*hi,10)
         (RECIPES/source(ident).name).write_text(json.dumps(r,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
 

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Northern Lights",
-  "description": "Increase the top mass and sample velocity bearing and elevation at slow points. Ribbons cross as the launch explores different inclinations.",
+  "description": "Raise the launch point at fixed C to separate the velocity bands at speed minima.",
   "system": "triangle",
   "dimensions": 3,
   "jacobi": 3.405,
@@ -34,12 +34,20 @@
   "gain": 78.0,
   "size": 1.33,
   "poster": 422,
-  "third": 0.3279696,
+  "third": 0.3315,
   "to": {
-    "third": 0.33424288
+    "initialZ": 0.037
   },
   "orbits": 12,
   "samples": 361,
+  "initial": [
+    -0.5402255901267746,
+    0,
+    0.009,
+    0.3103398978383046,
+    0.38555520593414383,
+    -0.8689282657312919
+  ],
   "fan": 0.024,
   "retries": 24,
   "blend": "density",

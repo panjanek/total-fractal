@@ -4,7 +4,7 @@ from html import escape
 import re
 import subprocess as sp
 from PIL import Image, ImageDraw, ImageFont
-from plan import WORK, HERE, FPS, WIDTH, HEIGHT, PROFILE, cuts
+from plan import WORK, HERE, FPS, WIDTH, HEIGHT, PROFILE, cuts, sweep_start
 from edit import KEYS, MOVIE, length, part, recipe, start, take
 from captions import TITLES, SYMBOLS, reading, parameter
 
@@ -40,7 +40,7 @@ def info(index,k):
     param=parameter(r)
     return dict(shot=f'{index:02}',name=r['name'],cue=timestamp(cue),still=timestamp(fn),
                 flight=f'{k:02}',event=TITLES[k][0],coordinates=TITLES[k][2],
-                system=r['system'],dimensions=r['dimensions'],parameter=param,initial=r[param],final=r['to'][param],
+                system=r['system'],dimensions=r['dimensions'],parameter=param,initial=sweep_start(r,param),final=r['to'][param],
                 trajectories=r['orbits'],frames=r['frames'],first_frame=start(k),still_frame=fn,
                 readout=SYMBOLS[param][1]+' = '+reading(r,fn-start(k)),
                 samples=r['samples'],window_radius=r['window'],mean_projected_points=mean_points(k))
@@ -75,7 +75,7 @@ def contact(rows):
         font=ImageFont.truetype('seguisb.ttf' if bold else 'segoeui.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor='lt')
     write(38,28,'Order From Chaos',48)
-    write(40,93,f'DRAFT 07      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
+    write(40,93,f'DRAFT 08      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
     write(862,41,'Select a shot by number or name.',25)
     write(862,83,'Times mark the center of each dissolve.',22,'#acb8c5',False)
     for i,r in enumerate(rows):
@@ -115,7 +115,7 @@ def main(preview=False):
         writer.writerows(rows)
     template=(HERE/'review.html').read_text(encoding='utf-8')
     content='\n'.join(table_row(r) for r in rows)
-    samples=[('compare-06-07.mp4','Compare cuts 6 and 7'),
+    samples=[('compare-07-08.mp4','Compare cuts 7 and 8'),
              ('launch-studies/index.html','Launch studies'),
              ('ribbons-4k60.mp4','Ribbons in 4K60'),
              ('density-comparison.png','Compare point density')]

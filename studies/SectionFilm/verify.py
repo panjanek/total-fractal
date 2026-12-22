@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess as sp
 import numpy as np
 from plan import (WORK, FPS, FIRST, RESTART, BAR, cuts, source, FINALE, FADE, FADE_OUT,
-                  TRACK_SAMPLES, PICKUP, SCALE, WIDTH, HEIGHT, sampling)
+                  TRACK_SAMPLES, PICKUP, SCALE, WIDTH, HEIGHT, sampling, sweep_start)
 from edit import KEYS, MOVIE, TOP, label, recipe, start, span, length
 from render import RAWS
 
@@ -28,13 +28,14 @@ def check_plan():
             assert (r['width'],r['height'],r['fps'])==(WIDTH,HEIGHT,FPS)
             assert all(old[p]==r[p] for p in ('axes','event','system','dimensions')),label(k)
             assert r==json.loads((RAWS/(label(k)+'.json')).read_text()),label(k)
+            if k in (11,36):
+                # Both views sweep launch height at fixed mass and Jacobi constant.
+                assert r['to']=={'initialZ':.037} and r['initial'][2]==.009
+                assert r['third']==.3315 and r['jacobi']==3.405 and 'initialSpeed' not in r
+                assert r['samples']==180*sampling(k)+1
             if k==11:
-                # The camera crosses the band halfway through the slot.
-                # Keep the equal-mass configuration close to this key.
                 assert start(k)+FADE//2==102*FPS and span(k)==4*BAR
                 assert any(p['at']==.5 for p in r['flight']['path'])
-                equal=(1/3-r['third'])/(r['to']['third']-r['third'])
-                assert abs(equal-.5)*(length(k)-1)<.15*FPS
             if k in FINALE:
                 # The last four are new ensembles. The final shot also covers
                 # the recording's fractional bar of reverb.
@@ -44,10 +45,12 @@ def check_plan():
                 assert old['orbits']*2==r['orbits']
                 assert r['time']==old['time']
                 assert r['window']+1==sampling(k)*(old['window']+1),label(k)
-                param=next(key for key in r['to'] if key!='yaw')
-                new_delta=abs(r[param]-r['to'][param])*FPS/(length(k)-1)
-                old_delta=abs(old[param]-old['to'][param])*old['fps']/(old['frames']-1)
-                assert new_delta>old_delta,label(k)
+                if k!=11:
+                    # The other flights retain the catalogue's sweep parameter.
+                    param=next(key for key in r['to'] if key!='yaw')
+                    new_delta=abs(r[param]-r['to'][param])*FPS/(length(k)-1)
+                    old_delta=abs(old[param]-old['to'][param])*old['fps']/(old['frames']-1)
+                    assert new_delta>old_delta,label(k)
         assert cursor==start(k)
         cursor+=span(k)
     assert cursor==cuts()[-1]
@@ -121,7 +124,7 @@ def verify_titles():
             draw=lettering(key)
             r=recipe(key)
             value=parameter(r)
-            assert r[value]!=r['to'][value]
+            assert sweep_start(r,value)!=r['to'][value]
         # The neutral veil behind the text keeps background luma below the
         # character threshold. Ignore the region outside the veil.
         center=(92 if key in TOP else 988)*SCALE

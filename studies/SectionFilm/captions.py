@@ -7,7 +7,7 @@ import numpy as np
 from matplotlib import rc_context
 from matplotlib.mathtext import math_to_image
 from matplotlib.font_manager import FontProperties
-from plan import WORK, PLANS, FPS, SCALE
+from plan import WORK, PLANS, FPS, SCALE, sweep_start
 from edit import recipe, span, frames
 
 # Left half gives the sampling rule. Right half gives plot coordinates before
@@ -52,10 +52,10 @@ def formula(text):
 
 # Names in the CLI recipe, their symbols and decimal precision. Use the
 # central value of the physical sweep, independent of the camera path.
-SYMBOLS={'third':('m_3','m₃',5), 'mu':(r'\mu','μ',5),
+SYMBOLS={'third':('m_3','m₃',5), 'mu':(r'\mu','μ',5), 'initialZ':('z_0','z₀',5),
          'jacobi':('C','C',4), 'launchPitch':(r'\theta_0','θ₀',2)}
 AMBER='#ffda9d'
-MEANING={'third':'Third mass fraction', 'mu':'Secondary mass fraction',
+MEANING={'third':'Third mass fraction', 'mu':'Secondary mass fraction', 'initialZ':'Launch height',
          'jacobi':'Jacobi constant', 'launchPitch':'Launch angle'}
 
 def parameter(r):
@@ -65,7 +65,8 @@ def parameter(r):
 
 def reading(r,frame):
     k=parameter(r)
-    value=r[k]+(r['to'][k]-r[k])*(frame/(r['frames']-1))
+    start=sweep_start(r,k)
+    value=start+(r['to'][k]-start)*(frame/(r['frames']-1))
     digits=SYMBOLS[k][2]
     suffix='°' if k=='launchPitch' else ''
     return f'{value:.{digits}f}'.replace('-','−')+suffix
