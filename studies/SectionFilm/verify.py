@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import subprocess as sp
 import numpy as np
-from plan import WORK, FPS, FIRST, RESTART, BAR, cuts, ORIGINAL
+from plan import WORK, FPS, FIRST, RESTART, BAR, cuts, source, FINALE, FADE, FADE_OUT, TRACK_SAMPLES
 from edit import KEYS, MOVIE, TOP, label, recipe, start, span, length
 from render import RAWS
 
@@ -15,17 +15,26 @@ movie=folder/MOVIE
 
 def check_plan():
     cursor=0
+    assert tuple(KEYS[-len(FINALE):])==FINALE
+    assert start(38)+FADE//2==RESTART
     for k in KEYS:
         if k:
-            old=json.loads((ORIGINAL/(label(k)+'.section.json')).read_text(encoding='utf-8-sig'))
+            old=json.loads(source(k).read_text(encoding='utf-8-sig'))
             r=recipe(k)
-            assert all(old[p]==r[p] for p in ('axes','event','system','time','window','dimensions')),label(k)
-            assert old['orbits']*2==r['orbits']
+            assert all(old[p]==r[p] for p in ('axes','event','system','dimensions')),label(k)
             assert r==json.loads((RAWS/(label(k)+'.json')).read_text()),label(k)
-            param=next(key for key in r['to'] if key!='yaw')
-            new_delta=abs(r[param]-r['to'][param])/length(k)
-            old_delta=abs(old[param]-old['to'][param])/old['frames']
-            assert new_delta>old_delta
+            if k in FINALE:
+                # The last four are new ensembles. The final shot also covers
+                # the recording's fractional bar of reverb.
+                assert r['orbits']=={20:12,36:12,26:1080,15:60}[k]
+                assert 8*BAR<=span(k)<9*BAR
+            else:
+                assert old['orbits']*2==r['orbits']
+                assert all(old[p]==r[p] for p in ('time','window')),label(k)
+                param=next(key for key in r['to'] if key!='yaw')
+                new_delta=abs(r[param]-r['to'][param])/(length(k)-1)
+                old_delta=abs(old[param]-old['to'][param])/(old['frames']-1)
+                assert new_delta>old_delta,label(k)
         assert cursor==start(k)
         cursor+=span(k)
     assert cursor==cuts()[-1]
@@ -56,7 +65,9 @@ def verify_movie(track):
     assert len(delta)==total-1
     print('Decoded',len(img),'frames. Peak luminance floor',img.max((1,2)).min(),
           'duplicates',np.sum(delta==0),'peak change',round(delta.max(),2),'at',delta.argmax()/FPS,flush=True)
-    assert img.max((1,2)).min()>20 and not (delta==0).any()
+    assert img[:-FADE_OUT].max((1,2)).min()>20 and not (delta[:-FADE_OUT]==0).any()
+    assert img[-1].max()<10
+    assert img[-FPS:].mean()<.25*img[-FADE_OUT:-FADE_OUT+FPS].mean()
     assert np.max([delta[start(k)-1] for k in KEYS[1:]]) < 35
     hz=int(audio['sample_rate'])
     def pcm(path):
@@ -66,12 +77,13 @@ def verify_movie(track):
     dst=pcm(movie)
     assert abs(len(dst)-round(total*hz/FPS))<1025
     step=hz//FPS
-    assert len(src)<(RESTART-4)*step
+    assert len(src)==TRACK_SAMPLES and len(src)<(RESTART-4)*step
     def correlation(a,b):
         return min(np.corrcoef(a[::19,i],b[::19,i])[0,1] for i in [0,1])
     first=correlation(src,dst[:len(src)])
-    end=(total-BAR)*step
-    second=correlation(src[FIRST*step:end-(RESTART-FIRST)*step],dst[RESTART*step:end])
+    end=(RESTART-FIRST)*step+len(src)
+    assert 0<=total*step-end<step
+    second=correlation(src[FIRST*step:],dst[RESTART*step:end])
     # AAC's overlapped transform can spread a little energy backwards from
     # the pickup. Exclude one AAC frame at either edge of the quiet gap.
     gap=np.max(np.abs(dst[len(src)+1024:(RESTART-4)*step-1024]))
@@ -84,7 +96,7 @@ def verify_titles():
     # Compare the visible gold digits with the scheduled frame, including
     # frames late in each shot where an incorrect dissolve offset would show.
     from captions import lettering, parameter, reading
-    cues=[(k,i) for k in KEYS[1:] for i in [60,span(k)//2,span(k)-40]]
+    cues=[(k,i) for k in KEYS[1:] for i in [60,span(k)//2,span(k)-40-(FADE_OUT if k==KEYS[-1] else 0)]]
     condition='+'.join(f'eq(n,{start(k)+i})' for k,i in cues)
     out=sp.check_output(['ffmpeg','-v','error','-xerror','-threads','5','-i',movie,'-an',
                          '-vf',f"select='{condition}',extractplanes=y",'-fps_mode','passthrough',

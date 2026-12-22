@@ -1,12 +1,12 @@
-"""Build the second film cut from the 18 original flight recipes."""
+"""Build the third film edit from the section catalogues."""
 from pathlib import Path
 import json
 from flights import PATHS
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ORIGINAL = ROOT/'examples/sections/flights'
-WORK = ROOT/'runs/movie2'
+ORIGINAL = ROOT/'examples/sections'
+WORK = ROOT/'runs/movie3'
 RECIPES = HERE/'recipes'
 FPS = 30
 BEAT = 18
@@ -14,64 +14,91 @@ BAR = 4*BEAT
 FADE = 2*BEAT
 FIRST = 18*BAR
 RESTART = 315*BEAT
-DOUBLE = {10,30,14,34,42}
+# 8,326,656 decoded samples at 44.1 kHz. Cover the last fractional frame.
+TRACK_SAMPLES = 8326656
+END = RESTART-FIRST+(TRACK_SAMPLES*FPS+44099)//44100
+FINALE = (20,36,26,15)
+DOUBLE = {10,30,14,42,*FINALE}
+FADE_OUT = BAR*2
 
-# Source fractions of the physical sweep, gain multiplier and zoom, in order.
+# Physical sweep fractions, gain, zoom, vertical field of view, depth falloff.
 PLANS = {
-    10: (.32 , .996, .68, 1.02),
-    30: (.32 , .996, .75, .97),
-     1: (.12 , .93 , .74, .96),
-     3: (.08 , .596, .78, .94),
-    11: (.32 , .996, .77, .98),
-    14: (.13 , .995, .79, .98),
-    17: (.37 , .995, .83, 1.06),
-    23: (.36 , .995, .79, 1.05),
-    24: (.36 , .995, .74, .98),
-    31: (.32 , .996, .81, .94),
-    33: (.32 , .996, .80, 1.00),
-    34: (.32 , .996, .77, 1.03),
-    38: (.025, .78 , .76, .93),
-    39: (.08 , .91 , .81, 1.02),
-    40: (.14 , .98 , .81, .95),
-    42: (.32 , .996, .76, .99),
-    43: (.32 , .996, .69, 1.03),
-    44: (.32 , .996, .69, .97),
+    10: (.32,  .996, 63.92, 1.02,  78, .63),
+    30: (.32,  .996, 84.00,  .97,  78, .97),
+     1: (.12,  .93, 122.10,  .96,  92, .48),
+     3: (.08,  .596, 71.76,  .94, 105, .70),
+    11: (.32,  .996, 63.91,  .98,  87, .73),
+    14: (.13,  .649, 93.00,  .98,  85, .72),
+    17: (.37,  .995, 74.70, 1.06,  66, .75),
+    23: (.36,  .995, 90.85, 1.05,  80, .74),
+    24: (.36,  .995, 99.16,  .98,  93, .68),
+    31: (.32,  .996, 57.51,  .94,  94, .78),
+    33: (.32,  .996, 90.00, 1.00,  78, .96),
+    34: (.32,  .996, 69.00, 1.03,  82, .79),
+    38: (.025, .78,  18.24,  .93,  92, .58),
+    39: (.08,  .91,  24.30, 1.02,  71, .61),
+    40: (.14,  .98,  31.59,  .95,  93, .64),
+    42: (.32,  .996, 78.00,  .99,  89, .71),
+    43: (.32,  .996, 46.23, 1.03,  67, .63),
+    44: (.32,  .996, 84.00,  .97,  66, .65),
+    20: (14/73,72/73,55.00, 1.00,  80, .74),
+    36: (.32,  .996, 78.00, 1.00,  81, 1.0),
+    26: (0, 256/295, 42.00, 1.00,  79, .87),
+    15: (10/775,715/775,19, 1.00,  74, .81),
 }
 
-# For three straight approaches, keep the fractional yaw interval, starting
-# fraction along the original approach and time of arrival from the first edit.
+# Fractional yaw interval, starting fraction along the approach, arrival time.
 STRAIGHT = {
      1: (.26, .91, .36, .58),
     40: (.28, .98, .31, .59),
-    44: (.33, .99, .36, .58),
 }
 
 def cuts():
-    # Keep both occurrences of the two-beat pickup. Allow a beat for the
-    # original recording to decay fully before the downbeat in Dragonfly.
     marks=[FIRST]
     for k in PLANS:
-        extra={30:2,34:1,40:2}.get(k,0)
-        if k==34: assert marks[-1]+4*BAR+BEAT==RESTART
+        # Keep both occurrences of the two-beat pickup. Quadrant starts on
+        # the reprise after the original recording decays in Dragonfly.
+        extra={30:2,34:1,42:2}.get(k,0)
+        if k==38: assert marks[-1]==RESTART
         marks.append(marks[-1]+(8 if k in DOUBLE else 4)*BAR+extra*BEAT)
+    assert 0<=END-marks[-1]<BEAT
+    marks[-1]=END
     return marks
+
+def source(ident):
+    folder={15:'extended',20:'extended',26:'evolution',36:'evolution'}.get(ident,'flights')
+    return next((ORIGINAL/folder).glob(f'{ident:02}-*.json'))
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
 
 def build():
     RECIPES.mkdir(parents=True,exist_ok=True)
     for i,(ident,plan) in enumerate(PLANS.items()):
-        source=next(ORIGINAL.glob(f'{ident:02}-*.json'))
-        r=json.loads(source.read_text(encoding='utf-8-sig'))
-        p,q,gain,zoom=plan
-        r['orbits']*=2
+        r=load(source(ident))
+        p,q,gain,zoom,fov,fade=plan
+        r['orbits']=2*r.get('orbits',1)
         r['samples']={'triangle':181,'binary':211,'square':151}[r['system']]
-        if ident==3: r['samples']=127  # First 60% of the earlier grid, before the wings flatten.
-        # Both adjacent takes run for half a dissolve on either side of the mark.
-        r['frames']=cuts()[i+1]-cuts()[i]+(FADE if i+1<len(PLANS) else FADE//2)
-        r['fps']=FPS
-        r['poster']=round(.69*r['frames'])
-        r['gain']=round(gain*r['gain'],3)
-        r['zoom']=zoom
-        cam=r['flight']
+        # Cut the physical sweeps short of the broken or thin branches.
+        if ident==3: r['samples']=127
+        if ident==14:
+            r.update(samples=109,description="Reduce the upper mass while following the connected rings at z = 0.059.")
+        if ident==20: r.update(size=1.42)
+        if ident==15: r.update(orbits=60,time=530,size=1.42)
+        if ident==26:
+            r.update(orbits=1080,time=44,window=13,samples=181,blend='density',fitAxes=True,
+                     size=1.36,retries=12,interlace=True)
+        if ident==36:
+            # Northern Lights and Ribbons are different plots of the same events.
+            other=load(source(33))
+            for key in ('time','third','fan','retries','window','blend','fitAxes'):
+                r[key]=other[key]
+            r.update(orbits=2*other['orbits'],size=1.42,to=dict(third=other['to']['third']))
+        count=cuts()[i+1]-cuts()[i]+(FADE if i+1<len(PLANS) else FADE//2)
+        r.update(width=1920,height=1080,frames=count,fps=FPS,poster=round(.69*count),gain=gain,zoom=zoom)
+        cam=r.setdefault('flight',{})
+        cam.update(fov=fov,fade=fade)
+        r['to'].pop('zoom',None)
         if ident in STRAIGHT:
             a,b,k,arrive=STRAIGHT[ident]
             cam['from']=[round(x+k*(y-x),6) for x,y in zip(cam['from'],cam['to'])]
@@ -81,7 +108,7 @@ def build():
                 r.pop(key,None)
                 r['to'].pop(key,None)
             for key in ('from','to','arrive'):
-                del cam[key]
+                cam.pop(key,None)
             cam['path']=[dict(at=t,eye=[x,y,z],yaw=yaw,pitch=pitch,roll=roll)
                          for t,x,y,z,yaw,pitch,roll in PATHS[ident]]
         for key,end in r['to'].items():
@@ -89,7 +116,7 @@ def build():
             start=r[key]
             r[key]=round(start+(end-start)*lo,10)
             r['to'][key]=round(start+(end-start)*hi,10)
-        (RECIPES/source.name).write_text(json.dumps(r,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+        (RECIPES/source(ident).name).write_text(json.dumps(r,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
 
 if __name__=='__main__':
     build()

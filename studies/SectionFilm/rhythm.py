@@ -48,7 +48,7 @@ def analyse(track):
     result=dict(duration=duration,bpm=round(float(peak),4),beats_per_bar=group,seconds_per_bar=bar,
                 autocorrelation={k:round(v,4) for k,v in scores.items()},
                 beat_shift=[locate(x) for x in [79.2,81.6,82.8,84,85.2,86.4,87.6]],
-                restart=cue(RESTART),cuts=[cue(n) for n in cuts()])
+                restart=cue(RESTART),cuts=[cue(n) for n in cuts()[:-1]])
     WORK.mkdir(exist_ok=True,parents=True)
     (WORK/'rhythm.json').write_text(json.dumps(result,indent=2))
     print(result)

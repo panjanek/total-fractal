@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Twin Halos",
+  "description": "Redistribute an equal binary toward the left primary. The two families of rings at speed minima change their relative radii.",
+  "system": "binary",
+  "mu": 0.5,
+  "dimensions": 2,
+  "seed": 1,
+  "jacobi": 3.62,
+  "guard": 2e-05,
+  "event": "speed-min",
+  "axes": "x,y,speed",
+  "color": "speed",
+  "range": [
+    0,
+    1.12
+  ],
+  "palette": "ice",
+  "view": [
+    -1.29,
+    1.37,
+    -0.748,
+    0.748
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0.56,
+  "depthScale": 0.42,
+  "time": 44,
+  "step": 0.146,
+  "window": 13,
+  "frames": 612,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 42.0,
+  "size": 1.36,
+  "poster": 422,
+  "orbits": 1080,
+  "to": {
+    "mu": 0.244
+  },
+  "samples": 181,
+  "blend": "density",
+  "fitAxes": true,
+  "retries": 12,
+  "interlace": true,
+  "zoom": 1.0,
+  "flight": {
+    "fov": 79,
+    "fade": 0.87,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0.012,
+          0,
+          1.014
+        ],
+        "yaw": 15,
+        "pitch": 7,
+        "roll": 5
+      },
+      {
+        "at": 0.23,
+        "eye": [
+          0.021,
+          -0.033,
+          0.698
+        ],
+        "yaw": -7,
+        "pitch": -13,
+        "roll": 2
+      },
+      {
+        "at": 0.44,
+        "eye": [
+          -0.061,
+          0.014,
+          0.407
+        ],
+        "yaw": -39,
+        "pitch": -23,
+        "roll": -14
+      },
+      {
+        "at": 0.63,
+        "eye": [
+          -0.024,
+          0.043,
+          0.212
+        ],
+        "yaw": -71,
+        "pitch": -13,
+        "roll": -2
+      },
+      {
+        "at": 0.82,
+        "eye": [
+          0.011,
+          0.027,
+          0.179
+        ],
+        "yaw": -103,
+        "pitch": 16,
+        "roll": 19
+      },
+      {
+        "at": 1,
+        "eye": [
+          -0.02,
+          -0.026,
+          0.144
+        ],
+        "yaw": -132,
+        "pitch": 38,
+        "roll": 25
+      }
+    ]
+  }
+}

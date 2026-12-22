@@ -19,13 +19,17 @@ TITLES={
  10: ('Upward crossings of z = 0', r'\mathbf{L}_1=(\mathbf{r}-\mathbf{r}_1)\times\mathbf{v}', 'L₁ = (r − r₁) × v'),
  11: ('Speed minima', r'(z,\ \mathrm{asinh}(v_x),\ y)', '(z, asinh(vₓ), y)'),
  14: ('Upward crossings of z = 0.059', r'(x,\ y,\ \mathrm{asinh}(v_y))','(x, y, asinh(vᵧ))'),
+ 15: ('Speed minima', r'(x,\ y,\ z)', '(x, y, z)'),
  17: ('Crossings of x = 0', r'(v_x,\ v_y,\ y)', '(vₓ, vᵧ, y)'),
+ 20: ('Successive x maxima', r'(x_n,\ x_{n+1},\ x_{n+2})', '(xₙ, xₙ₊₁, xₙ₊₂)'),
  23: ('Speed minima', r'(x_n,\ t_{n+1}-t_n,\ y_n)', '(xₙ, tₙ₊₁ − tₙ, yₙ)'),
  24: ('Successive speed minima', r'(x_n,\ x_{n+1},\ t_{n+1}-t_n)', '(xₙ, xₙ₊₁, tₙ₊₁ − tₙ)'),
+ 26: ('Speed minima', r'(x,\ y,\ v)', '(x, y, v)'),
  30: ('Upward crossings of z = 0', r'(x,\ y,\ \ln(1+v_z))', '(x, y, ln(1 + v_z))'),
  31: ('Speed minima', r'(\rho_1,\ z,\ v_z)', '(ρ₁, z, v_z)'),
  33: ('Speed minima', r'(x,\ v_z,\ y)', '(x, v_z, y)'),
  34: ('Closest passes to mass 1', r'(z,\ \mathrm{asinh}(v_x),\ y)', '(z, asinh(vₓ), y)'),
+ 36: ('Speed minima', r'(\mathrm{bearing},\ \mathrm{inclination},\ z)', '(bearing, inclination, z)'),
  38: ('Crossings of z = 0.042', r'(x,\ y,\ \mathrm{asinh}(v_z))', '(x, y, asinh(v_z))'),
  39: ('Maximum height', r'(x,\ y,\ z)\ \mathrm{at}\ v_z=0,\ a_z<0', '(x, y, z) at v_z = 0, a_z < 0'),
  40: ('Closest passes to the barycenter', r'(x,\ y,\ z)\ \mathrm{at\ local\ minima\ of}\ |\mathbf{r}|', '(x, y, z) at local minima of |r|'),
@@ -49,6 +53,8 @@ def formula(text):
 SYMBOLS={'third':('m_3','m₃',5), 'mu':(r'\mu','μ',5),
          'jacobi':('C','C',4), 'launchPitch':(r'\theta_0','θ₀',2)}
 AMBER='#ffda9d'
+MEANING={'third':'Third mass fraction', 'mu':'Secondary mass fraction',
+         'jacobi':'Jacobi constant', 'launchPitch':'Launch angle'}
 
 def parameter(r):
     key,=SYMBOLS.keys() & r['to'].keys()
@@ -75,13 +81,18 @@ def lettering(key):
     letter=formula(SYMBOLS[param][0])
     equal=formula('=')
     numeric=ImageFont.truetype('seguisb.ttf',40*S)
+    # Spell out each live parameter on its first appearance only.
+    first_use=next(k for k in PLANS if parameter(recipe(k))==param)
+    hint=MEANING[param] if key==first_use else ''
+    small=ImageFont.truetype('seguisb.ttf',36*S)
+    gap=round(small.getlength(hint))+14*S if hint else 0
     # Right align the tabular figures to hold the decimal point steady.
     digit=round(numeric.getlength('0')/S)
     widths={ch:digit if ch.isdigit() else round(numeric.getlength(ch)/S) for ch in '0123456789−.°'}
     def extent(s):return sum(widths[ch] for ch in s)
     longest=max(extent(reading(r,i)) for i in range(r['frames']))
     pad=27*S
-    width=label.width+symbol.width+4*pad+letter.width+equal.width+(longest+26)*S
+    width=label.width+symbol.width+4*pad+gap+letter.width+equal.width+(longest+26)*S
     assert width<1720*S,(key,width/S)
     w,h=W*S,H*S
     x=(w-width)//2
@@ -91,8 +102,10 @@ def lettering(key):
     layer=Image.new('RGBA',(w,h))
     layer.paste('#f2f5fc',(x,cy-label.height//2),label)
     layer.paste('#bfeaf9',(first+pad,cy-symbol.height//2),symbol)
-    layer.paste(AMBER,(second+pad,cy-letter.height//2),letter)
-    layer.paste(AMBER,(second+pad+letter.width+14*S,cy-equal.height//2),equal)
+    if hint:
+        ImageDraw.Draw(layer).text((second+pad,cy),hint,font=small,fill=AMBER,anchor='lm')
+    layer.paste(AMBER,(second+pad+gap,cy-letter.height//2),letter)
+    layer.paste(AMBER,(second+pad+gap+letter.width+14*S,cy-equal.height//2),equal)
     for rule in first,second:
         ImageDraw.Draw(layer).rectangle((rule-S,cy-19*S,rule+S,cy+19*S),fill=(191,223,248,172))
     img=layer.resize((W,H),Image.Resampling.LANCZOS)

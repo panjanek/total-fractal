@@ -1,15 +1,15 @@
-"""Assemble the second cut at integer frame boundaries. All intermediates are local."""
+"""Assemble the film at integer frame boundaries. All intermediates are local."""
 import argparse
 import json
 from pathlib import Path
 import subprocess as sp
-from plan import WORK, PLANS, RECIPES, FPS, FADE, FIRST, RESTART, BAR, cuts
+from plan import WORK, PLANS, RECIPES, FPS, FADE, FIRST, RESTART, FADE_OUT, cuts
 from render import RAWS, frames
 
 KEYS=[0,*PLANS]
 PARTS=WORK/'parts'
 NAME='Order From Chaos: The 3-Body Problem & Strange Attractors'
-MOVIE='order-from-chaos-draft-02.mp4'
+MOVIE='order-from-chaos-draft-03.mp4'
 TOP={30,42,43,44}
 H264=['-c:v','libx264','-preset','medium','-threads','5','-crf','14','-g','120',
       '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
@@ -54,13 +54,15 @@ def assemble(key,redo=False):
         # Each part starts with the complete dissolve. The outgoing shot has
         # exactly FADE unused frames left over from the previous encode.
         if frames(title)!=n: raise ValueError(f'Rebuild captions for {label(key)}')
-        caption_out=(n-33)/FPS
+        tail=FADE_OUT if key==KEYS[-1] else 0
+        caption_out=(n-33-tail)/FPS
+        fade=f',fade=t=out:start_frame={n-tail}:nb_frames={tail-1}' if tail else ''
         filters=(
             f'[0:v]{source(prev)}[old];[1:v]{source(key)}[new];'
             f'[old][new]xfade=transition=fade:duration={FADE/FPS}:offset=0[world];'
             '[2:v]scale=out_color_matrix=bt709,format=yuva444p,fade=in:st=1.2:d=0.4:alpha=1,'
             f'fade=out:st={caption_out}:d=0.5:alpha=1[title];'
-            f'[world][title]overlay=x=0:y={-40 if key in TOP else 856}:format=yuv444,format=yuv420p[out]')
+            f'[world][title]overlay=x=0:y={-40 if key in TOP else 856}:format=yuv444,format=yuv420p{fade}[out]')
         run('-threads',2,'-ss',span(prev)/FPS,'-i',take(prev),'-threads',3,'-i',take(key),
             '-threads',2,'-i',title,
             '-filter_complex',filters,'-map','[out]','-frames:v',n,'-an',*H264,tmp)
@@ -81,7 +83,7 @@ def score():
             f'[main]apad=whole_len={first},atrim=end_sample={first},asetpts=N/SR/TB[a];'
             f'[copy]atrim=start_sample={offset}:end_sample={offset+end-first},asetpts=N/SR/TB,'
             f'afade=t=in:ns={2*step}:curve=hsin[b];'
-            f'[a][b]concat=n=2:v=0:a=1,afade=t=out:ss={end-BAR*step}:ns={BAR*step}:curve=hsin')
+            f'[a][b]concat=n=2:v=0:a=1,apad=whole_len={end},atrim=end_sample={end}')
 
 def mux(track):
     listing=PARTS/'segments.txt'

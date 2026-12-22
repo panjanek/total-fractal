@@ -9,7 +9,7 @@ from pathlib import Path
 
 CLI=ROOT/'src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe'
 RAWS=WORK/'raw'
-CACHE=ROOT/'runs/movie1/cache'  # The same physical samples serve both cuts.
+CACHE=ROOT/'runs/movie1/cache'  # Reuse physical samples across film edits.
 
 def frames(p):
     cmd=['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames','-of','csv=p=0',str(p)]
@@ -42,7 +42,7 @@ if __name__=='__main__':
     parser.add_argument('--redo',action='store_true')
     args=parser.parse_args()
     RAWS.mkdir(parents=True,exist_ok=True)
-    ids=args.ids or [11,10,43,23,1,3,14,17,34,38,39,40,31,33,42,30,44,24]
+    ids=args.ids or list(PLANS)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         failures=[i for i in pool.map(shoot,ids) if i]
     if failures: raise SystemExit(f'Failed clips: {failures}')

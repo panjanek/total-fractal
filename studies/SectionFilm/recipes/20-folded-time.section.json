@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "name": "Folded Time",
+  "description": "Increase the mass of the companion and keep C fixed. New branches grow from the return map of three successive x maxima.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.0093,
+  "jacobi": 3.235,
+  "seed": 100,
+  "guard": 5e-06,
+  "event": "x-max",
+  "axes": "x,next.x,next2.x",
+  "color": "dt",
+  "range": [
+    0,
+    4.3
+  ],
+  "palette": "prism",
+  "view": [
+    -1.11,
+    1.71,
+    -0.78,
+    1.48
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0.36,
+  "depthScale": 1.2,
+  "time": 5100,
+  "step": 0.153,
+  "window": 16,
+  "frames": 612,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 55.0,
+  "size": 1.42,
+  "poster": 422,
+  "orbits": 12,
+  "fan": 18,
+  "to": {
+    "mu": 0.0209
+  },
+  "blend": "density",
+  "samples": 211,
+  "interlace": true,
+  "retries": 24,
+  "zoom": 1.0,
+  "fitAxes": true,
+  "flight": {
+    "fov": 80,
+    "fade": 0.74,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0,
+          -0.02,
+          0.625
+        ],
+        "yaw": 54,
+        "pitch": 21,
+        "roll": 11
+      },
+      {
+        "at": 0.26,
+        "eye": [
+          0.018,
+          -0.003,
+          0.445
+        ],
+        "yaw": 38,
+        "pitch": 5,
+        "roll": -11
+      },
+      {
+        "at": 0.45,
+        "eye": [
+          0.034,
+          0.014,
+          0.254
+        ],
+        "yaw": 13,
+        "pitch": -22,
+        "roll": -9
+      },
+      {
+        "at": 0.64,
+        "eye": [
+          0.02,
+          0.076,
+          0.148
+        ],
+        "yaw": -17,
+        "pitch": -36,
+        "roll": 14
+      },
+      {
+        "at": 0.86,
+        "eye": [
+          0.011,
+          0.078,
+          0.111
+        ],
+        "yaw": -48,
+        "pitch": -19,
+        "roll": 23
+      },
+      {
+        "at": 1,
+        "eye": [
+          0.028,
+          0.01,
+          0.079
+        ],
+        "yaw": -67,
+        "pitch": 6,
+        "roll": 9
+      }
+    ]
+  }
+}

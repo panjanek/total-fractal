@@ -10,9 +10,9 @@ from captions import TITLES, SYMBOLS, reading, parameter
 OUTPUT=WORK/'review'
 STILLS=OUTPUT/'stills'
 # Times relative to the first frame of the incoming dissolve.
-PICKS={0:20.8,1:5.52,3:4.7,10:14.75,11:6.58,14:4.6,17:6.25,23:7.75,
-       24:6.3,30:13.12,31:7.66,33:7.12,34:15.72,38:3.18,39:3.25,40:7.3,
-       42:14.58,43:7.44,44:7.5}
+PICKS={0:20.8,1:5.52,3:4.7,10:14.75,11:6.58,14:10.8,17:6.25,23:7.75,
+       24:6.3,30:9.4,31:7.66,33:8.3,34:5.7,38:3.18,39:3.25,40:7.3,
+       42:14.58,43:7.44,44:7.5,20:12.0,36:14.1,26:4.1,15:13.8}
 
 def timestamp(frame):
     ds=round(10*frame/FPS)
@@ -57,18 +57,19 @@ def contact(rows):
     W=1488
     top=146
     H=178
-    canvas=Image.new('RGB',(W,top+H*10+24),bg)
+    count=(len(rows)+2)//2  # Reserve a cell at the bottom for the music credit.
+    canvas=Image.new('RGB',(W,top+H*count+24),bg)
     draw=ImageDraw.Draw(canvas)
     def write(x,y,s,size=22,color='#e7eaf0',bold=True):
         font=ImageFont.truetype('seguisb.ttf' if bold else 'segoeui.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor='lt')
     write(38,28,'Order From Chaos',48)
-    write(40,93,'DRAFT 02      /      SHOT LIST               1080p     ·     30 fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
+    write(40,93,'DRAFT 03      /      SHOT LIST               1080p     ·     30 fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
     write(862,41,'Select a shot by number or name.',25)
     write(862,83,'Times mark the center of each dissolve.',22,'#acb8c5',False)
     for i,r in enumerate(rows):
-        x=32+(i//10)*734
-        y=top+(i%10)*H
+        x=32+(i//count)*734
+        y=top+(i%count)*H
         draw.line((x,y,x+689,y),fill='#24323f',width=1)
         p=STILLS/(r['shot']+'.jpg')
         if p.is_file():
@@ -78,11 +79,11 @@ def contact(rows):
         write(x,y+30,r['shot']+'     /     '+r['cue'],22,'#ebba7c')
         write(x,y+69,r['name'],30)
         write(x,y+119,r['event'],20,'#b3c5d5',False)
-    x,y=766,top+9*H
+    x,y=766,top+(count-1)*H
     draw.line((x,y,x+689,y),fill='#24323f')
     write(x+8,y+30,'GREENLAND     /     ALEX-PRODUCTIONS',21,'#8bd3d9')
     write(x+8,y+73,'The theme returns at 03:09.0.',23)
-    write(x+8,y+113,'The music fades over the final bar.',22,'#acb8c5',False)
+    write(x+8,y+113,'The three wells fade with the score.',22,'#acb8c5',False)
     canvas.save(OUTPUT/'shot-list.jpg',quality=96,subsampling=0)
 
 def main(preview=False):
