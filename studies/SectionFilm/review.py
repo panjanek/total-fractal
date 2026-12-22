@@ -12,7 +12,7 @@ OUTPUT=WORK/'review'
 STILLS=OUTPUT/'stills'
 # Times relative to the first frame of the incoming dissolve.
 PICKS={0:20.8,1:5.52,3:4.7,10:14.75,11:6.58,14:10.8,17:4.86,23:5.98,
-       24:4.9,30:9.5,31:5.92,33:15.72,34:5.7,38:3.18,39:3.25,40:7.3,
+       24:4.9,30:4.75,31:5.92,33:15.72,34:5.7,38:3.18,39:3.25,40:14.6,
        42:14.58,43:7.44,44:7.5,20:12.0,36:8.3,26:4.1,15:13.8}
 
 def timestamp(frame):
@@ -75,7 +75,7 @@ def contact(rows):
         font=ImageFont.truetype('seguisb.ttf' if bold else 'segoeui.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor='lt')
     write(38,28,'Order From Chaos',48)
-    write(40,93,f'DRAFT 04      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
+    write(40,93,f'DRAFT 05      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
     write(862,41,'Select a shot by number or name.',25)
     write(862,83,'Times mark the center of each dissolve.',22,'#acb8c5',False)
     for i,r in enumerate(rows):

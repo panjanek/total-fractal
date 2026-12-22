@@ -29,12 +29,12 @@
   "time": 5050,
   "step": 0.132,
   "window": 21,
-  "frames": 648,
+  "frames": 324,
   "fps": 30,
   "motion": "linear",
   "gain": 84.0,
   "size": 1.26,
-  "poster": 447,
+  "poster": 224,
   "third": 0.3279696,
   "to": {
     "third": 0.33424288

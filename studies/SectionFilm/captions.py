@@ -93,9 +93,12 @@ def lettering(key):
     widths={ch:digit if ch.isdigit() else round(numeric.getlength(ch)/S) for ch in '0123456789−.°'}
     def extent(s):return sum(widths[ch] for ch in s)
     longest=max(extent(reading(r,i)) for i in range(r['frames']))
-    pad=27*S
-    width=label.width+symbol.width+4*pad+gap+letter.width+equal.width+(longest+26)*S
-    assert width<1720*S,(key,width/S)
+    # The first use of a parameter adds its name. Tighten the gaps before
+    # the longer labels reach the title-safe margin.
+    ink=label.width+symbol.width+gap+letter.width+equal.width+(longest+26)*S
+    pad=min(27*S,(1720*S-ink)//4)
+    assert pad>=14*S,(key,ink/S)
+    width=ink+4*pad
     w,h=W*S,H*S
     x=(w-width)//2
     cy=(H-92)*S

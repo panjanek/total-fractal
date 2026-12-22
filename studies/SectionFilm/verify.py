@@ -19,6 +19,8 @@ def check_plan():
     assert tuple(KEYS[-len(FINALE):])==FINALE
     assert start(38)+FADE//2==RESTART
     assert span(33)==8*BAR
+    assert KEYS[2]==40 and span(40)==8*BAR+FADE
+    assert KEYS[15]==30 and span(30)==4*BAR
     for k in KEYS:
         if k:
             old=json.loads(source(k).read_text(encoding='utf-8-sig'))

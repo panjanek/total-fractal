@@ -1,4 +1,4 @@
-"""Build the fourth film edit from the section catalogues."""
+"""Build the fifth film edit from the section catalogues."""
 from pathlib import Path
 import json
 import os
@@ -9,7 +9,7 @@ ROOT = HERE.parents[1]
 ORIGINAL = ROOT/'examples/sections'
 PROFILE = os.getenv('SECTION_FILM_PROFILE', '1080p30')
 SCALE = {'1080p30':1, '4k60':2}[PROFILE]
-WORK = ROOT/'runs'/('movie4' if SCALE==1 else 'movie4-4k60')
+WORK = ROOT/'runs'/('movie5' if SCALE==1 else 'movie5-4k60')
 RECIPES = (HERE if SCALE==1 else WORK)/'recipes'
 FPS = 30*SCALE
 WIDTH,HEIGHT = 1920*SCALE,1080*SCALE
@@ -22,7 +22,7 @@ RESTART = 315*BEAT
 TRACK_SAMPLES = 8326656
 END = RESTART-FIRST+(TRACK_SAMPLES*FPS+44099)//44100
 FINALE = (20,36,26,15)
-DOUBLE = {10,30,14,33,42,*FINALE}
+DOUBLE = {10,40,14,33,42,*FINALE}
 THREE_BARS = {17,23,24,31}
 FADE_OUT = BAR*2
 PICKUP = 4*SCALE
@@ -35,7 +35,7 @@ def sampling(ident):
 # Physical sweep fractions, gain, zoom, vertical field of view, depth falloff.
 PLANS = {
     10: (.32,  .996, 63.92, 1.02,  78, .63),
-    30: (.32,  .996, 84.00,  .97,  78, .97),
+    40: (.14,  .98,  31.59,  .95,  93, .64),
      1: (.12,  .93, 122.10,  .96,  92, .48),
      3: (.08,  .596, 71.76,  .94, 105, .70),
     11: (.32,  .996, 63.91,  .98,  87, .73),
@@ -48,7 +48,7 @@ PLANS = {
     34: (.32,  .996, 69.00, 1.03,  82, .79),
     38: (.025, .78,  18.24,  .93,  92, .58),
     39: (.08,  .91,  24.30, 1.02,  71, .61),
-    40: (.14,  .98,  31.59,  .95,  93, .64),
+    30: (.32,  .996, 84.00,  .97,  78, .97),
     42: (.32,  .996, 78.00,  .99,  89, .71),
     43: (.32,  .996, 46.23, 1.03,  67, .63),
     44: (.32,  .996, 84.00,  .97,  66, .65),
@@ -69,7 +69,7 @@ def cuts():
     for k in PLANS:
         # Keep both occurrences of the two-beat pickup. Quadrant starts on
         # the reprise after the original recording decays in Dragonfly.
-        extra={30:2,34:1,42:2}.get(k,0)
+        extra={40:2,34:1,42:2}.get(k,0)
         if k==38: assert marks[-1]==RESTART
         bars=8 if k in DOUBLE else 3 if k in THREE_BARS else 4
         marks.append(marks[-1]+bars*BAR+extra*BEAT)
