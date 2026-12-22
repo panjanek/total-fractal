@@ -1,15 +1,19 @@
-"""Build the third film edit from the section catalogues."""
+"""Build the fourth film edit from the section catalogues."""
 from pathlib import Path
 import json
+import os
 from flights import PATHS
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 ORIGINAL = ROOT/'examples/sections'
-WORK = ROOT/'runs/movie3'
-RECIPES = HERE/'recipes'
-FPS = 30
-BEAT = 18
+PROFILE = os.getenv('SECTION_FILM_PROFILE', '1080p30')
+SCALE = {'1080p30':1, '4k60':2}[PROFILE]
+WORK = ROOT/'runs'/('movie4' if SCALE==1 else 'movie4-4k60')
+RECIPES = (HERE if SCALE==1 else WORK)/'recipes'
+FPS = 30*SCALE
+WIDTH,HEIGHT = 1920*SCALE,1080*SCALE
+BEAT = 18*SCALE
 BAR = 4*BEAT
 FADE = 2*BEAT
 FIRST = 18*BAR
@@ -18,8 +22,15 @@ RESTART = 315*BEAT
 TRACK_SAMPLES = 8326656
 END = RESTART-FIRST+(TRACK_SAMPLES*FPS+44099)//44100
 FINALE = (20,36,26,15)
-DOUBLE = {10,30,14,42,*FINALE}
+DOUBLE = {10,30,14,33,42,*FINALE}
+THREE_BARS = {17,23,24,31}
 FADE_OUT = BAR*2
+PICKUP = 4*SCALE
+# The closest approaches benefit most from extra hits at UHD.
+DETAIL = {26,30,33,36,42}
+
+def sampling(ident):
+    return 4 if SCALE==2 and ident in DETAIL else 2
 
 # Physical sweep fractions, gain, zoom, vertical field of view, depth falloff.
 PLANS = {
@@ -60,7 +71,8 @@ def cuts():
         # the reprise after the original recording decays in Dragonfly.
         extra={30:2,34:1,42:2}.get(k,0)
         if k==38: assert marks[-1]==RESTART
-        marks.append(marks[-1]+(8 if k in DOUBLE else 4)*BAR+extra*BEAT)
+        bars=8 if k in DOUBLE else 3 if k in THREE_BARS else 4
+        marks.append(marks[-1]+bars*BAR+extra*BEAT)
     assert 0<=END-marks[-1]<BEAT
     marks[-1]=END
     return marks
@@ -95,7 +107,16 @@ def build():
                 r[key]=other[key]
             r.update(orbits=2*other['orbits'],size=1.42,to=dict(third=other['to']['third']))
         count=cuts()[i+1]-cuts()[i]+(FADE if i+1<len(PLANS) else FADE//2)
-        r.update(width=1920,height=1080,frames=count,fps=FPS,poster=round(.69*count),gain=gain,zoom=zoom)
+        # Refine the physical grid without changing the Hann kernel's
+        # zero-to-zero width in parameter space or total exposure.
+        n=sampling(ident)
+        r['samples']=n*(r['samples']-1)+1
+        r['window']=n*(r['window']+1)-1
+        if SCALE==1:
+            r['size']=round(r['size']*(.90 if r['system']=='square' else .94),2)
+        else:
+            r['size']=1.02 if n==4 else 1.15
+        r.update(width=WIDTH,height=HEIGHT,frames=count,fps=FPS,poster=round(.69*count),gain=gain,zoom=zoom)
         cam=r.setdefault('flight',{})
         cam.update(fov=fov,fade=fade)
         r['to'].pop('zoom',None)

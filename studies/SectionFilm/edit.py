@@ -3,17 +3,17 @@ import argparse
 import json
 from pathlib import Path
 import subprocess as sp
-from plan import WORK, PLANS, RECIPES, FPS, FADE, FIRST, RESTART, FADE_OUT, cuts
+from plan import WORK, PLANS, RECIPES, FPS, FADE, FIRST, RESTART, FADE_OUT, cuts, SCALE, PICKUP, PROFILE
 from render import RAWS, frames
 
 KEYS=[0,*PLANS]
 PARTS=WORK/'parts'
 NAME='Order From Chaos: The 3-Body Problem & Strange Attractors'
-MOVIE='order-from-chaos-draft-03.mp4'
+MOVIE='order-from-chaos-draft-04.mp4' if SCALE==1 else f'order-from-chaos-{PROFILE}.mp4'
 TOP={30,42,43,44}
-H264=['-c:v','libx264','-preset','medium','-threads','5','-crf','14','-g','120',
+H264=['-c:v','libx264','-preset','medium','-threads','5','-crf','14','-g',str(4*FPS),
       '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-      '-pix_fmt','yuv420p','-video_track_timescale','30000','-fps_mode','passthrough']
+      '-pix_fmt','yuv420p','-video_track_timescale',str(1000*FPS),'-fps_mode','passthrough']
 def label(key):
     return next(RECIPES.glob(f'{key:02}-*.json')).name.split('.')[0] if key else '00-intro'
 def take(key):
@@ -34,7 +34,7 @@ def source(key):
     # The CLI encoder uses the swscale default RGB->YUV matrix. Convert once
     # so that the intro, titles and all study frames are delivered in BT.709.
     standard='bt601' if key else 'bt709'
-    return ('settb=1/30,setpts=N,scale=in_color_matrix='+standard+':out_color_matrix=bt709:'
+    return (f'settb=1/{FPS},setpts=N,scale=in_color_matrix='+standard+':out_color_matrix=bt709:'
             'flags=bicubic+accurate_rnd,format=yuv444p')
 def assemble(key,redo=False):
     target=part(key)
@@ -55,14 +55,14 @@ def assemble(key,redo=False):
         # exactly FADE unused frames left over from the previous encode.
         if frames(title)!=n: raise ValueError(f'Rebuild captions for {label(key)}')
         tail=FADE_OUT if key==KEYS[-1] else 0
-        caption_out=(n-33-tail)/FPS
+        caption_out=(n-tail)/FPS-1.1
         fade=f',fade=t=out:start_frame={n-tail}:nb_frames={tail-1}' if tail else ''
         filters=(
             f'[0:v]{source(prev)}[old];[1:v]{source(key)}[new];'
             f'[old][new]xfade=transition=fade:duration={FADE/FPS}:offset=0[world];'
             '[2:v]scale=out_color_matrix=bt709,format=yuva444p,fade=in:st=1.2:d=0.4:alpha=1,'
             f'fade=out:st={caption_out}:d=0.5:alpha=1[title];'
-            f'[world][title]overlay=x=0:y={-40 if key in TOP else 856}:format=yuv444,format=yuv420p{fade}[out]')
+            f'[world][title]overlay=x=0:y={SCALE*(-40 if key in TOP else 856)}:format=yuv444,format=yuv420p{fade}[out]')
         run('-threads',2,'-ss',span(prev)/FPS,'-i',take(prev),'-threads',3,'-i',take(key),
             '-threads',2,'-i',title,
             '-filter_complex',filters,'-map','[out]','-frames:v',n,'-an',*H264,tmp)
@@ -72,17 +72,17 @@ def assemble(key,redo=False):
 
 def score():
     # Let the recording play out before bringing the opening accent back.
-    # Preserve the attack with a four-frame pickup, faded up two frames early.
+    # Preserve the attack with a 133 ms pickup and a 67 ms fade-in.
     rate=44100
     step=rate//FPS
-    pickup=4
+    pickup=PICKUP
     first=(RESTART-pickup)*step
     offset=(FIRST-pickup)*step
     end=cuts()[-1]*step
     return (f'aresample={rate},asplit=2[main][copy];'
             f'[main]apad=whole_len={first},atrim=end_sample={first},asetpts=N/SR/TB[a];'
             f'[copy]atrim=start_sample={offset}:end_sample={offset+end-first},asetpts=N/SR/TB,'
-            f'afade=t=in:ns={2*step}:curve=hsin[b];'
+            f'afade=t=in:ns={pickup*step//2}:curve=hsin[b];'
             f'[a][b]concat=n=2:v=0:a=1,apad=whole_len={end},atrim=end_sample={end}')
 
 def mux(track):

@@ -28,12 +28,12 @@
   "launch": "corners",
   "time": 8.6,
   "step": 0.146,
-  "window": 6,
+  "window": 13,
   "frames": 324,
   "fps": 30,
   "motion": "linear",
   "gain": 24.3,
-  "size": 1.47,
+  "size": 1.32,
   "poster": 224,
   "orbits": 18240,
   "to": {
@@ -50,7 +50,7 @@
   ],
   "launchPitch": 6.76,
   "blend": "density",
-  "samples": 151,
+  "samples": 301,
   "fitAxes": true,
   "flight": {
     "fov": 71,

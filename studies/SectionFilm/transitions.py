@@ -20,7 +20,7 @@ def check(k):
     err=np.abs(tst-(old*(1-w)+new*w)).mean((1,2,3))
     print('%02d'%k,'blend error %.3f / %.3f'%(err.mean(),err.max()),flush=True)
     assert err.max()<5
-    strip=np.concatenate(tst[[0,9,18,27,35]],axis=1).astype('uint8')
+    strip=np.concatenate(tst[[0,FADE//4,FADE//2,3*FADE//4,FADE-1]],axis=1).astype('uint8')
     Image.fromarray(strip).save(result,quality=95,subsampling=0)
 if __name__=='__main__':
     (WORK/'qc').mkdir(exist_ok=True)

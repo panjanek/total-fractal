@@ -1,4 +1,4 @@
-# Order From Chaos · Third cut
+# Order From Chaos · Fourth cut
 
 A 1920 × 1080, 30 fps edit of [The Gate](../SectionIntro/README.md) and 22 perspective flights. The film lasts 10,039 frames (5:34.63). The shot numbers in the table are chronological. The filenames in [recipes](recipes) keep the original study numbers.
 
@@ -6,14 +6,16 @@ A 1920 × 1080, 30 fps edit of [The Gate](../SectionIntro/README.md) and 22 pers
 
 [rhythm.py](rhythm.py) decodes the original stereo file to mono for analysis only. It measures positive changes in the log spectrum over four frequency bands, using a Hann window of 2,048 samples at 16 kHz and a 5 ms hop. A Fourier peak in the onset envelope over the rhythmic section is near 100 BPM. The strongest short group of pulses in the full recording repeats every four beats. That gives 18 frames per beat and 72 frames per bar.
 
-The first dissolve centers on the accent at 43.2 seconds. The Gate renders for 43.8 seconds, including the second half of that dissolve. Most studies span four bars (9.6 seconds between cuts) with a 36-frame dissolve at each cut. Spin Compass, Spiral Shell, Rising Tide and Glass Orrery each get eight bars. Spiral Shell and Glass Orrery also cover the two beats before the accent at 82.8 seconds in the score and its repeat.
+The first dissolve centers on the accent at 43.2 seconds. The Gate renders for 43.8 seconds, including the second half of that dissolve. Most studies span four bars (9.6 seconds between cuts) with a two-beat dissolve at each cut. Spin Compass, Spiral Shell, Rising Tide, Ribbons and Glass Orrery each get eight bars. Spiral Shell and Glass Orrery also cover the two beats before the accent at 82.8 seconds in the score and its repeat.
 
-The recording of *Greenland* by Alex-Productions decays to silence at 188.813 seconds. Dragonfly runs for four bars and one extra beat. The center of its dissolve into Quadrant coincides with the return of the 43.2-second downbeat at 189.0 seconds. A four-frame pickup retains the attack, with a two-frame fade-in. The reprise runs at normal speed through its natural ending. The last picture fades to black over two bars. The final 20 ms of padding complete the last video frame.
+Spiral Shell descends earlier to follow the rings longer. Night Moth, Slow Echo, Orbital Knot and Swan each run three bars so Ribbons can run from 2:39.6 to 2:58.8. The rest of the cues match the third cut.
+
+The recording of *Greenland* by Alex-Productions decays to silence at 188.813 seconds. Dragonfly runs for four bars and one extra beat. The center of its dissolve into Quadrant coincides with the return of the 43.2-second downbeat at 189.0 seconds. A 133 ms pickup retains the attack, with a 67 ms fade-in. The reprise runs at normal speed through its natural ending. The last picture fades to black over two bars. Silence fills the last fractional frame.
 
 | Start | Closing study | Camera and coordinates |
 |---|---|---|
 | 4:17.4 | Folded Time | Follow the folds formed by three successive x maxima. |
-| 4:36.6 | Northern Lights | Follow a band into the tunnel formed by velocity bearing, inclination and height at speed minima. |
+| 4:36.6 | Northern Lights | Follow the gold band as it turns red, then bank into the tunnel formed by velocity bearing, inclination and height at speed minima. |
 | 4:55.8 | Twin Halos | Bank into one of the rings of position and speed at speed minima. |
 | 5:15.0 | Breathing Trinity | Pull back from the positions at speed minima to reveal all three gravity wells. |
 
@@ -24,10 +26,11 @@ Use Windows, .NET 8, the dependencies for the [intro](../SectionIntro/README.md)
 ```powershell
 $film = "studies/SectionFilm"
 $music = "D:\tmp\free-music\youtube-audio-library\greenland-by-alex-productions.mp3"
+$env:SECTION_FILM_PROFILE = "1080p30"
 dotnet build src/TotalFractal.Cli -c Release
 dotnet build studies/SectionIntro -c Release
 python "$film/rhythm.py" $music
-& ".\studies\SectionIntro\bin\Release\net8.0-windows\SectionIntro.exe" opening runs/movie3/intro --fps 30 --duration 43.8
+& ".\studies\SectionIntro\bin\Release\net8.0-windows\SectionIntro.exe" opening runs/movie4/intro --fps 30 --duration 43.8
 python "$film/render.py" --jobs 2 --workers 10
 python "$film/captions.py"
 python "$film/edit.py" --music $music
@@ -36,7 +39,30 @@ python "$film/transitions.py"
 python "$film/verify.py" --music $music --review --titles
 ```
 
-Open `runs/movie3/review/index.html` beside the MP4, stills, shot list and CSV. Select a shot name to play it, or select a thumbnail to pause on its chosen frame. Use **Add time and shot** while reviewing, then save the notes as text. The player runs locally.
+Open `runs/movie4/review/index.html` beside the MP4, stills, shot list and CSV. Select a shot name to play it, or select a thumbnail to pause on its chosen frame. Use **Add time and shot** while reviewing, then save the notes as text. The player runs locally.
+
+## Density and native 4K60
+
+The fourth draft doubles the number of intervals on the simulation grid. If the third draft had N sampled parameter values and a window radius R, the new grid has 2(N − 1) + 1 values and radius 2(R + 1) − 1. This keeps the same width in parameter space and normalized total weight. Roughly twice as many section events contribute to each frame. The actual count depends on launch survival, clipping and the camera path. The smaller Gaussian splats keep neighbouring strands distinct.
+
+For the 3840 × 2160 master use the same build and music variables above. Select the profile and generate its recipes before running the rendering steps. All outputs except the shared integration cache go to `runs/movie4-4k60`. Run the following in a single PowerShell session.
+
+```powershell
+$env:SECTION_FILM_PROFILE = "4k60"
+python "$film/plan.py"
+python "$film/rhythm.py" $music
+& ".\studies\SectionIntro\bin\Release\net8.0-windows\SectionIntro.exe" opening runs/movie4-4k60/intro --height 2160 --fps 60 --ss 2 --duration 43.8
+python "$film/render.py" --jobs 2 --workers 8
+python "$film/captions.py"
+python "$film/edit.py" --music $music
+python "$film/review.py"
+python "$film/transitions.py"
+python "$film/verify.py" --music $music --review --titles
+```
+
+The 60 fps profile generates 20,077 distinct frame times, with the same cuts, camera paths and audio timing. The CLI interpolates the camera and selects the physical samples at each new time. Changing only the FPS field on an existing recipe would halve its duration. The film scripts also scale the overlay, render the digits at the new times and use 72-frame dissolves.
+
+The CLI scales splat radius with image height. At 4K the five closest flights (Spiral Shell, Ribbons, Northern Lights, Glass Orrery and Twin Halos) use twice the fourth draft's grid density and a point size of 1.02. Other shots use the fourth draft's sampling density and a size of 1.15. The two profiles share physical samples wherever the integration inputs match. Set `$env:SECTION_FILM_PROFILE = "1080p30"` to resume work on the preview.
 
 ## Editing individual shots
 

@@ -7,7 +7,7 @@ import numpy as np
 from matplotlib import rc_context
 from matplotlib.mathtext import math_to_image
 from matplotlib.font_manager import FontProperties
-from plan import WORK, PLANS, FPS
+from plan import WORK, PLANS, FPS, SCALE
 from edit import recipe, span, frames
 
 # Left half gives the sampling rule. Right half gives plot coordinates before
@@ -38,8 +38,10 @@ TITLES={
  44: ('Height maxima', r'(\mathrm{asinh}(v_x),\ \mathrm{asinh}(v_y),\ z)', '(asinh(vₓ), asinh(vᵧ), z)'),
 }
 STRIPS = WORK/'captions'
-S = 3
+# Lay out in 1080p units, render the glyphs above delivery resolution.
+S = 3 if SCALE==1 else 4
 W,H = 1920,224
+OUTPUT = (W*SCALE,H*SCALE)
 
 def formula(text):
     stream=io.BytesIO()
@@ -108,27 +110,27 @@ def lettering(key):
     layer.paste(AMBER,(second+pad+gap+letter.width+14*S,cy-equal.height//2),equal)
     for rule in first,second:
         ImageDraw.Draw(layer).rectangle((rule-S,cy-19*S,rule+S,cy+19*S),fill=(191,223,248,172))
-    img=layer.resize((W,H),Image.Resampling.LANCZOS)
+    img=layer.resize(OUTPUT,Image.Resampling.LANCZOS)
     # A feathered neutral shadow protects labels against the brightest stars.
-    y,u=np.ogrid[:H,:W]
+    y,u=np.ogrid[:H:1/SCALE,:W:1/SCALE]
     sides=np.maximum(0,(np.abs(u-W/2)-width/(2*S))/195)
     veil=.8*np.exp(-sides**2-((y-cy/S)/75)**2)
-    shadow=img.getchannel('A').filter(ImageFilter.GaussianBlur(radius=4))
+    shadow=img.getchannel('A').filter(ImageFilter.GaussianBlur(radius=4*SCALE))
     alpha=1-(1-veil)*(1-np.asarray(shadow)/255)
-    bg=Image.new('RGBA',(W,H))
+    bg=Image.new('RGBA',OUTPUT)
     bg.putalpha(Image.fromarray(np.uint8(alpha*255)))
     plate=Image.alpha_composite(bg,img)
     glyphs={}
     for ch,advance in widths.items():
         glyph=Image.new('RGBA',((advance+6)*S,56*S))
         ImageDraw.Draw(glyph).text(((3+advance/2)*S,43*S),ch,font=numeric,fill=AMBER,anchor='ms')
-        glyphs[ch]=glyph.resize((advance+6,56),Image.Resampling.LANCZOS)
+        glyphs[ch]=glyph.resize(((advance+6)*SCALE,56*SCALE),Image.Resampling.LANCZOS)
     def draw_frame(i):
         frame=plate.copy()
         right=round((x+width)/S)
         for ch in reversed(reading(r,i)):
             right-=widths[ch]
-            frame.alpha_composite(glyphs[ch],(right-3,cy//S-28))
+            frame.alpha_composite(glyphs[ch],((right-3)*SCALE,(cy//S-28)*SCALE))
         return frame
     return draw_frame
 
@@ -137,7 +139,7 @@ def write(key):
     tmp=fn.with_suffix('.tmp.mov')
     draw=lettering(key)
     count=span(key)
-    cmd=['ffmpeg','-v','error','-y','-f','rawvideo','-s',f'{W}x{H}','-r',str(FPS),
+    cmd=['ffmpeg','-v','error','-y','-f','rawvideo','-s',f'{OUTPUT[0]}x{OUTPUT[1]}','-r',str(FPS),
          '-pix_fmt','rgba','-i','-','-c:v','qtrle','-threads','2','-pix_fmt','argb',str(tmp)]
     with sp.Popen(cmd,stdin=sp.PIPE) as encoder:
         with encoder.stdin as stream:

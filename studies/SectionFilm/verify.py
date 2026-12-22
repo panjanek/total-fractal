@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 import subprocess as sp
 import numpy as np
-from plan import WORK, FPS, FIRST, RESTART, BAR, cuts, source, FINALE, FADE, FADE_OUT, TRACK_SAMPLES
+from plan import (WORK, FPS, FIRST, RESTART, BAR, cuts, source, FINALE, FADE, FADE_OUT,
+                  TRACK_SAMPLES, PICKUP, SCALE, WIDTH, HEIGHT, sampling)
 from edit import KEYS, MOVIE, TOP, label, recipe, start, span, length
 from render import RAWS
 
@@ -17,10 +18,12 @@ def check_plan():
     cursor=0
     assert tuple(KEYS[-len(FINALE):])==FINALE
     assert start(38)+FADE//2==RESTART
+    assert span(33)==8*BAR
     for k in KEYS:
         if k:
             old=json.loads(source(k).read_text(encoding='utf-8-sig'))
             r=recipe(k)
+            assert (r['width'],r['height'],r['fps'])==(WIDTH,HEIGHT,FPS)
             assert all(old[p]==r[p] for p in ('axes','event','system','dimensions')),label(k)
             assert r==json.loads((RAWS/(label(k)+'.json')).read_text()),label(k)
             if k in FINALE:
@@ -30,10 +33,11 @@ def check_plan():
                 assert 8*BAR<=span(k)<9*BAR
             else:
                 assert old['orbits']*2==r['orbits']
-                assert all(old[p]==r[p] for p in ('time','window')),label(k)
+                assert r['time']==old['time']
+                assert r['window']+1==sampling(k)*(old['window']+1),label(k)
                 param=next(key for key in r['to'] if key!='yaw')
-                new_delta=abs(r[param]-r['to'][param])/(length(k)-1)
-                old_delta=abs(old[param]-old['to'][param])/(old['frames']-1)
+                new_delta=abs(r[param]-r['to'][param])*FPS/(length(k)-1)
+                old_delta=abs(old[param]-old['to'][param])*old['fps']/(old['frames']-1)
                 assert new_delta>old_delta,label(k)
         assert cursor==start(k)
         cursor+=span(k)
@@ -45,8 +49,8 @@ def verify_movie(track):
     info=json.loads(sp.check_output(['ffprobe','-v','error','-show_format','-show_streams',
                                     '-show_chapters','-of','json',movie]))
     video,audio=info['streams'][:2]
-    assert video['width']==1920 and video['height']==1080
-    assert video['codec_name']=='h264' and video['avg_frame_rate']=='30/1'
+    assert video['width']==WIDTH and video['height']==HEIGHT
+    assert video['codec_name']=='h264' and video['avg_frame_rate']==f'{FPS}/1'
     assert int(video['nb_frames'])==total
     assert audio['codec_name']=='aac' and audio['channels']==2
     for item in [info['format'],video,audio]:
@@ -77,7 +81,7 @@ def verify_movie(track):
     dst=pcm(movie)
     assert abs(len(dst)-round(total*hz/FPS))<1025
     step=hz//FPS
-    assert len(src)==TRACK_SAMPLES and len(src)<(RESTART-4)*step
+    assert len(src)==TRACK_SAMPLES and len(src)<(RESTART-PICKUP)*step
     def correlation(a,b):
         return min(np.corrcoef(a[::19,i],b[::19,i])[0,1] for i in [0,1])
     first=correlation(src,dst[:len(src)])
@@ -86,7 +90,7 @@ def verify_movie(track):
     second=correlation(src[FIRST*step:],dst[RESTART*step:end])
     # AAC's overlapped transform can spread a little energy backwards from
     # the pickup. Exclude one AAC frame at either edge of the quiet gap.
-    gap=np.max(np.abs(dst[len(src)+1024:(RESTART-4)*step-1024]))
+    gap=np.max(np.abs(dst[len(src)+1024:(RESTART-PICKUP)*step-1024]))
     print('Original track ends',round(len(src)/hz,3),'s. Correlations',round(first,6),round(second,6),
           'peak',float(np.abs(dst).max()),'peak in pause',float(gap))
     assert min(first,second)>.995 and gap<1.e-5 and np.abs(dst).max()<1
@@ -96,12 +100,12 @@ def verify_titles():
     # Compare the visible gold digits with the scheduled frame, including
     # frames late in each shot where an incorrect dissolve offset would show.
     from captions import lettering, parameter, reading
-    cues=[(k,i) for k in KEYS[1:] for i in [60,span(k)//2,span(k)-40-(FADE_OUT if k==KEYS[-1] else 0)]]
+    cues=[(k,i) for k in KEYS[1:] for i in [2*FPS,span(k)//2,span(k)-40*SCALE-(FADE_OUT if k==KEYS[-1] else 0)]]
     condition='+'.join(f'eq(n,{start(k)+i})' for k,i in cues)
     out=sp.check_output(['ffmpeg','-v','error','-xerror','-threads','5','-i',movie,'-an',
                          '-vf',f"select='{condition}',extractplanes=y",'-fps_mode','passthrough',
                          '-pix_fmt','gray','-f','rawvideo','-'])
-    frames=np.frombuffer(out,'uint8').reshape((len(cues),1080,1920))
+    frames=np.frombuffer(out,'uint8').reshape((len(cues),HEIGHT,WIDTH))
     worst=1.
     for j,((key,i),image) in enumerate(zip(cues,frames)):
         if j%3==0:
@@ -111,12 +115,12 @@ def verify_titles():
             assert r[value]!=r['to'][value]
         # The neutral veil behind the text keeps background luma below the
         # character threshold. Ignore the region outside the veil.
-        center=92 if key in TOP else 988
-        expected=np.asarray(draw(i).convert('L'))[102:162]
-        right=np.nonzero(expected>128)[1].max()+3
-        box=slice(right-145,right)
+        center=(92 if key in TOP else 988)*SCALE
+        expected=np.asarray(draw(i).convert('L'))[102*SCALE:162*SCALE]
+        right=np.nonzero(expected>128)[1].max()+3*SCALE
+        box=slice(right-145*SCALE,right)
         mask=expected[:,box]>128
-        got=image[center-30:center+30,box]>115
+        got=image[center-30*SCALE:center+30*SCALE,box]>115
         overlap=(mask & got).sum()/(mask | got).sum()
         assert overlap>.91,(key,i,reading(r,i),overlap)
         worst=min(worst,overlap)

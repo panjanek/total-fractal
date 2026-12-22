@@ -1,22 +1,31 @@
 """Build the local shot table and extract real frames from the encoded film."""
 import csv
 from html import escape
+import re
 import subprocess as sp
 from PIL import Image, ImageDraw, ImageFont
-from plan import WORK, HERE, FPS, cuts
-from edit import KEYS, MOVIE, length, part, recipe, start
+from plan import WORK, HERE, FPS, WIDTH, HEIGHT, PROFILE, cuts
+from edit import KEYS, MOVIE, length, part, recipe, start, take
 from captions import TITLES, SYMBOLS, reading, parameter
 
 OUTPUT=WORK/'review'
 STILLS=OUTPUT/'stills'
 # Times relative to the first frame of the incoming dissolve.
-PICKS={0:20.8,1:5.52,3:4.7,10:14.75,11:6.58,14:10.8,17:6.25,23:7.75,
-       24:6.3,30:9.4,31:7.66,33:8.3,34:5.7,38:3.18,39:3.25,40:7.3,
-       42:14.58,43:7.44,44:7.5,20:12.0,36:14.1,26:4.1,15:13.8}
+PICKS={0:20.8,1:5.52,3:4.7,10:14.75,11:6.58,14:10.8,17:4.86,23:5.98,
+       24:4.9,30:9.5,31:5.92,33:15.72,34:5.7,38:3.18,39:3.25,40:7.3,
+       42:14.58,43:7.44,44:7.5,20:12.0,36:8.3,26:4.1,15:13.8}
 
 def timestamp(frame):
     ds=round(10*frame/FPS)
     return f'{ds//600:02}:{ds//10%60:02}.{ds%10}'
+
+def mean_points(k):
+    # Counts in the CLI profile are averaged over the entire take, including
+    # the material on either side of the edit used for the dissolves.
+    log=take(k).with_suffix('.log')
+    if not log.is_file():return ''
+    profile=re.search(r'section profile: (\d+) frames \| (\d+) points/frame',log.read_text(errors='replace'))
+    return int(profile[2]) if profile and int(profile[1])==length(k) else ''
 
 def info(index,k):
     cue=([0]+cuts())[index]
@@ -25,19 +34,21 @@ def info(index,k):
         return dict(shot='00',name='The Gate',cue=timestamp(cue),still=timestamp(fn),
                     flight='',event='Introduction',coordinates='Both directions through a plane',
                     system='triangle',dimensions=3,parameter='playback speed',initial='',final='',
-                    trajectories=1,frames=length(0),first_frame=0,still_frame=fn,readout='')
+                    trajectories=1,frames=length(0),first_frame=0,still_frame=fn,readout='',
+                    samples='',window_radius='',mean_projected_points='')
     r=recipe(k)
     param=parameter(r)
     return dict(shot=f'{index:02}',name=r['name'],cue=timestamp(cue),still=timestamp(fn),
                 flight=f'{k:02}',event=TITLES[k][0],coordinates=TITLES[k][2],
                 system=r['system'],dimensions=r['dimensions'],parameter=param,initial=r[param],final=r['to'][param],
                 trajectories=r['orbits'],frames=r['frames'],first_frame=start(k),still_frame=fn,
-                readout=SYMBOLS[param][1]+' = '+reading(r,fn-start(k)))
+                readout=SYMBOLS[param][1]+' = '+reading(r,fn-start(k)),
+                samples=r['samples'],window_radius=r['window'],mean_projected_points=mean_points(k))
 
 def shot(path,frame,output):
     sp.run(['ffmpeg','-v','error','-y','-threads','3','-ss',str(frame/FPS),'-i',str(path),'-frames:v','1',
             '-vf','scale=in_color_matrix=bt709:flags=accurate_rnd+full_chroma_int','-q:v','1','-pix_fmt','yuvj444p',str(output)],check=True)
-    if Image.open(output).size!=(1920,1080):raise RuntimeError(output)
+    if Image.open(output).size!=(WIDTH,HEIGHT):raise RuntimeError(output)
 
 def table_row(row):
     name=escape(row['name'])
@@ -64,7 +75,7 @@ def contact(rows):
         font=ImageFont.truetype('seguisb.ttf' if bold else 'segoeui.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor='lt')
     write(38,28,'Order From Chaos',48)
-    write(40,93,'DRAFT 03      /      SHOT LIST               1080p     ·     30 fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
+    write(40,93,f'DRAFT 04      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
     write(862,41,'Select a shot by number or name.',25)
     write(862,83,'Times mark the center of each dissolve.',22,'#acb8c5',False)
     for i,r in enumerate(rows):
@@ -104,7 +115,12 @@ def main(preview=False):
         writer.writerows(rows)
     template=(HERE/'review.html').read_text(encoding='utf-8')
     content='\n'.join(table_row(r) for r in rows)
+    samples=[('ribbons-4k60.mp4','Ribbons in 4K60'),('density-comparison.png','Compare point density')]
+    links=''.join(f'<a href="{file}" target="_blank">{title} ↗</a>'
+                  for file,title in samples if (OUTPUT/file).is_file())
     (OUTPUT/'index.html').write_text(template.replace('@@MOVIE@@',MOVIE).replace('@@ROWS@@',content)
+                                     .replace('@@SAMPLES@@',links)
+                                     .replace('@@FORMAT@@',f'{HEIGHT}p · {FPS} fps').replace('@@PROFILE@@',PROFILE)
                                      .replace('@@LENGTH@@',timestamp(cuts()[-1])),encoding='utf-8')
     contact(rows)
 
