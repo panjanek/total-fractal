@@ -28,10 +28,17 @@ def check_plan():
             assert (r['width'],r['height'],r['fps'])==(WIDTH,HEIGHT,FPS)
             assert all(old[p]==r[p] for p in ('axes','event','system','dimensions')),label(k)
             assert r==json.loads((RAWS/(label(k)+'.json')).read_text()),label(k)
+            if k==11:
+                # The camera crosses the band halfway through the slot.
+                # Keep the equal-mass configuration close to this key.
+                assert start(k)+FADE//2==102*FPS and span(k)==4*BAR
+                assert any(p['at']==.5 for p in r['flight']['path'])
+                equal=(1/3-r['third'])/(r['to']['third']-r['third'])
+                assert abs(equal-.5)*(length(k)-1)<.15*FPS
             if k in FINALE:
                 # The last four are new ensembles. The final shot also covers
                 # the recording's fractional bar of reverb.
-                assert r['orbits']=={20:12,36:12,26:1080,15:60}[k]
+                assert r['orbits']=={20:12,36:12,26:1080,18:480}[k]
                 assert 8*BAR<=span(k)<9*BAR
             else:
                 assert old['orbits']*2==r['orbits']

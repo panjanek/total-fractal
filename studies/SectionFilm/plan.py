@@ -1,4 +1,4 @@
-"""Build the fifth film edit from the section catalogues."""
+"""Build the sixth film edit from the section catalogues."""
 from pathlib import Path
 import json
 import os
@@ -9,7 +9,7 @@ ROOT = HERE.parents[1]
 ORIGINAL = ROOT/'examples/sections'
 PROFILE = os.getenv('SECTION_FILM_PROFILE', '1080p30')
 SCALE = {'1080p30':1, '4k60':2}[PROFILE]
-WORK = ROOT/'runs'/('movie5' if SCALE==1 else 'movie5-4k60')
+WORK = ROOT/'runs'/('movie6' if SCALE==1 else 'movie6-4k60')
 RECIPES = (HERE if SCALE==1 else WORK)/'recipes'
 FPS = 30*SCALE
 WIDTH,HEIGHT = 1920*SCALE,1080*SCALE
@@ -21,7 +21,7 @@ RESTART = 315*BEAT
 # 8,326,656 decoded samples at 44.1 kHz. Cover the last fractional frame.
 TRACK_SAMPLES = 8326656
 END = RESTART-FIRST+(TRACK_SAMPLES*FPS+44099)//44100
-FINALE = (20,36,26,15)
+FINALE = (20,36,26,18)
 DOUBLE = {10,40,14,33,42,*FINALE}
 THREE_BARS = {17,23,24,31}
 FADE_OUT = BAR*2
@@ -38,7 +38,8 @@ PLANS = {
     40: (.14,  .98,  31.59,  .95,  93, .64),
      1: (.12,  .93, 122.10,  .96,  92, .48),
      3: (.08,  .596, 71.76,  .94, 105, .70),
-    11: (.32,  .996, 63.91,  .98,  87, .73),
+    # Later start, same sample spacing. Pass through equal masses near half time.
+    11: (.7594,1.0298,63.91, .98,  87, .73),
     14: (.13,  .649, 93.00,  .98,  85, .72),
     17: (.37,  .995, 74.70, 1.06,  66, .75),
     23: (.36,  .995, 90.85, 1.05,  80, .74),
@@ -55,7 +56,7 @@ PLANS = {
     20: (14/73,72/73,55.00, 1.00,  80, .74),
     36: (.32,  .996, 78.00, 1.00,  81, 1.0),
     26: (0, 256/295, 42.00, 1.00,  79, .87),
-    15: (10/775,715/775,19, 1.00,  74, .81),
+    18: (73/111, 0,  24.00, 1.00,  66, 1.1),
 }
 
 # Fractional yaw interval, starting fraction along the approach, arrival time.
@@ -78,7 +79,7 @@ def cuts():
     return marks
 
 def source(ident):
-    folder={15:'extended',20:'extended',26:'evolution',36:'evolution'}.get(ident,'flights')
+    folder={18:'evolution',20:'extended',26:'evolution',36:'evolution'}.get(ident,'flights')
     return next((ORIGINAL/folder).glob(f'{ident:02}-*.json'))
 
 def load(path):
@@ -93,10 +94,14 @@ def build():
         r['samples']={'triangle':181,'binary':211,'square':151}[r['system']]
         # Cut the physical sweeps short of the broken or thin branches.
         if ident==3: r['samples']=127
+        if ident==11: r['samples']=73
         if ident==14:
             r.update(samples=109,description="Reduce the upper mass while following the connected rings at z = 0.059.")
         if ident==20: r.update(size=1.42)
-        if ident==15: r.update(orbits=60,time=530,size=1.42)
+        if ident==18:
+            r.update(orbits=480,samples=181,size=1.43,retries=12,interlace=True,
+                     blend='density',fitAxes=True,
+                     description="Lower C to open the two velocity fans at y = 0 as the camera pulls back.")
         if ident==26:
             r.update(orbits=1080,time=44,window=13,samples=181,blend='density',fitAxes=True,
                      size=1.36,retries=12,interlace=True)

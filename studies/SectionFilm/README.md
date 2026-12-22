@@ -1,4 +1,4 @@
-# Order From Chaos · Fifth cut
+# Order From Chaos · Sixth cut
 
 A 1920 × 1080, 30 fps edit of [The Gate](../SectionIntro/README.md) and 22 perspective flights. The film lasts 10,039 frames (5:34.63). The shot numbers in the table are chronological. The filenames in [recipes](recipes) keep the original study numbers.
 
@@ -8,16 +8,20 @@ A 1920 × 1080, 30 fps edit of [The Gate](../SectionIntro/README.md) and 22 pers
 
 The first dissolve centers on the accent at 43.2 seconds. The Gate renders for 43.8 seconds, including the second half of that dissolve. Most studies span four bars (9.6 seconds between cuts) with a two-beat dissolve at each cut. Spin Compass, Rose Window, Rising Tide, Ribbons and Glass Orrery each get eight bars. Rose Window and Glass Orrery also cover the two beats before the accent at 82.8 seconds in the score and its repeat.
 
-Rose Window occupies 1:02.4–1:22.8 and Spiral Shell occupies 3:28.2–3:37.8. Both traverse their full camera paths and parameter ranges. The cue times match the fourth cut. Night Moth, Slow Echo, Orbital Knot and Swan each run three bars so Ribbons can run from 2:39.6 to 2:58.8.
+Rose Window occupies 1:02.4–1:22.8 and Spiral Shell occupies 3:28.2–3:37.8. Both traverse their full camera paths and parameter ranges. The cue times match the fifth cut. Night Moth, Slow Echo, Orbital Knot and Swan each run three bars so Ribbons can run from 2:39.6 to 2:58.8.
+
+Silk Curtain runs from 1:42.0 to 1:51.6. Its camera meets the band at 1:46.8. The third mass fraction now runs from 0.332047232 to 0.334556544. The 145 simulation samples retain the previous spacing and window width. The equal-mass configuration falls within 0.15 seconds of the midpoint. This leaves time to see the strands open again before the dissolve.
+
+Spin Compass, Rising Tide, Glass Orrery, Folded Time and Northern Lights have new paths through their outer bands. Their parameter ranges and cue points are unchanged.
 
 The recording of *Greenland* by Alex-Productions decays to silence at 188.813 seconds. Dragonfly runs for four bars and one extra beat. The center of its dissolve into Quadrant coincides with the return of the 43.2-second downbeat at 189.0 seconds. A 133 ms pickup retains the attack, with a 67 ms fade-in. The reprise runs at normal speed through its natural ending. The last picture fades to black over two bars. Silence fills the last fractional frame.
 
 | Start | Closing study | Camera and coordinates |
 |---|---|---|
-| 4:17.4 | Folded Time | Follow the folds formed by three successive x maxima. |
-| 4:36.6 | Northern Lights | Follow the gold band as it turns red, then bank into the tunnel formed by velocity bearing, inclination and height at speed minima. |
+| 4:17.4 | Folded Time | Pass under the red sheet formed by three successive x maxima. |
+| 4:36.6 | Northern Lights | Cross the gold band as it turns red, then bank into the tunnel formed by velocity bearing, inclination and height at speed minima. |
 | 4:55.8 | Twin Halos | Bank into one of the rings of position and speed at speed minima. |
-| 5:15.0 | Breathing Trinity | Pull back from the positions at speed minima to reveal all three gravity wells. |
+| 5:15.0 | Double Mirror | Pull back through the blue fan to reveal two sets of velocities at y = 0. The Jacobi constant falls from 3.3390 to 3.2295. |
 
 ## Rendering
 
@@ -30,7 +34,7 @@ $env:SECTION_FILM_PROFILE = "1080p30"
 dotnet build src/TotalFractal.Cli -c Release
 dotnet build studies/SectionIntro -c Release
 python "$film/rhythm.py" $music
-& ".\studies\SectionIntro\bin\Release\net8.0-windows\SectionIntro.exe" opening runs/movie5/intro --fps 30 --duration 43.8
+& ".\studies\SectionIntro\bin\Release\net8.0-windows\SectionIntro.exe" opening runs/movie6/intro --fps 30 --duration 43.8
 python "$film/render.py" --jobs 2 --workers 10
 python "$film/captions.py"
 python "$film/edit.py" --music $music
@@ -39,19 +43,19 @@ python "$film/transitions.py"
 python "$film/verify.py" --music $music --review --titles
 ```
 
-Open `runs/movie5/review/index.html` beside the MP4, stills, shot list and CSV. Select a shot name to play it, or select a thumbnail to pause on its chosen frame. Use **Add time and shot** while reviewing, then save the notes as text. The player runs locally.
+Open `runs/movie6/review/index.html` beside the MP4, stills, shot list and CSV. Select a shot name to play it, or select a thumbnail to pause on its chosen frame. Use **Add time and shot** while reviewing, then save the notes as text. The player runs locally.
 
 ## Density and native 4K60
 
 The fourth draft doubles the number of intervals on the simulation grid. If the third draft had N sampled parameter values and a window radius R, the new grid has 2(N − 1) + 1 values and radius 2(R + 1) − 1. This keeps the same width in parameter space and normalized total weight. Roughly twice as many section events contribute to each frame. The actual count depends on launch survival, clipping and the camera path. The smaller Gaussian splats keep neighbouring strands distinct.
 
-For the 3840 × 2160 master use the same build and music variables above. Select the profile and generate its recipes before running the rendering steps. All outputs except the shared integration cache go to `runs/movie5-4k60`. Run the following in a single PowerShell session.
+For the 3840 × 2160 master use the same build and music variables above. Select the profile and generate its recipes before running the rendering steps. All outputs except the shared integration cache go to `runs/movie6-4k60`. Run the following in a single PowerShell session.
 
 ```powershell
 $env:SECTION_FILM_PROFILE = "4k60"
 python "$film/plan.py"
 python "$film/rhythm.py" $music
-& ".\studies\SectionIntro\bin\Release\net8.0-windows\SectionIntro.exe" opening runs/movie5-4k60/intro --height 2160 --fps 60 --ss 2 --duration 43.8
+& ".\studies\SectionIntro\bin\Release\net8.0-windows\SectionIntro.exe" opening runs/movie6-4k60/intro --height 2160 --fps 60 --ss 2 --duration 43.8
 python "$film/render.py" --jobs 2 --workers 8
 python "$film/captions.py"
 python "$film/edit.py" --music $music
@@ -68,7 +72,7 @@ The CLI scales splat radius with image height. At 4K the five closest flights (S
 
 - [plan.py](plan.py) generated the supplied recipes from the [section catalogues](../../examples/sections). Run it only to regenerate the complete recipe set. It replaces manual edits to these draft recipes.
 - [flights.py](flights.py) specifies 20 curved paths in the [CLI camera format](../../examples/sections/flights/README.md#camera-controls). Spiral Shell and Ribbons follow orbital bands. Dragonfly and Glass Orrery pass through the folds. Solar Lace and Rose Window keep their straight approaches. Rising Tide ends its third mass sweep at 0.32825728 to stay on the connected rings around 2:05.
-- Each physical sample uses 12 trajectories in most binary and triangular systems, 60 in Breathing Trinity, 1,080 in Twin Halos and 18,240 in the square system. The counts of surviving events and points inside the camera frustum can vary. The renderer drops trajectories that fail its clearance or energy checks.
+- Each physical sample uses 12 trajectories in most binary and triangular systems, 480 in Double Mirror, 1,080 in Twin Halos and 18,240 in the square system. The counts of surviving events and points inside the camera frustum can vary. The renderer drops trajectories that fail its clearance or energy checks.
 - Pass original flight IDs to the renderer. For example, `python studies/SectionFilm/render.py 34` rerenders Dragonfly when its recipe changes. The worker caches integrations in `runs/movie1/cache`. Different projections of the same event sequence can share this cache.
 - [captions.py](captions.py) draws one transparent strip per frame. The gold value is the center of the physical sweep, interpolated from the first to last source frame including the overlapping dissolves. The CLI blends nearby samples with a Hann window. The first occurrence of each parameter names it. C denotes the Jacobi constant, μ and m₃ are mass fractions and θ₀ is launch elevation. The review page shows the reading for each selected still. Rebuild the relevant title with e.g. `python studies/SectionFilm/captions.py 34` when changing the timing, sweep or wording.
 - [edit.py](edit.py) encodes each incoming dissolve with the body of that shot. Run it again after changing a shot to rebuild both affected joins. Pass `--redo` to force a fresh edit. Completed parts are joined without further video compression, with chapters at the cue points. The music is encoded once to AAC.

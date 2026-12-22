@@ -11,9 +11,9 @@ from captions import TITLES, SYMBOLS, reading, parameter
 OUTPUT=WORK/'review'
 STILLS=OUTPUT/'stills'
 # Times relative to the first frame of the incoming dissolve.
-PICKS={0:20.8,1:5.52,3:4.7,10:14.75,11:6.58,14:10.8,17:4.86,23:5.98,
+PICKS={0:20.8,1:5.52,3:4.7,10:12.6,11:5.4,14:16.05,17:4.86,23:5.98,
        24:4.9,30:4.75,31:5.92,33:15.72,34:5.7,38:3.18,39:3.25,40:14.6,
-       42:14.58,43:7.44,44:7.5,20:12.0,36:8.3,26:4.1,15:13.8}
+       42:12.45,43:7.44,44:7.5,20:12.5,36:8.37,26:4.1,18:13.3}
 
 def timestamp(frame):
     ds=round(10*frame/FPS)
@@ -75,7 +75,7 @@ def contact(rows):
         font=ImageFont.truetype('seguisb.ttf' if bold else 'segoeui.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor='lt')
     write(38,28,'Order From Chaos',48)
-    write(40,93,f'DRAFT 05      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
+    write(40,93,f'DRAFT 06      /      SHOT LIST               {HEIGHT}p     ·     {FPS} fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
     write(862,41,'Select a shot by number or name.',25)
     write(862,83,'Times mark the center of each dissolve.',22,'#acb8c5',False)
     for i,r in enumerate(rows):
@@ -94,7 +94,7 @@ def contact(rows):
     draw.line((x,y,x+689,y),fill='#24323f')
     write(x+8,y+30,'GREENLAND     /     ALEX-PRODUCTIONS',21,'#8bd3d9')
     write(x+8,y+73,'The theme returns at 03:09.0.',23)
-    write(x+8,y+113,'The three wells fade with the score.',22,'#acb8c5',False)
+    write(x+8,y+113,'Double Mirror fades with the score.',22,'#acb8c5',False)
     canvas.save(OUTPUT/'shot-list.jpg',quality=96,subsampling=0)
 
 def main(preview=False):
@@ -115,7 +115,7 @@ def main(preview=False):
         writer.writerows(rows)
     template=(HERE/'review.html').read_text(encoding='utf-8')
     content='\n'.join(table_row(r) for r in rows)
-    samples=[('ribbons-4k60.mp4','Ribbons in 4K60'),('density-comparison.png','Compare point density')]
+    samples=[('compare-05-06.mp4','Compare cuts 5 and 6'),('ribbons-4k60.mp4','Ribbons in 4K60'),('density-comparison.png','Compare point density')]
     links=''.join(f'<a href="{file}" target="_blank">{title} ↗</a>'
                   for file,title in samples if (OUTPUT/file).is_file())
     (OUTPUT/'index.html').write_text(template.replace('@@MOVIE@@',MOVIE).replace('@@ROWS@@',content)
