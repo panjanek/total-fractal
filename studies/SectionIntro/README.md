@@ -1,6 +1,6 @@
 # Crossing the plane
 
-The Gate is a 43-second opening with six timed captions, optional music and a matching clean export. The four original 36-second studies are still available. This separate Windows executable uses TotalFractal.Core and links the existing gravity solver and its supporting types at build time. There is no new CLI command.
+The Gate is a 43-second opening with six timed captions, optional music and a matching clean export. The [full film](../SectionFilm/README.md) uses a 43.8-second version that includes half of the first dissolve. The four original 36-second studies are still available. This separate Windows executable uses TotalFractal.Core and links the existing gravity solver and its supporting types at build time. There is no new CLI command.
 
 ## Render from the repository root
 
@@ -20,7 +20,7 @@ The titled preview uses the first 43 seconds of *Greenland* by Alex-Productions,
 
 Edit [Opening.ass](Opening.ass) for wording, placement, timing and color. Rebuild to copy the changes beside the executable. For a native 4K render, use `--height 2160`. The captions scale with the output. The `--stills` option samples clean frames before the encoder adds titles.
 
-Use `--duration` to stretch or compress the animation and captions to the requested number of seconds, rounded to the closest frame. Music always runs at its original speed. The [film edit](../SectionFilm/README.md) uses `--fps 30 --duration 43.8` with a separate score. The caption “This is a Poincaré section.” appears as the crossing marks accumulate on the grid.
+Use `--duration` to stretch or compress the animation and captions to the requested number of seconds, rounded to the closest frame. Music always runs at its original speed. For the [film edit](../SectionFilm/README.md#rendering), omit `--music`. Use `--fps 30 --duration 43.8` for the preview or `--height 2160 --fps 60 --ss 2 --duration 43.8` for the master. The film scripts add the score after assembling the shots. The caption “This is a Poincaré section.” appears as the crossing marks accumulate on the grid.
 
 The planets start near the center. The opening draws them at 30% of their diameter in the original Gate study, with the same gravity and clearance checks. The camera pulls back to make room for the rising plane as the first phrase fades. The first crossing at 7.60 s plays slowly and the guide lines linger. The second crossing at 10.15 s shows the opposite direction. The camera turns to face the plane, leaving space below the section for the final three phrases. The last phrase stays at full opacity after its fade-in, through the final frame. The camera keeps approaching the section at a decreasing speed as crossings accumulate.
 

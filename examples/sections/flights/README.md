@@ -2,6 +2,11 @@
 
 These 18 studies last 40 seconds each at 1920 × 1080 and 30 fps. A perspective camera moves from outside the cloud to an interior position. It eases to a stop between 21.6 and 26 seconds. The cloud keeps turning at a constant rate and the same physical sweep as in the [extended collection](../extended/README.md) continues to the last frame.
 
+These are the original straight approaches. The [section film](../../../studies/SectionFilm/README.md)
+uses its own camera paths and timing. For example, compare the [40-second Silk Curtain](11-silk-curtain.section.json)
+with its [shorter curved flight](../../../studies/SectionFilm/recipes/11-silk-curtain.section.json).
+Choose the film recipe to reproduce a shot from the edit.
+
 ## Render and watch
 
 Build the Release CLI from the repository root. FFmpeg encodes the films. The Python helper uses only the standard library.
@@ -22,7 +27,7 @@ Open `index.html` in the output directory. Each poster shows the view after arri
 
 ## Camera controls
 
-For a curved path, supply `flight.path` with at least two keys. Each key sets the eye in the rotated coordinate frame and the three angles in degrees. Time runs from 0 to 1 inclusive and must increase at every key. Use continuous angles across a turn, for example 350° to 370° for a positive 20° turn. The camera interpolates each component with a shape-preserving cubic. A path overrides `from`, `to`, `arrive` and the recipe's rotation controls. The physical parameter still runs on its own clock.
+For a curved path, supply `flight.path` with at least two keys. Each key sets the eye in the rotated coordinate frame and the three angles in degrees. Time runs from 0 to 1 inclusive and must increase at every key. Use continuous angles across a turn, for example 350° to 370° for a positive 20° turn. The camera interpolates each component with a shape-preserving cubic. A path overrides `from`, `to`, `arrive` and the recipe's rotation controls. The physical parameter still runs on its own clock. In the film, [flights.py](../../../studies/SectionFilm/flights.py) samples a single Bézier curve at 33 times for Spin Compass, Silk Curtain and Spiral Shell. The CLI interpolates the resulting keys. This keeps the camera turning smoothly through a pass.
 
 ```json
 {

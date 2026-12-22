@@ -1,6 +1,13 @@
 # Thumbnails
 
-A video thumbnail from one frame of a reel, re-rendered so its lines read at thumbnail size, with a title.
+The thumbnail script renders a frame from a reel with thicker lines and adds a title.
+The three examples use the [Vortex reel](../reels/vortex.reel.json) at 60 fps. Keep the
+`_60fps.take.json` and `_60fps.bake.json` files from the [4K60 reel workflow](../../README.md#reels-takes-cut-to-music)
+in the folder named by `work` in the reel recipe.
+
+Run from the repository root with Python, NumPy, Pillow, the Windows title fonts and the
+[Release CLI](../../README.md#quick-start) with OpenGL 4.5. Use `--tfractal` to specify another
+executable or `--out` to choose a different output directory.
 
 ```powershell
 python examples/thumbnail/make_thumbnail.py examples/thumbnail/vortex.thumb.json

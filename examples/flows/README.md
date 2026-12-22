@@ -2,9 +2,14 @@
 
 The command integrates trajectories with fourth-order Runge–Kutta on the GPU. Use a system name
 for exploration and a `.flow.json` file to repeat a render. Build the [CLI](../../README.md#projects-src)
-in Release mode. Rendering needs OpenGL 4.5 on Windows. Video output also needs ffmpeg.
+in Release mode. Rendering needs OpenGL 4.5 on Windows. Video output also needs FFmpeg.
 
-From the repository root, with `tfractal` on PATH, try these commands.
+For a **launch map**, each pixel represents an initial condition. Use `flow three-body` to
+classify the first contact or exit and `flow scattering` to measure a flyby. For a **return map**
+of a gravitational orbit, use [`tfractal section`](../sections/README.md). That command records
+crossings and extrema on the CPU. Duffing’s periodic sampling stays in `flow`.
+
+Run these commands from the repository root after the [quick start](../../README.md#quick-start).
 
 ```powershell
 tfractal flow --help
@@ -23,6 +28,10 @@ tfractal flow examples/flows/duffing.flow.json --video runs/section.mp4
 | [Duffing section](duffing.flow.json) | Position against velocity once per drive period | Sampling phase through one period, 6 s |
 | [Duffing bifurcation](duffing-bifurcation.flow.json) | Repeated positions against drive amplitude | Drive amplitude across columns |
 | [Duffing stability](duffing-stability.flow.json) | Tangent growth in a parameter plane | Angular frequency across columns, amplitude up the image |
+
+To reproduce the four [gallery stills](../../README.md#gallery), use frame zero of `double-gyre`,
+`three-body`, `scattering` or `duffing` at 1280 × 720. For example, render the scattering map with
+`tfractal flow examples/flows/scattering.flow.json --width 1280 --height 720 --frame 0 --out runs/flyby.png`.
 
 ## Save and animate a setup
 
@@ -77,7 +86,7 @@ A minimal moving recipe looks like this.
 tfractal flow double-gyre --direction forward --time 10 --to-time 22 --frames 120 --video runs/ridges.mp4
 ```
 
-The `ftle` plot covers x in [0,2] and y in [0,1]. For
+At its default 2:1 aspect ratio the `ftle` plot covers x in [0,2] and y in [0,1]. A narrower image at the same half-height crops the horizontal range. For
 f = x + ε sin(2π(phase + t/period)) x(x−2), the stream function is A sin(πf) sin(πy).
 The velocity is (−∂ψ/∂y, ∂ψ/∂x). Defaults are `--excursion .25` for ε, `--amplitude .1`
 for A, `--period 10 --phase 0 --time 17 --dt .08`. Phase is measured in turns.
@@ -154,7 +163,7 @@ The measurements are at finite radius. A longer run can resolve more late exits.
 Defaults are `--mu .31 --softening .05 --exit-radius 4 --dt .023`. The force from each primary
 uses (distance² + softening²) to the power −3/2 as its inverse-cube factor. This allows close
 flybys through the softened potential. Steps shorten near each primary. Use 0 < μ < 1,
-softening ≥ 0.02, radius > 1 and dt ≤ 0.04. Animate these parameters with `--to-mu`,
+softening ≥ 0.02, exit radius > 1 and dt ≤ 0.04. Animate these parameters with `--to-mu`,
 `--to-softening`, `--to-exit-radius` and the fixed coordinate with `--to-speed` or `--to-impact`.
 
 ## Driven Duffing oscillator

@@ -1,10 +1,22 @@
 # Gravitational Poincaré sections
 
-The [camera flights](flights/README.md) move into 18 rotating point clouds and stop inside them. These 40-second films use a perspective lens and fade distant points. Use `python examples/sections/render.py --flights --out runs/flights` to build the offline gallery.
+A **Poincaré section** records a trajectory when it crosses a chosen surface. For example, on
+every upward crossing of y = 0, plot x against dx. The same renderer can also record extrema
+or plot measurements from successive events. Each dot comes from an event on one trajectory.
+For first-contact basins and scattering maps with a different launch at every pixel, see
+[`tfractal flow`](../flows/README.md).
 
-The [extended collection](extended/README.md) contains 26 thirty-second films at 1080p. Each sweeps a wider physical range. Spatial plots turn about the vertical axis and zoom in or out, with [density blending](density/README.md) for overlapping points.
+| Collection | What changes | How to render |
+|---|---|---|
+| [48 original views](#catalogue) | Projection, section, filter or energy, depending on the recipe | `render.py` |
+| [48 physical sweeps](evolution/README.md) | Mass, energy or launch direction, with optional fixed-camera comparisons | `render.py --evolution` |
+| [Three density studies](density/README.md) | Point size, brightness and colour at overlapping events | `tfractal section` |
+| [26 extended films](extended/README.md) | Wider parameter ranges and moving views over 30 seconds | `render.py --extended` |
+| [18 camera flights](flights/README.md) | A 40-second approach from outside each cloud to a point inside | `render.py --flights` |
+| [12 launch experiments](../../studies/SectionFilm/README.md#fixed-camera-experiments) | Paired tests with a fixed camera, including sweeps of the initial position | `tfractal section` |
+| [Order From Chaos](../../studies/SectionFilm/README.md) | The Gate, 22 timed flights, live labels, music and dissolves | Film scripts in `studies/SectionFilm` |
 
-The [evolution catalogue](evolution/README.md) pairs every original plot with a second recipe that changes the dynamics. It includes a comparison at a fixed camera angle, advice on selecting a parameter and the exact range used in each film.
+## Render a section
 
 Run from the repository root using the Release CLI. The renderer is native C# and needs no OpenGL context. FFmpeg is needed for MP4. Python is optional for batching and the offline index.
 
@@ -19,7 +31,16 @@ $cli = ".\src\TotalFractal.Cli\bin\Release\net8.0-windows\tfractal.exe"
 python examples/sections/render.py --out runs/catalogue --ids 1,4,12,15,37
 ```
 
-Omit `--ids` for the whole catalogue. The helper uses the release executable and the Python standard library. It writes one poster PNG and one 1280 × 720, 30 fps movie per recipe and a filterable `index.html`. Use `--stills` for stills only, `--index` to rebuild the index, `--skip` to keep existing results and `--jobs 2` to render two films concurrently. Inspect logs and cached fixed sections in `runs/section-cache`. Re-render changed recipes without `--skip`.
+Omit `--ids` for the whole catalogue. The helper uses the Release executable and the Python standard library. For the original catalogue it writes one poster PNG and one 1280 × 720, 30 fps movie per recipe and a filterable `index.html`. Use `--stills` for posters only, `--index` to rebuild the index, `--skip` to keep existing results and `--jobs 2` to render two films concurrently. Inspect logs and cached fixed sections in `runs/section-cache`. Re-render changed recipes without `--skip`.
+
+The catalogues share names and numbers, so use a separate output directory for each. The same name can indicate a different experiment. For example, the [40-second Silk Curtain flight](flights/11-silk-curtain.section.json) varies the top mass. The [Draft 8 shot](../../studies/SectionFilm/recipes/11-silk-curtain.section.json) moves the starting height at fixed mass. To reproduce the four shots in the [main gallery](../../README.md#gallery), run these commands after setting `$cli` above.
+
+```powershell
+& $cli section examples/sections/03-swallowtail.section.json --frame 55 --out runs/swallowtail.png
+& $cli section examples/sections/extended/42-glass-orrery.section.json --frame 348 --cache runs/long/cache --out runs/orrery.png
+& $cli section studies/SectionFilm/recipes/11-silk-curtain.section.json --frame 202 --cache runs/movie1/cache --out runs/silk.png
+& $cli section examples/sections/extended/40-rose-window.section.json --frame 616 --cache runs/long/cache --out runs/rose.png
+```
 
 ## Designing a section
 
@@ -28,7 +49,8 @@ The integrator advances a massless particle through a prescribed rigidly rotatin
 ### Simulation
 
 - `system` selects `binary`, `triangle` or `square`. Both 2 and 3 spatial dimensions are supported. Total GM and angular speed are 1, so a revolution takes 2π time units. Binary and equilateral triangle sides are 1. In a binary the right mass fraction is `mu`. In a triangle the upper mass is `third` and the other masses default to half the remainder. For the square there are four equal primaries at (±a, ±a) where a³ = (1 + 1/√8) / 16. This choice balances gravitational and centrifugal acceleration at each vertex. The square plus probe is a restricted five-body problem. The primaries follow the exact configuration even if it would be unstable to perturbations.
-- `seed` and `orbits` select consecutive deterministic launch IDs. `launch: "section"` starts on y = 0. `volume` also samples y, useful when the wells separate. For a single orbit, `initial` accepts [x, y, z, dx, dy, dz]. The last three values set the velocity direction. The chosen Jacobi constant sets its magnitude. Forbidden generated starting points are skipped. The same seed need not give the same position at different energies.
+- `seed` and `orbits` select consecutive deterministic launch IDs. `launch: "section"` starts on y = 0. `volume` also samples y, useful when the wells separate. Forbidden generated starting points are skipped. The same seed need not give the same position at different energies.
+- `initial` specifies [x, y, z, dx, dy, dz] for a single launch or a `fan` of headings. The last three values determine the direction. At fixed `jacobi` the solver computes the allowed speed at each starting point. To specify the speed instead, set `initialSpeed` to a positive value. The solver derives C for each launch. Use `to.initialX`, `to.initialY` and `to.initialZ` to move the launch point. The [launch controls](evolution/README.md#selecting-the-physical-parameter) explain how the two constraints change the result.
 - `time` is physical integration time. `step` is the safety factor on local crossing and gravitational timescales for an order-18 Taylor method. The method shortens steps near each primary. `workers` on the command line sets CPU parallelism across flights.
 - The conserved Jacobi constant is **C = x² + y² + 2Σ mᵢ/rᵢ − |v|²**. The particle starts inside a cylinder with radius and half-height 1.2. The CLI requires `jacobi` minus `tolerance` to exceed a conservative upper bound for the effective potential term on the entire cylinder. Crossing that boundary would require negative squared speed. For example, use C = 3.235 for μ = 0.02, 3.54 for an equal binary, 3.365 for the equal triangle or 3.345 for the square.
 - The solver bounds displacement over each step by summing the norms of the Taylor position terms. If the remaining clearance reaches `guard`, the entire trajectory is discarded. The same applies to a boundary violation or excess Jacobi error. There are no artificial bounces, softened forces or speed resets. Logs report accepted launches, rejections, minimum conservative clearance and peak sampled error. This favors survivors in ensembles. Point densities are not capture probabilities.
@@ -40,7 +62,7 @@ The integrator advances a massless particle through a prescribed rigidly rotatin
 
 For x extrema, `heading` rotates the measured coordinate in the orbital plane by θ degrees. Each event solves dx + tan(θ) dy = 0. Use `along` to plot x cos(θ) + y sin(θ). This changes the peak sequence itself. The camera angles only change the view.
 
-`axes` is a comma-separated pair or triple. `color` selects another coordinate. Prefix either with `next.` or `next2.` to sample one or two events later and optionally transform with `log.`, `log1p.`, `asinh.` or `abs.`. For example, `dt,next.dt,next.x` takes consecutive return intervals and the x coordinate of their common event. The speed cutoff applies to the first event in each tuple. Offscreen and nonfinite points are skipped.
+`axes` is a comma-separated pair or triple. `color` selects another coordinate. Prefix either with `next.` or `next2.` to sample one or two events later and optionally transform with `log.`, `log1p.`, `asinh.` or `abs.`. For example, `dt,next.dt,next.x` takes consecutive return intervals and the x coordinate of their common event. `dt,next.dt,next2.dt` consumes four successive events to plot three time gaps. Tuples never span different orbits. Use the event prefix before a transform, as in `next.asinh.dx`. The speed cutoff applies to the first event in each tuple. Offscreen and nonfinite points are skipped.
 
 | Coordinates | Meaning |
 | --- | --- |
@@ -57,15 +79,16 @@ The [physical sweep guide](evolution/README.md) describes the additional launch 
 
 - `view` gives left, right, bottom and top axis limits. Each axis fills its screen dimension. Choose a matching aspect ratio when physical proportions matter. The depth coordinate is offset by `depthCenter` and multiplied by `depthScale`. The camera rotates about the view center. `normalizeVelocity` scales both binary x-cut velocity axes by the inverse of the allowed speed at (level, 0).
 - `palette` selects prism, lagoon, aqua, rose, ice, orchid, white or ember. `range` gives the color bounds, which may be reversed. `size` controls dot width relative to 720p. `gain` changes the exposure before highlight compression.
-- `flight` enables [perspective projection](flights/README.md#camera-controls) for triples of coordinates. Set `from` and `to` in unzoomed view heights, `arrive` as a fraction of the film, `fov` in vertical degrees and `fade` as the half-weight distance. Mesh angles and simulation parameters can keep changing after arrival.
+- `flight` enables [perspective projection](flights/README.md#camera-controls) for triples of coordinates. For a straight approach, set `from` and `to` in unzoomed view heights and `arrive` as a fraction of the film. Mesh angles and simulation parameters can keep changing after arrival. For a curved flight, `flight.path` supplies timed eye positions and yaw, pitch and roll. Both camera types use vertical `fov` in degrees and `fade` as the distance at which a point has half weight.
 - `blend` defaults to `additive`, which sums colored light and compresses each channel separately. Try `density` to preserve event colors with brightness from local density, or `heat` to map density to the palette as well. See the [high-density examples](density/README.md) for exposure, splat width and profiling.
-- `frames` and `fps` set the movie length. Command-line `--duration` can set frames in seconds. Use `to` for target values of `level`, `heading`, `jacobi`, `mu`, `third`, `maxSpeed`, `yaw`, `pitch`, `roll`, `zoom` and `gain`. On the command line use e.g. `--to-level .4`. Camera angles are degrees. `rock` adds a sinusoidal pitch swing. `motion` can be linear, ease, cycle (exclude last endpoint) or loop (cosine out and back while yaw advances).
-- A fixed section is recorded once. `--cache DIR` reuses it across projections, filter settings and camera moves. Cache files are local binary plotting data. Remove a stale file to recompute. Moving planes and headings use sorted batches of cuts on the same orbit. Changes of mass or Jacobi constant require independent integrations per frame. Each flight keeps constant parameters and a new ensemble can introduce visible grain.
+- `frames` and `fps` set the movie length. Command-line `--duration` can set frames in seconds. The `to` object can animate `level`, `heading`, `jacobi`, `mu`, `third`, `maxSpeed`, `initialX`, `initialY`, `initialZ`, `launchYaw`, `launchPitch`, `yaw`, `pitch`, `roll`, `zoom` and `gain`. On the command line use e.g. `--to-level .4`. Camera angles are degrees. `rock` adds a sinusoidal pitch swing. `motion` can be linear, ease, cycle (exclude last endpoint) or loop (cosine out and back while yaw advances).
+- A fixed section is recorded once. Moving planes and headings use sorted batches of cuts on the same orbit. Changing a mass, C, launch position or direction requires independent integrations. A [smoothing window](evolution/README.md#sampling-and-smoothness) can blend nearby integrations at the current camera. Set `samples` to control the physical grid independently of the movie frame count.
+- `--cache DIR` reuses recorded events for fixed sections and windowed sweeps. Changing the camera, axes or exposure can reuse the same files. Unsmoothed physical sweeps and moving cuts bypass the disk cache. Use `--profile` to measure sampling and drawing separately.
 - `--out FILE.png --frame N` renders a zero-based still. `--video FILE.mp4 --poster FILE.png` saves the actual selected frame before encoding. Set `poster` in JSON or `--poster-frame N`. Sequences support `--out DIR`, `--start`, `--end` (exclusive), `--every` and `--overwrite`. Video encoding uses the shared `--ffmpeg`, `--codec` and `--crf` controls.
 
 ## Catalogue
 
-The first six recipes cover the requested planar events. Recipes 07–12 reproduce the six spatial studies. For the original moving sections, see Swallowtail, Three Gravity Wells, Closing Gate, Rising Tide and Folded Time. The two versions of the rotating peak cloud with changing shape use different controls.
+Recipes 01–06 use planar orbits. Recipes 07–12 use spatial orbits. For the original moving sections, see Swallowtail, Three Gravity Wells, Closing Gate, Rising Tide and Folded Time. The two versions of the rotating peak cloud with changing shape use different controls.
 
 - **Shifting Crests** turns the measurement axis from 0° to 22° and back on the same orbit. Use this for smooth motion. **Folded Time** keeps the axis at 0°.
 - **Resonance Drift** keeps the x axis fixed and sweeps C from 3.232 to 3.26. **Breathing Trinity** uses the same approach on three wells, from 3.365 to 3.68. Compare it with **Three Gravity Wells** at constant C. These sweeps change the accessible region while keeping each individual trajectory conservative.
@@ -106,10 +129,10 @@ For three primaries, try the return times between speed minima in **Glass Orrery
 | [Spiral Shell](30-spiral-shell.section.json) | triangle 3D | A near-regular comparison. Plane crossings rise by the logarithm of vertical speed. |
 | [Swan](31-swan.section.json) | triangle 3D | Horizontal distance from the left mass against height at speed minima. The two inner loops separate in vertical velocity. |
 | [Twin Fans](32-twin-fans.section.json) | triangle 3D | Upward y = 0 crossings across the three wells. Color reveals height above or below the primaries. |
-| [Ribbons](33-ribbons.section.json) | triangle 3D | New triangle view. Horizontal position and vertical velocity at speed minima. Each band has a different y coordinate. |
-| [Dragonfly](34-dragonfly.section.json) | triangle 3D | New triangle view. Vertical displacement and compressed horizontal velocity at closest approach to the left primary. |
-| [Pearl Diver](35-pearl-diver.section.json) | triangle 3D | New triangle view. Height over successive vertical peaks. The third peak gives depth, and the time gap gives color. |
-| [Northern Lights](36-northern-lights.section.json) | triangle 3D | New triangle view. Velocity bearing and elevation at slow points, colored by height. The horizontal axis wraps at ±π. |
+| [Ribbons](33-ribbons.section.json) | triangle 3D | Horizontal position and vertical velocity at speed minima. Each band has a different y coordinate. |
+| [Dragonfly](34-dragonfly.section.json) | triangle 3D | Vertical displacement and compressed horizontal velocity at closest approach to the left primary. |
+| [Pearl Diver](35-pearl-diver.section.json) | triangle 3D | Height over successive vertical peaks. The third peak gives depth, and the time gap gives color. |
+| [Northern Lights](36-northern-lights.section.json) | triangle 3D | Velocity bearing and elevation at slow points, colored by height. The horizontal axis wraps at ±π. |
 | [Fourfold](37-fourfold.section.json) | square 3D | Four equal masses rotate in a square. The full spatial cloud marks speed minima. Color gives height. |
 | [Quadrant](38-quadrant.section.json) | square 3D | Four masses. A sliding z section samples upward crossings on both sides of the orbital plane. |
 | [Petal Engine](39-petal-engine.section.json) | square 3D | Four masses. Positions at maximum height, colored by the velocity bearing. Rotation reveals the arches above each mass. |

@@ -1,9 +1,12 @@
 # Vertical shorts from the vortex reel
 
-Five 9:16 cuts (1080x1920, 28.7 s) for YouTube Shorts, Instagram Reels and TikTok, made only from the clips
-`tfractal reel examples/reels/vortex.reel.json` left in its work folder: the `fhd30` clips by default, or the
-`4k60` ones ([below](#from-the-4k60-reel)). Nothing in the C# is involved: `make_short.py` (Python with numpy
-and Pillow, plus ffmpeg) cuts, turns and joins the clips and lays the music under them.
+These five 9:16 cuts (1080x1920, 28.7 s) reuse the [Vortex reel](../reels/vortex.reel.json).
+Set `work` and `music.file` in the reel recipe to your local paths, then [render the reel](../../README.md#reels-takes-cut-to-music)
+and keep the intermediate clips. Run the scripts from the repository root with Python, NumPy, Pillow,
+FFmpeg and FFprobe installed. The title in v4 uses the Windows Bahnschrift font.
+
+For the default `fhd30` clips, [render the two portrait shots](#how-a-shot-becomes-vertical) before
+running v1 at full size. With [4K60 clips](#from-the-4k60-reel) the script can crop both from the originals.
 
 ```powershell
 python examples/short/make_short.py examples/short/v1-drop-dive.short.json
@@ -25,7 +28,14 @@ work folder, here `D:\tmp\total-fractal-files\reels\vortex\short` (or `--out`).
   resolution, for the cost of a 1080p frame (`s03` 10 min, `d04` 8 min):
 
   ```powershell
-  ./src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe take D:/tmp/total-fractal-files/reels/vortex/12-d04-split-inferno-twins.take.json --frozen --bake D:/tmp/total-fractal-files/reels/vortex/12-d04-split-inferno-twins.bake.json --profile fhd30 --profiles examples/reels/profiles.json --width 1080 --height 1920 --video D:/tmp/total-fractal-files/reels/vortex/short/src/12-d04-split-inferno-twins_portrait.mp4
+  $cli = "./src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe"
+  $work = (Get-Content examples/reels/vortex.reel.json -Raw | ConvertFrom-Json).work
+  New-Item -ItemType Directory -Force "$work/short/src" | Out-Null
+  foreach ($clip in "09-s03-cubic-split-ink", "12-d04-split-inferno-twins") {
+      & $cli take "$work/$clip.take.json" --frozen --bake "$work/$clip.bake.json" `
+          --profile fhd30 --profiles examples/reels/profiles.json --width 1080 --height 1920 `
+          --video "$work/short/src/${clip}_portrait.mp4"
+  }
   ```
 
 - **Band** (`"src": "band"`): the middle 608x1080 of the reel frame scaled up 1.78x, as a stand-in until a

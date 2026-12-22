@@ -1,20 +1,26 @@
 # Returns and resonances
 
-[Watch all five systems](../../runs/flows2/returns-and-resonances.mp4) · [Browse 20 stills and six films](../../runs/flows2/gallery/index.html) · [Comparison sheet](../../runs/flows2/studies.png)
-
-These experiments extend the standalone `scratch/Flows` program. The [production flow command](../../examples/flows/README.md) keeps its existing systems. The media links work locally after rendering.
+The second [prototype gallery](README.md) contains 20 stills and six films. After
+[rendering](#reproduce-the-gallery), open `runs/flows2/gallery/index.html` for the individual studies,
+`runs/flows2/returns-and-resonances.mp4` for the five-system reel or `runs/flows2/studies.png` for the
+comparison sheet. The files listed below are generated in `runs/flows2/gallery/`.
 
 ## What stood out
 
 | System | Best view | What to watch |
 |---|---|---|
-| Rössler | [Consecutive maxima](../../runs/flows2/gallery/return.mp4) and [three returns apart](../../runs/flows2/gallery/rossler.mp4) | The single-parameter arch becomes a folded surface when feedback is a third coordinate. The longer lag creates more overlapping folds. |
-| ABC flow | [Moving section](../../runs/flows2/gallery/abc.mp4) | Rings in regular islands stay distinct as the section moves. The surrounding scattered points are more sensitive to sampling. |
-| Coupled oscillators | [Time sweep](../../runs/flows2/gallery/oscillators.mp4) | At first only a few bands appear. Further out, the bands split faster. The central diagonals stay fixed. |
-| Driven pendulum | [Changing damping](../../runs/flows2/gallery/pendulum.mp4) | A steady bias and a wide force range reveal interlocking regions of nearly integer rotation. Compare [weak bias](../../runs/flows2/gallery/plumes.png) and [strong damping](../../runs/flows2/gallery/stairs.png). |
-| Gravitational scattering | [Changing mass and launch speed](../../runs/flows2/gallery/scattering.mp4) | Long encounters form nested curves while the broad regions change smoothly. [Deflection alone](../../runs/flows2/gallery/deflection.png) and [delay alone](../../runs/flows2/gallery/delay.png) help interpret the combined colours. |
+| Rössler | Consecutive maxima (`return.mp4`) and three returns apart (`rossler.mp4`) | The single-parameter arch becomes a folded surface when feedback is a third coordinate. The longer lag creates more overlapping folds. |
+| ABC flow | Moving section (`abc.mp4`) | Rings in regular islands stay distinct as the section moves. The surrounding scattered points are more sensitive to sampling. |
+| Coupled oscillators | Time sweep (`oscillators.mp4`) | At first only a few bands appear. Further out, the bands split faster. The central diagonals stay fixed. |
+| Driven pendulum | Changing damping (`pendulum.mp4`) | A steady bias and a wide force range reveal interlocking regions of nearly integer rotation. Compare `plumes.png` and `stairs.png`. |
+| Gravitational scattering | Changing mass and launch speed (`scattering.mp4`) | Long encounters form nested curves while the broad regions change smoothly. Compare `deflection.png` and `delay.png` to interpret the combined colours. |
 
-**My picks for the CLI** are the coupled oscillators for smooth, inexpensive animation and scattering for fine detail. Both fit the per-pixel renderer. For a second point renderer, Rössler could share the density pass used by Duffing. Keep the extra coordinate so the camera can rotate a fixed sample set. ABC needs either a trajectory cache or a separate integration for each slice. The pendulum would benefit from a legend and a diagnostic showing how much the rotation estimate changes when the averaging window doubles.
+Gravitational scattering is now available in [`tfractal flow`](../../examples/flows/README.md#gravitational-scattering)
+with a [seven-second recipe](../../examples/flows/scattering.flow.json). The other four systems still
+use this prototype. Coupled oscillators would fit the CLI's per-pixel renderer. Rössler could share
+Duffing's density pass while retaining a third coordinate for rotation. ABC needs a trajectory cache
+or a separate integration for each slice. The pendulum would benefit from a legend and a diagnostic
+showing how the rotation estimate changes when the averaging window doubles.
 
 ## Reproduce the gallery
 

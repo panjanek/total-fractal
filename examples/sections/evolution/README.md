@@ -4,7 +4,7 @@ These 48 recipes use the events and plotting variables in the [original catalogu
 
 ## Rendering and comparison
 
-The two catalogues share filenames. Use a separate output directory for this set. From the repository root, after a Release build, run the following commands.
+The original and evolution catalogues share filenames. Use a separate output directory for this set. From the repository root, after a Release build, run the following commands.
 
 ```powershell
 $cli = ".\src\TotalFractal.Cli\bin\Release\net8.0-windows\tfractal.exe"
@@ -18,6 +18,11 @@ Open `runs/films/index.html`. Use **Fixed view** while a clip plays to inspect t
 
 ## Selecting the physical parameter
 
+For a fixed-camera comparison of changing mass, energy, launch position and velocity direction, see
+the [twelve launch studies](../../../studies/SectionFilm/README.md#fixed-camera-experiments).
+The two Glass Orrery recipes move the same launch point along x. One varies the speed to keep C fixed,
+while the other keeps the velocity fixed and derives C for each starting point.
+
 - For changing the relative widths of wells and the connections between them, vary `mu` (right mass in a binary) or `third` (top mass in a triangle). The total mass stays one. With `mu` omitted in a triangle the lower masses split the remainder equally. The frame follows the barycenter. The launch position and velocity direction are specified in that frame. Holding C fixed while moving mass generally changes the allowed initial speed.
 - For changing the accessible region while keeping the masses fixed, vary `jacobi`. At a given allowed position the squared launch speed equals the effective potential term minus C. Raising C slows that launch. In a generated ensemble a newly forbidden position can be replaced by another deterministic candidate. For the square, keep the four masses equal to preserve the rotating configuration.
 - For changing orbital inclination or approach direction at the same speed, use `launchPitch` and `launchYaw`. These are **offsets in degrees** from the original velocity elevation and azimuth. Positive yaw turns from +x toward +y. Pitch adds to elevation in the vertical plane and requires 3D. The CLI flags are `--launch-pitch`, `--launch-yaw`, `--to-launch-pitch` and `--to-launch-yaw`. The unprefixed yaw and pitch still control the camera.
@@ -27,15 +32,21 @@ Open `runs/films/index.html`. Use **Fixed view** while a clip plays to inspect t
 
 ### Sampling and smoothness
 
-For a linear movie the parameter at frame i is the starting value plus i / (frames − 1) times the change. Every physical frame is integrated. Each flight keeps its own field and C constant. This is a sequence of nearby experiments. Following an individual dot across images has no trajectory interpretation. The original safety checks and rejection of entire unsafe flights still apply.
+A physical sweep is a sequence of nearby experiments. Each orbit keeps its field and Jacobi constant throughout its integration. The same dot need not represent the same trajectory in successive frames. A flight that violates a safety check contributes no events.
 
 `fan` (CLI `--fan`) spreads `orbits` launch directions evenly across an azimuth interval in degrees, centered on the initial direction with the yaw offset applied. The directions are bin centers. A 360° fan covers the full circle once. They share the starting point of the seed or the explicit `initial` state. Without a fan the default remains separate seeded starts.
 
 `launch: "corners"` places matching fans at quarter turns about the barycenter of a square. Set `initial`, a positive `fan` and a total orbit count divisible by four, at least eight. The solver rotates both the initial position and velocity for each group and integrates every flight. This gives balanced coverage of all four wells even for short trajectories.
 
-`window` (CLI `--window N`) sets a smoothing radius in frames. With radius R, an event from frame j contributes weight proportional to 1 + cos(π(j − i)/(R + 1)) for |j − i| ≤ R. The weights sum to one over available frames. All those points use **the current camera**. Local coordinates, velocity normalization, event filters and return tuples are evaluated within each source sample. Radiance accumulates before highlight compression. No point matching is assumed.
+Three settings determine which orbits contribute to a frame.
 
-A larger window suppresses sparkle from unrelated chaotic returns but broadens sharp transitions. Set `--window 0` for the exact unsmoothed cloud at a single parameter value. This is also the default for recipes without a window. Movie boundaries use a truncated, renormalized window. Rendering a single frame, a frame range or a resumed sequence uses the original movie's neighbors. `--cache DIR` stores a hit file per physical sample for windowed sweeps. It can take several GB for a catalogue. Camera, gain and window changes reuse the data. Use a larger frame count to slow the sweep and reduce the physical span of the window.
+- **`frames`** sets the output frame count F. On a linear sweep the central value at frame i is the start plus i / (F − 1) times the change.
+- **`samples`** sets the number of physical samples N, including both endpoints. These 48 recipes use the default of one per frame. An explicit grid needs a positive window and linear or eased motion. Frame i is centered on sample coordinate u = i(N − 1)/(F − 1). For example, the [extended Silk Curtain](../extended/11-silk-curtain.section.json) uses 451 samples over 900 frames.
+- **`window`** sets a radius R in physical samples. Sample j contributes weight proportional to 1 + cos(π(j − u)/(R + 1)) for |j − u| < R + 1. The renderer normalizes the available weights, including at the endpoints. All samples use the current camera. The renderer forms event tuples within each orbit, then accumulates light before tone mapping.
+
+A larger window suppresses sparkle but broadens sharp transitions. Changing the video length with a fixed N leaves the smoothing width in parameter space unchanged. For an unsmoothed still from a windowed recipe use `--samples 0 --window 0 --interlace false`. A single frame or a resumed sequence uses the same neighbors as a full render with those settings.
+
+`--cache DIR` stores events per physical sample. Changing the camera, gain or window radius reuses the data if the sample grid and launches stay the same. See [sampling and camera controls](../extended/README.md#sampling-and-camera-controls) for interlacing and retries.
 
 ## Recommended ranges
 

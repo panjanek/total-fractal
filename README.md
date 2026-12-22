@@ -1,32 +1,179 @@
-# Total fractal
-Explorer and video renderer for generalized quadratic and cubic maps of the plane: their escape-time sets,
-strange attractors, parameter planes and basins of attraction. A WPF explorer for quadratic maps, and a
-command-line renderer (`tfractal`) that searches the coefficient space, bakes animated takes from recipes
-and cuts them into music videos. The CLI also integrates continuous systems on the GPU with
-[`tfractal flow`](#continuous-systems), including the double gyre, the circular restricted three-body
-problem, gravitational scattering and the driven Duffing oscillator.
+# Total Fractal
 
-<table>
-<tr>
-<td width="50%"><img src="examples/images/e05-cubic-swirl-neon.jpg" alt="e05-cubic-swirl-neon"><br><b>escape</b>: an odd cubic halo of marbled swirls (<code>e05</code>)</td>
-<td width="50%"><img src="examples/images/e01-halo-rings-ice.jpg" alt="e01-halo-rings-ice"><br><b>escape</b>: the slow-escape rings of a halo map (<code>e01</code>)</td>
-</tr>
-<tr>
-<td width="50%"><img src="examples/images/o01-walk-ice.jpg" alt="o01-walk-ice"><br><b>orbits</b>: a quadratic strange attractor (<code>o01</code>)</td>
-<td width="50%"><img src="examples/images/g01-ghost-walk-direction.jpg" alt="g01-ghost-walk-direction"><br><b>ghost</b>: a dying attractor, coloured by direction (<code>g01</code>)</td>
-</tr>
-<tr>
-<td width="50%"><img src="examples/images/s03-cubic-split-ink.jpg" alt="s03-cubic-split-ink"><br><b>slice</b>: the B-plane of z^3 + Az + B, both critical points (<code>s03</code>)</td>
-<td width="50%"><img src="examples/images/d04-split-inferno-twins.jpg" alt="d04-split-inferno-twins"><br><b>slice</b>: the Multibrot set splitting into two copies (<code>d04</code>)</td>
-</tr>
-<tr>
-<td width="50%"><img src="examples/images/l01-lyapunov-flame-zoom.jpg" alt="l01-lyapunov-flame-zoom"><br><b>lyapunov</b>: a stable flame in the a2/a9 plane (<code>l01</code>)</td>
-<td width="50%"><img src="examples/images/b01-basins-three-way.jpg" alt="b01-basins-three-way"><br><b>basins</b>: a strange attractor, a 2-cycle and a 6-cycle (<code>b01</code>)</td>
-</tr>
-</table>
+Total Fractal renders **discrete maps and continuous dynamical systems** as still images, animations and films.
+The Windows command-line tool `tfractal` can iterate a polynomial, integrate a field of starting conditions
+or follow a few gravitational orbits and plot only the moments they cross a plane or reach an extremum.
 
-Frames from the 4K60 cut of the vortex reel ([Reels](#reels-takes-cut-to-music)), scaled to 1920x1080;
-the codes are the take recipes in `examples/takes-v2` and `examples/drops`.
+[Quick start](#quick-start) · [Flows](#continuous-systems) · [Poincaré sections](#gravitational-poincaré-sections) · [Polynomial maps](#polynomial-maps) · [Take recipes](#recipes-one-file-per-camera-take) · [Reels](#reels-takes-cut-to-music) · [Section film](studies/SectionFilm/README.md)
+
+## Gallery
+
+Each caption links to the recipe for that view.
+
+| Polynomial maps | Continuous flows | Gravitational sections |
+|:---:|:---:|:---:|
+| ![Pink and blue swirls around a cubic halo](examples/images/e05-cubic-swirl-neon.jpg)<br>[Cubic escape](examples/takes-v2/e05-cubic-swirl-neon.take.json) | ![Forward and backward stretching in two moving vortices](examples/images/double-gyre.jpg)<br>[Double gyre](examples/flows/double-gyre.flow.json) | ![Two wings of normalised velocity at crossings of an x plane](examples/images/swallowtail.jpg)<br>[Swallowtail](examples/sections/03-swallowtail.section.json) |
+| ![Blue filaments traced by a quadratic map](examples/images/o01-walk-ice.jpg)<br>[Quadratic attractor](examples/takes-v2/o01-walk-ice.take.json) | ![Folded curves of position and velocity sampled once per drive cycle](examples/images/duffing.jpg)<br>[Duffing section](examples/flows/duffing.flow.json) | ![Nested loops of three consecutive return intervals](examples/images/glass-orrery.jpg)<br>[Glass Orrery](examples/sections/extended/42-glass-orrery.section.json) |
+| ![The two critical orbits of a cubic map in the complex B plane](examples/images/s03-cubic-split-ink.jpg)<br>[Cubic parameter plane](examples/takes-v2/s03-cubic-split-ink.take.json) | ![Curved bands of deflection and delay after a binary flyby](examples/images/scattering.jpg)<br>[Gravitational scattering](examples/flows/scattering.flow.json) | ![A flight between sheets of points at speed minima](examples/images/silk-curtain.jpg)<br>[Silk Curtain](studies/SectionFilm/recipes/11-silk-curtain.section.json) |
+| ![Three regions leading to different attractors](examples/images/b01-basins-three-way.jpg)<br>[Basins of attraction](examples/takes-v2/b01-basins-three-way.take.json) | ![Two absorbing discs and an exit basin in the initial position plane](examples/images/three-body.jpg)<br>[Restricted three-body problem](examples/flows/three-body.flow.json) | ![Four clusters of closest approaches to the barycentre](examples/images/rose-window.jpg)<br>[Rose Window](examples/sections/extended/40-rose-window.section.json) |
+
+<details>
+<summary>Four more polynomial views</summary>
+
+| Escape and parameter planes | Orbit and stability plots |
+|:---:|:---:|
+| ![Blue rings around a slow-escape set](examples/images/e01-halo-rings-ice.jpg)<br>[Slow escape](examples/takes-v2/e01-halo-rings-ice.take.json) | ![A fading attractor coloured by direction](examples/images/g01-ghost-walk-direction.jpg)<br>[Ghost orbits](examples/takes-v2/g01-ghost-walk-direction.take.json) |
+| ![Two copies of the cubic Multibrot set](examples/images/d04-split-inferno-twins.jpg)<br>[Split Multibrot set](examples/drops/d04-split-inferno-twins.take.json) | ![A stable flame in the a2 and a9 plane](examples/images/l01-lyapunov-flame-zoom.jpg)<br>[Lyapunov plane](examples/takes-v2/l01-lyapunov-flame-zoom.take.json) |
+
+</details>
+
+The polynomial stills come from the [Vortex reel](#reels-takes-cut-to-music). The four flow images use
+frame 0 at 1280 × 720. For the sections use `--frame 55` for Swallowtail, `348` for Glass Orrery,
+`202` for Silk Curtain and `616` for Rose Window. Frame numbers start at zero. Silk Curtain uses the
+camera and launch-height sweep from [Order From Chaos](studies/SectionFilm/README.md).
+
+## Quick start
+
+Build the CLI from the repository root in PowerShell with the .NET 8 SDK on Windows.
+The second line adds the executable to the current session's search path.
+
+```powershell
+dotnet build src/TotalFractal.Cli -c Release
+$env:Path = "$(Resolve-Path .\src\TotalFractal.Cli\bin\Release\net8.0-windows);$env:Path"
+tfractal help
+```
+
+| To render | Start with | Requirements |
+|---|---|---|
+| A quadratic or cubic map | `render` for one image, `take` for a `.take.json` animation | OpenGL 4.5 |
+| Stretching, contact, scattering or Duffing plots | `flow` with a system name or `.flow.json` | OpenGL 4.5 |
+| Crossings, extrema, return maps or flights through point clouds | `section` with options or `.section.json` | CPU, double precision |
+
+Try one example or run all three. The first uses only the CPU.
+
+```powershell
+tfractal section examples/sections/03-swallowtail.section.json --frame 55 --out runs/swallowtail.png
+tfractal flow examples/flows/scattering.flow.json --width 1280 --height 720 --out runs/flyby.png
+tfractal render --panel slice --coeffs z2 --view=-0.6,0,1.25 --width 1280 --height 720 --ss 2 --out runs/mandelbrot.png
+```
+
+For MP4 output, install FFmpeg on PATH or pass `--ffmpeg` with its path. To check a flow or section recipe
+without rendering, pass `--check`. Both checks work without an OpenGL context.
+
+```powershell
+tfractal flow examples/flows/duffing.flow.json --check
+tfractal flow examples/flows/duffing.flow.json --video runs/duffing.mp4
+tfractal section examples/sections/42-glass-orrery.section.json --video runs/loops.mp4 --poster runs/loops.png
+```
+
+## Continuous systems
+
+### GPU flows
+
+`tfractal flow` uses fourth-order Runge–Kutta integration. A **field** assigns a trajectory to each
+subpixel. A **density plot** accumulates samples from many trajectories. Each output frame has its
+own simulation settings, so you can preview any point in a sweep with `--frame`.
+
+| System | What the image measures |
+|---|---|
+| [Double gyre](examples/flows/README.md#double-gyre) | How fast nearby starting points separate, forward and backward in time |
+| [Circular restricted three-body problem](examples/flows/README.md#circular-restricted-three-body-problem) | Which absorbing disc a tracer reaches first, or whether it exits the region |
+| [Gravitational scattering](examples/flows/README.md#gravitational-scattering) | Deflection and flight time relative to a straight flyby |
+| [Driven Duffing oscillator](examples/flows/README.md#driven-duffing-oscillator) | A stroboscopic section, a bifurcation diagram or a stability map |
+
+```powershell
+tfractal flow double-gyre --phase .12 --out runs/gyre.png
+tfractal flow three-body --axes vx,vy --mu .35 --view 0,0,1.42 --out runs/launch.png
+tfractal flow scattering --plot delay --out runs/delay.png
+tfractal flow examples/flows/three-body.flow.json --frame 60 --out runs/preview.png
+tfractal flow examples/flows/three-body.flow.json --out runs/frames --video runs/binary.mp4
+```
+
+See the [flow guide](examples/flows/README.md) for all seven recipes and the meaning of each axis.
+Run `tfractal flow --help` for command-line options.
+
+### Gravitational Poincaré sections
+
+For a contact map, each pixel represents a different launch. For a section, each **dot** records an
+event along an orbit. For example, plot the two velocity components whenever the tracer crosses
+x = 0, or plot three successive intervals between speed minima. A 3D plot can show three measured
+quantities even when the orbit itself is planar.
+
+`tfractal section` follows a massless tracer in the rotating frame of two, three or four massive bodies.
+The adaptive CPU solver checks clearance and the Jacobi constant. It discards a trajectory if a safety
+check fails. The [section guide](examples/sections/README.md) explains the event rules and how these
+checks affect the sampled population.
+
+```powershell
+tfractal section --event x --axes dx,dy --out runs/velocity.png
+tfractal section examples/sections/extended/42-glass-orrery.section.json --frame 348 --cache runs/section-cache --out runs/orrery.png
+tfractal section studies/SectionFilm/recipes/11-silk-curtain.section.json --frame 202 --cache runs/movie1/cache --out runs/silk.png
+```
+
+Use [density blending](examples/sections/density/README.md) to show overlapping points,
+[physical sweeps](examples/sections/evolution/README.md) to change the dynamics, and
+[perspective flights](examples/sections/flights/README.md) to move the camera. Run
+`tfractal section --help` for options.
+
+### From orbits to a film
+
+[The Gate](studies/SectionIntro/README.md) shows a tracer crossing a grid and leaving a dot on each pass.
+[Order From Chaos](studies/SectionFilm/README.md) follows that opening with 22 flights, live parameter
+values, dissolves and a timed soundtrack. Its Python scripts assemble section clips at 1080p30 or
+native 4K60. The [reel command](#reels-takes-cut-to-music) works with polynomial take recipes.
+
+## Examples (`examples/`)
+
+| Folder | What it holds |
+|---|---|
+| [`flows/`](examples/flows/README.md) | seven continuous-system recipes for `tfractal flow`, including four animations |
+| [`sections/`](examples/sections/README.md) | 48 original views, 48 physical sweeps, three density studies, 26 [extended films](examples/sections/extended/README.md) and 18 perspective flights |
+| [`takes/`](examples/takes) | 40 short recipes, one or two features each ([list](#recipes-one-file-per-camera-take)), with `profiles.json` and the JSON schemas that `tfractal recipe schema` writes |
+| [`takes-v2/`](examples/takes-v2) | the 28-take showcase that the reel is cut from |
+| [`drops/`](examples/drops) | 15 five-second fast zooms for drops and culminations |
+| [`reels/`](examples/reels) | `vortex.reel.json` (the showcase cut to music), its profiles (`draft720`, `fhd30`, `4k60`) and a reel-only take variant ([Reels](#reels-takes-cut-to-music)) |
+| [`short/`](examples/short/README.md) | 9:16 shorts cut from a reel’s clips in Python |
+| [`thumbnail/`](examples/thumbnail/README.md) | Video thumbnails and covers rendered from a reel’s bakes in Python |
+| [`common/`](examples/common) | Shared title drawing for shorts and thumbnails |
+| [`images/`](examples/images) | Stills in the [gallery](#gallery) |
+
+The [experimental gallery](scratch/Flows/README.md) uses a separate renderer. It also covers
+[systems outside the CLI](scratch/Flows/STUDIES.md), including Rössler, ABC flow and coupled oscillators.
+
+Keep generated frames and caches under `runs/`, which Git ignores. The polynomial take and reel
+commands can also write beside their input files. Check the output path before rendering. The
+shorts and thumbnail scripts need Python 3, NumPy and Pillow.
+
+## Projects (`src/`)
+
+| Project | What it is |
+|---|---|
+| `TotalFractal.Core` | Model, OpenGL pipeline (`Renderer`, `OrbitDensityRenderer`, `PlaneRenderer`, `BasinsRenderer`), shaders, offscreen context, batched GPU evaluator, attractor analysis, coefficient planes, basin census. |
+| `TotalFractal` | Legacy WPF explorer for quadratic maps, with sliders, pan, zoom and `--screenshot`. Active development focuses on the CLI. |
+| `TotalFractal.Cli` | `tfractal.exe` for map searches, paths, takes, reels, GPU flows and CPU sections. |
+
+In the CLI, each polynomial picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
+`ghost`, `slice`, `lyapunov` and `basins`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
+budget), which recipe look and render fields it takes, its default palette, how to auto-frame a set
+of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
+bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
+new mode is one class plus one line there.
+
+GPU flows have their own recipe and frame planner in [Flows](src/TotalFractal.Cli/Flows).
+Core's `FlowFieldRenderer` integrates one trajectory per subpixel. `DuffingSectionRenderer` accumulates
+stroboscopic samples and uses the existing orbit density colour pass. Both reuse the CLI frame writers.
+
+Gravitational sections live in [Sections](src/TotalFractal.Cli/Sections). `SectionRecorder` records
+events, `SectionSweep` combines nearby physical samples, and `SectionPlot` projects them into a
+density image. The three rendering workflows share [frame output](src/TotalFractal.Cli/Output).
+The [introduction](studies/SectionIntro) is a separate executable that shares the gravity model.
+
+Build the CLI alone as in the [quick start](#quick-start), or build the solution including the WPF
+explorer with `dotnet build src/TotalFractal.sln -c Release`. The two Python test suites require Pillow.
+After a Release build, run `python tests/test_sections.py -v` and `python tests/test_flows.py -v`.
+The full flow suite uses the GPU. Use `python tests/test_flows.py Recipes -v` for its recipe tests alone.
+
+## Polynomial maps
 
 The 12 coefficients a1..a12 define the general 2-D quadratic map
 
@@ -57,25 +204,6 @@ family per take or path:
 - `search --family cubic` and `search --mode attractor --family cubic` sample cubic maps (see their
   sections). The GUI is quadratic.
 
-## Projects (`src/`)
-
-| Project | What it is |
-|---|---|
-| `TotalFractal.Core` | Model, OpenGL pipeline (`Renderer`, `OrbitDensityRenderer`, `PlaneRenderer`, `BasinsRenderer`), shaders, offscreen context, batched GPU evaluator, attractor analysis, coefficient planes, basin census. |
-| `TotalFractal` | WPF explorer (sliders, pan/zoom). Still supports `--screenshot` for single headless stills. |
-| `TotalFractal.Cli` | `tfractal.exe`: parameter search, trajectory building, frame/video rendering. |
-
-In the CLI, each polynomial picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
-`ghost`, `slice`, `lyapunov` and `basins`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
-budget), which recipe look and render fields it takes, its default palette, how to auto-frame a set
-of coefficients, its flash detection and diagnostics. Its `MotionFamily` lists the motion types and
-bakes them. `ViewModes` is the registry that recipes, path files and commands look modes up in, so a
-new mode is one class plus one line there.
-
-Continuous systems have their own recipe and frame planner in `src/TotalFractal.Cli/Flows/`.
-Core's `FlowFieldRenderer` integrates one trajectory per subpixel. `DuffingSectionRenderer` accumulates
-stroboscopic samples and uses the existing orbit density colour pass. Both reuse the CLI frame writers.
-
 **Map families in the code.** `MapFamily` (Core) is the family: its coefficient count and degree, and the
 step and Jacobian on the CPU. `Shaders/map.glsl` is the same step and Jacobian on the GPU, in the same
 term order. The shader loader defines `MAP_N` and `MAP_DEGREE` in front of it, and `FamilyPrograms`
@@ -85,64 +213,10 @@ degree at the escape (log |f(z)| / log |z|, between 1.5 and 3), so a cubic map w
 quadratic key, the start of a degree morph) shades exactly like the quadratic map, with no seams. Slice and Lyapunov
 views of cubic maps start from critical points found by Newton's method (see [Parameter planes](#parameter-planes-slice-and-lyapunov-videos)).
 
-Build: `dotnet build src/TotalFractal.sln -c Release`. The CLI lands in
-`src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe` (or use
-`dotnet run --project src/TotalFractal.Cli -c Release -- <command> ...`).
-
-Requirements: Windows with the .NET 8 SDK, and a GPU with OpenGL 4.5 (everything renders in compute
-shaders, offscreen). Videos need ffmpeg on the PATH (or `--ffmpeg`). The Python tools under `examples/short`
-and `examples/thumbnail` need Python 3 with numpy and Pillow.
-
-## Examples (`examples/`)
-
-| Folder | What it holds |
-|---|---|
-| [`flows/`](examples/flows/README.md) | seven continuous-system recipes for `tfractal flow`, including four animations |
-| `takes/` | 40 short recipes, one or two features each ([list](#recipes-one-file-per-camera-take)), with `profiles.json` and the JSON schemas that `tfractal recipe schema` writes |
-| `takes-v2/` | the 28-take showcase that the reel is cut from |
-| `drops/` | 15 five-second fast zooms for drops and culminations |
-| `reels/` | `vortex.reel.json` (the showcase cut to music), its profiles (`draft720`, `fhd30`, `4k60`) and a reel-only take variant ([Reels](#reels-takes-cut-to-music)) |
-| `short/` | 9:16 shorts cut from a reel's clips, in Python ([README](examples/short/README.md)) |
-| `thumbnail/` | video thumbnails and covers re-rendered from a reel's bakes, in Python ([README](examples/thumbnail/README.md)) |
-| `common/` | `titles.py`: the title drawing that the shorts and thumbnails share |
-| `images/` | the shots at the top of this page |
-
-Only recipes, specs and scripts are kept in the repo. Bakes, frames and videos go next to the recipe or to
-a reel's work folder, which are git-ignored or outside the repo.
-
-## Continuous systems
-
-`tfractal flow` accepts a system name or a `.flow.json` recipe. Start with a still, preview a frame of
-an animation or render the whole sequence. Each frame can be computed independently.
-
-```powershell
-tfractal flow double-gyre --phase .12 --out runs/gyre.png
-tfractal flow three-body --axes vx,vy --mu .35 --view 0,0,1.42 --out runs/launch.png
-tfractal flow scattering --plot delay --out runs/delay.png
-tfractal flow examples/flows/scattering.flow.json --video runs/scattering.mp4
-tfractal flow duffing --plot section --to-phase 1 --cycle --frames 180 --video runs/duffing.mp4
-tfractal flow examples/flows/three-body.flow.json --frame 60 --out runs/preview.png
-tfractal flow examples/flows/three-body.flow.json --out runs/frames --video runs/binary.mp4
-```
-
-See the [flow guide and recipes](examples/flows/README.md) for stretching fields, collision basins, scattering maps,
-Poincaré sections, bifurcation diagrams and stability maps. Run `tfractal flow --help` for the options
-or use `--check` to validate a recipe without a GPU.
-
-### Gravitational Poincaré sections
-
-`tfractal section` records crossings and extrema of long orbits in a rotating binary, triangle or
-square. It integrates on the CPU in double precision and uses the CLI's PNG and FFmpeg output.
-The [section guide](examples/sections/README.md) includes 48 original animated recipes,
-[48 physical sweeps](examples/sections/evolution/README.md), [26 extended films](examples/sections/extended/README.md)
-and [18 perspective camera flights](examples/sections/flights/README.md) with instructions for building a local gallery.
-
-```powershell
-tfractal section --event x --axes dx,dy --out runs/velocity.png
-tfractal section examples/sections/04-shifting-crests.section.json --video runs/peaks.mp4 --poster runs/peaks.png
-```
-
 ## Making a video from the command line
+
+This workflow searches for polynomial maps and builds a path through their coefficients. For continuous
+systems, use the [flow and section commands](#continuous-systems) above.
 
 ```powershell
 # 1. Search: sample the 12-D space, score every sample on the GPU (~1.5 ms each), keep IDs.
@@ -158,11 +232,10 @@ tfractal frames --path runs/p1/path.json --width 1920 --height 1080 --ss 3 --vid
 tfractal frames --path runs/p1/path.json --width 3840 --height 2160 --ss 3 --out runs/p1/frames_4k
 ```
 
-`tfractal help` lists every command and option. For a final video made of several scenes, describe
-each scene as a recipe instead (see [Recipes](#recipes-one-file-per-camera-take) below), and cut the takes to
-music with a [reel](#reels-takes-cut-to-music). Other commands: `render` (one still of any panel,
-auto-framed by default), `score` (rate coefficient sets you found in the GUI and get a `--view` for
-them), `bench` (render timings).
+For a polynomial video with several scenes, describe each scene as a [take](#recipes-one-file-per-camera-take)
+and cut the takes to music with a [reel](#reels-takes-cut-to-music). Use `render` for a single panel,
+`score` to rate coefficient sets and suggest a view, or `bench` to measure rendering times.
+Run `tfractal help` for the command list.
 
 ### How it works
 
@@ -225,8 +298,8 @@ runs at ~85 ms per frame (PNG encoding on 8 threads).
 
 ## Orbit view: strange-attractor videos
 
-The second kind of video shows the orbits themselves: every frame is a point cloud of many random
-starting points iterated through the map, and the coefficients drift slowly, so the attractor morphs.
+The `orbits` view iterates many random starting points through a polynomial map and draws their
+positions as a point cloud. As the coefficients drift, the attractor changes shape.
 
 ```powershell
 # 1. Search: random coefficient sets, one long orbit each on the CPU (300k sets in ~3 s), keep the chaotic ones.
@@ -872,8 +945,10 @@ An orbit curve, for example a small circle in a1/a7 around an attractor:
 
 ## Reels: takes cut to music
 
-A reel (`*.reel.json`) lists takes in order, each with a length in bars of a piece of music, and joins
-them into one video with the music as its soundtrack:
+A reel (`*.reel.json`) lists polynomial takes in order, gives each a length in bars and joins them into
+one video with the music as its soundtrack. The example [Vortex recipe](examples/reels/vortex.reel.json)
+uses local paths for `music.file` and `work`. Set them to the recording and output directory on your
+machine before running the commands below.
 
 ```powershell
 tfractal reel examples/reels/vortex.reel.json --profile draft720 --check   # print the timeline only

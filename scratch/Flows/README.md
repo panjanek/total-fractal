@@ -1,23 +1,33 @@
-# Continuous dynamics in Total Fractal
+# Continuous dynamics prototypes
 
-This is a stand-alone rendering experiment for the CLI. The [original local gallery](../../runs/flows/gallery/index.html) contains 16 stills and six silent 480p30 clips. Open the generated index in a browser, choose a thumbnail or use the arrow keys. The first six studies have a Play button. Each study includes the commands used to make it.
+This standalone executable explores systems and plots before they enter the CLI. The
+[flow command](../../examples/flows/README.md) now supports the double gyre, circular restricted
+three-body contact maps, gravitational scattering and the Duffing oscillator. Use the
+[section command](../../examples/sections/README.md) for crossings and extrema of long gravitational orbits.
+Here, `Flows.exe section` refers to a Hénon–Heiles experiment.
 
-The [second series](STUDIES.md) explores Rössler return maps, ABC sections, driven pendulum rotation numbers, energy exchange and binary scattering. For the production CLI versions of the double gyre, circular restricted three-body contact maps and Duffing oscillator, see the [flow guide](../../examples/flows/README.md).
+The [second series](STUDIES.md) explores Rössler return maps, ABC sections, driven pendulum rotation
+numbers, energy exchange and binary scattering.
 
 ## What worked
 
-The [39-second preview](../../runs/flows/continuous-dynamics.mp4) plays the six clips in table order. To generate it with the gallery, run `python scratch/Flows/gallery.py --render --reel` with an ffmpeg build that includes drawtext and the Windows Segoe UI fonts.
+Run `python scratch/Flows/gallery.py --render --reel` with FFmpeg including drawtext and the Windows
+Segoe UI fonts. Open `runs/flows/gallery/index.html` to browse 16 stills and six silent 480p30 clips
+with the arrow keys. Each study includes its rendering commands. The 39-second preview at
+`runs/flows/continuous-dynamics.mp4` plays the six clips in table order. The media are local outputs.
 
-| Start here | What to watch for | Animation control |
-|---|---|---|
-| [Double pendulum](../../runs/flows/gallery/pendulum.png) · [7 s](../../runs/flows/gallery/unfold.mp4) | A simple twist becomes a field of tight folds around the unstable upright start. The periodic angle colouring avoids artificial stripes at ±π. | Integration horizon 5 → 10.6 |
-| [Double gyre](../../runs/flows/gallery/double-gyre.png) · [7 s](../../runs/flows/gallery/tides.mp4) | Forward and backward stretching pick out different ridges. Best combination of detail and smooth motion. | Start phase through one period |
-| [Duffing](../../runs/flows/gallery/duffing.png) · [6 s](../../runs/flows/gallery/strobe.mp4) | A stroboscopic section folds into luminous strands. Especially cheap to animate once the samples are cached. | Sampling phase through one period |
-| [Rotating binary](../../runs/flows/gallery/binary.png) · [6 s](../../runs/flows/gallery/binary-drift.mp4) | Zoom into an [outer spiral](../../runs/flows/gallery/spiral.png) or hold position fixed and [scan velocity](../../runs/flows/gallery/launch.png). | Mass fraction and launch velocity |
-| [Hénon–Heiles](../../runs/flows/gallery/henon-heiles.png) · [6 s](../../runs/flows/gallery/islands.mp4) | The section shows closed curves, island chains and scattered returns side by side. Energy changes move the boundaries. The finite set of launches causes some flicker. | Energy 0.082 → 0.139 |
-| [Lorenz](../../runs/flows/gallery/lorenz.png) · [7 s](../../runs/flows/gallery/wings.mp4) | The short terminal-state view has distinct bands. At time 12 [the endpoint](../../runs/flows/gallery/long.png) loses detail. [The mean](../../runs/flows/gallery/memory.png) preserves broad bands on exactly the same slice. | Offset of the initial y coordinate |
+| Study | Clip in `runs/flows/gallery/` | What to watch for | Animation control |
+|---|---|---|---|
+| Double pendulum | `unfold.mp4` · 7 s | A simple twist becomes a field of tight folds around the unstable upright start. Periodic angle colouring avoids artificial stripes at ±π. | Integration horizon 5 → 10.6 |
+| Double gyre | `tides.mp4` · 7 s | Forward and backward stretching pick out different ridges. | Start phase through one period |
+| Duffing | `strobe.mp4` · 6 s | A stroboscopic section folds into luminous strands. Phase changes reuse cached samples. | Sampling phase through one period |
+| Rotating binary | `binary-drift.mp4` · 6 s | Compare the outer spiral in `spiral.png` with the velocity scan in `launch.png`. | Mass fraction and launch velocity |
+| Hénon–Heiles | `islands.mp4` · 6 s | The section shows closed curves, island chains and scattered returns side by side. The finite set of launches causes some flicker. | Energy 0.082 → 0.139 |
+| Lorenz | `wings.mp4` · 7 s | At time 12 the endpoint in `long.png` loses detail. The mean in `memory.png` preserves broad bands on the same slice. | Offset of the initial y coordinate |
 
-Also see the [damped capture basins](../../runs/flows/gallery/magnets.png) and their [detail](../../runs/flows/gallery/capture.png), [first inversion](../../runs/flows/gallery/first-flip.png), [three exit channels](../../runs/flows/gallery/exits.png), [bifurcation diagram](../../runs/flows/gallery/bifurcation.png) and [frequency–amplitude plane](../../runs/flows/gallery/stability.png). The last two are more useful for finding parameters than as video subjects. Thin bands alone are insufficient evidence of a mathematical fractal.
+The [gallery manifest](gallery.json) also includes damped capture basins, first inversion,
+three exit channels, a bifurcation diagram and a frequency–amplitude plane. The last two help
+identify parameter ranges. Thin bands alone are insufficient evidence of a mathematical fractal.
 
 ## Run it
 
@@ -83,22 +93,16 @@ The six 480p clips took about 4 s (Duffing), 28 s (Lorenz), 34 s (binary), 39 s 
 
 Run `python scratch/Flows/check.py` with NumPy and Pillow to repeat the comparison, and `python scratch/Flows/check.py --movies` with ffmpeg and ffprobe for full frame decodes and adjacent-frame changes. Long sensitive runs can vary with hardware. Large steps, close passes, almost tangential crossings and extreme parameter choices deserve explicit convergence tests.
 
-## Recommended CLI design
+## What moved into the CLI
 
-1. **Start with a separate `tfractal flow` command** and a typed flow recipe. Keep the existing map formats intact. [MapFamily](../../src/TotalFractal.Core/Model/MapFamily.cs), [CoefficientPlane](../../src/TotalFractal.Core/Model/CoefficientPlane.cs), [TakeResolver](../../src/TotalFractal.Cli/Recipes/TakeResolver.cs) and [PathFile](../../src/TotalFractal.Cli/Paths/PathFile.cs) assume polynomial coefficients in several places. Even registering another [ViewMode](../../src/TotalFractal.Cli/Modes/ViewMode.cs) leaves those checks in place. A flow needs state, physical parameters, units of time, and an observation rule. Give those names and validate them by system.
-2. **Implement fields first.** Give each system a right-hand side and state layout. Compile one shader per system, integrator and observable. Keep the camera, initial-state basis, parameter values and horizon in uniforms. Generalise the affine geometry of coefficient planes to state and parameter slices, with explicit scale factors for unlike units. Use [PlaneRenderer](../../src/TotalFractal.Core/Rendering/PlaneRenderer.cs) as the tiled gather model. Budget by right-hand-side evaluations and measured tile time. Keep `dt` independent of horizon and video fps.
-3. **Implement sections as a second renderer.** Share an event interface for a signed plane with direction, a derivative zero for extrema, and a drive clock. Interpolate crossings and reject grazing duplicates. Store launch rule, transient, hit count and maximum elapsed time. There is no fixed number of hits per integration step. Reuse the fixed-point histogram design of [OrbitDensityRenderer](../../src/TotalFractal.Core/Rendering/OrbitDensityRenderer.cs). This prototype already uses [orbits_resolve.comp](../../src/TotalFractal.Core/Shaders/orbits_resolve.comp) directly. Cache samples for phase sweeps. Use CPU double precision for long conservative runs until a GPU integrator matches an energy and section-density test.
-4. **Share the output path.** The scratchpad already uses OffscreenContext, ComputeProgram, ShaderStorageBuffer, embedded palettes, CliArgs, ScreenshotWriter, BufferPool and FfmpegSink unchanged. Extract the frame loop of [FramesCommand](../../src/TotalFractal.Cli/Commands/FramesCommand.cs) behind a frame-index callback to share resumable PNGs and video. Then reuse camera paths, profiles, retiming and reels. Add explicit flow frame data to bakes if integration with `take` becomes worthwhile. Separate physical time from playback time and include solver settings in the bake hash.
-5. **Score for coherent detail.** Compare thumbnails at two resolutions, two step sizes and nearby parameter values. Penalise features that disappear after downsampling, high disagreement under step refinement and excessive frame changes. For sections, track occupied area and density quantiles across the take. The existing polynomial escape score and cycle census answer different questions.
+- [Flow recipes](../../src/TotalFractal.Cli/Flows) keep the physical parameters, integration time and observation rule together. The polynomial take and path formats still describe discrete maps.
+- [FlowFieldRenderer](../../src/TotalFractal.Core/Rendering/FlowFieldRenderer.cs) integrates per subpixel on the GPU. [DuffingSectionRenderer](../../src/TotalFractal.Core/Rendering/DuffingSectionRenderer.cs) caches phase-zero samples for phase sweeps and uses the orbit density colour pass.
+- [Gravitational sections](../../src/TotalFractal.Cli/Sections) integrate in double precision on the CPU, check clearance and Jacobi error and cache events separately from projection and camera motion.
+- [FrameOutput](../../src/TotalFractal.Cli/Output/FrameOutput.cs) handles PNG sequences and video for these commands. The [section film](../../studies/SectionFilm/README.md) shows how the rendered clips fit together with chapters and music.
 
 ## Further experiments
 
-| System | Plot to try | What to animate |
-|---|---|---|
-| Rössler flow | Consecutive maxima (zₙ,zₙ₊₁), with colour for elapsed return time | Sweep the z feedback parameter |
-| ABC flow in a periodic cube | Positive crossings of a fixed z plane modulo 2π | Move the plane through the cube or vary one amplitude |
-| Driven single pendulum | Mean turns per drive cycle over amplitude and frequency, with separate colours for rotation direction | Damping or a steady torque |
-| Two coupled nonlinear oscillators | The fraction of time one oscillator holds most of the energy | Coupling and total energy |
-| Binary gravity revisited | Launch angle versus speed, with outgoing direction and time delay on a finite exit circle | Mass fraction or launch radius |
+The [second series](STUDIES.md#what-stood-out) reports the results for Rössler, ABC flow, the driven
+pendulum, coupled oscillators and binary scattering.
 
 For a common extra observable, try integrating speed or fractional powers of velocity components in both time directions. Compare the ridges of that path integral with the stretching field on the double gyre. Another option is a first-return-time field over Hénon–Heiles launches, which preserves the arrangement of initial conditions while measuring how long a return takes.
