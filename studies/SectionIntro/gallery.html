@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crossing the plane · Total Fractal</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#23323d;--cyan:#82e3e3;--orange:#ffc083}
+body{margin:auto;max-width:1670px;padding:4vw 4vw 10vh;background:#070a10;color:#edf4fd;font:16px/1.53 "Segoe UI",sans-serif}
+h1,h2,p{margin:0}
+h1{font-size:clamp(36px,6.1vw,80px);letter-spacing:-.048em;line-height:1.04;margin:16px 0}
+h2{font-size:clamp(22px,2.2vw,30px);letter-spacing:-.02em}
+h2 span,small,.spec{font:13px/1.4 Consolas,monospace;text-transform:uppercase;letter-spacing:1.2px;color:#a6c4df}
+h2 span{color:var(--cyan);vertical-align:middle;margin-right:.65rem}
+small{font-size:12px;letter-spacing:.65px}
+a,button{color:var(--cyan);text-underline-offset:4px}
+a:hover,button:hover{color:white}
+header p{max-width:74ch;font-size:clamp(16px,1.35vw,19px)}
+p{color:#c0ccda}
+nav,.topline,.jump,.note{display:flex;align-items:center;gap:12px}
+nav,.jump{flex-wrap:wrap}
+nav{margin:24px 0 30px;gap:24px}
+.cold{color:var(--cyan)}.warm{color:var(--orange)}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 2vw}
+@media(max-width:960px){main{grid-template-columns:1fr}}
+article{min-width:0;border-top:1px solid var(--line);padding-top:16px}
+.topline{justify-content:space-between;margin-bottom:12px}
+.topline a{font-size:14px;white-space:nowrap}
+video,img{display:block;width:100%;aspect-ratio:16/9;background:#000;object-fit:contain}
+.jump{margin:12px 0 18px;font-size:14px;gap:8px}
+button{border:1px solid #263948;border-radius:4px;background:#0e1720;padding:6px 12px;font:inherit;cursor:pointer}
+button:hover{background:#152737}
+.note{gap:16px}
+.note a{flex-shrink:0;width:25%}
+.note p{font-size:15px;margin-top:3px}
+#pair{margin-top:42px}
+#pair video{aspect-ratio:32/9;margin-top:18px}
+#pair p{max-width:80ch}
+</style>
+</head>
+<body>
+<header>
+<div class="spec">Total Fractal &nbsp; / &nbsp; Opening studies &nbsp; / &nbsp; 720p · 60 fps · 36 s</div>
+<h1>Crossing the plane</h1>
+<p>One particle moves through the gravity of three planets. Each time it passes through the grid, a dot stays at the crossing. <span class="cold">Cool dots</span> mark motion toward the final viewpoint and <span class="warm">warm dots</span> mark the way back.</p>
+<nav><a href="#pair">Compare two cuts of the same orbit ↓</a><a href="overview.jpg">View all four storyboards ↗</a></nav>
+</header>
+<main>@@STUDIES@@</main>
+<article id="pair">
+<div class="topline"><h2>One orbit, two planes</h2><a href="one-orbit-two-planes.mp4">MP4 ↗</a></div>
+<p>The Gate on the left and Crescent on the right follow the same particle at the same instant.
+Watch the first pass through the vertical sheet, then the inclined one. The cameras turn to face their own planes.</p>
+<video controls playsinline preload="none" aria-label="The Gate beside Crescent" poster="one-orbit-two-planes.png" src="one-orbit-two-planes.mp4"></video>
+<div class="jump"><button data-seek="0">Replay</button><button data-seek="3">First crossings</button>
+<button data-seek="16">Build-up</button><button data-seek="27">Sections</button></div>
+</article>
+<script>
+const videos=[...document.querySelectorAll('video')]
+for(const v of videos)v.addEventListener('play',()=>videos.forEach(other=>{if(other!==v)other.pause()}))
+for(const b of document.querySelectorAll('button[data-seek]')){
+  const v=b.closest('article').querySelector('video')
+  b.onclick=()=>{
+    const seek=()=>{v.currentTime=Number(b.dataset.seek)}
+    if(v.readyState)seek()
+    else v.onloadedmetadata=()=>{v.onloadedmetadata=null;seek()}
+    v.play()
+  }
+}
+</script>
+</body></html>

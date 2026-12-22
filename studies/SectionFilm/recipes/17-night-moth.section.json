@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "name": "Night Moth",
+  "description": "Increase the right mass while sampling velocities at x = 0. The central curves spread into wings. Depth and color give the crossing position y.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.011902,
+  "jacobi": 3.235,
+  "seed": 100,
+  "guard": 5e-06,
+  "event": "x",
+  "axes": "dx,dy,y",
+  "color": "y",
+  "range": [
+    0.625,
+    -0.625
+  ],
+  "palette": "prism",
+  "view": [
+    -7.64,
+    7.64,
+    -3.86,
+    4.74
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0,
+  "depthScale": 8.4,
+  "time": 4100,
+  "step": 0.153,
+  "window": 16,
+  "frames": 324,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 74.7,
+  "size": 1.46,
+  "poster": 224,
+  "orbits": 12,
+  "fan": 5,
+  "to": {
+    "mu": 0.021027
+  },
+  "blend": "density",
+  "samples": 211,
+  "interlace": true,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 66,
+    "fade": 0.75,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          -0.038,
+          -0.038,
+          0.78
+        ],
+        "yaw": 3,
+        "pitch": 13,
+        "roll": 0
+      },
+      {
+        "at": 0.32,
+        "eye": [
+          -0.087,
+          -0.103,
+          0.385
+        ],
+        "yaw": 25,
+        "pitch": 26,
+        "roll": -8
+      },
+      {
+        "at": 0.55,
+        "eye": [
+          -0.109,
+          -0.119,
+          0.177
+        ],
+        "yaw": 43,
+        "pitch": 18,
+        "roll": 3
+      },
+      {
+        "at": 0.83,
+        "eye": [
+          -0.122,
+          -0.099,
+          0.121
+        ],
+        "yaw": 67,
+        "pitch": 13,
+        "roll": 11
+      },
+      {
+        "at": 1,
+        "eye": [
+          -0.114,
+          -0.065,
+          0.104
+        ],
+        "yaw": 84,
+        "pitch": 21,
+        "roll": 6
+      }
+    ]
+  },
+  "zoom": 1.06
+}

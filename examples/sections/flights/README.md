@@ -22,6 +22,24 @@ Open `index.html` in the output directory. Each poster shows the view after arri
 
 ## Camera controls
 
+For a curved path, supply `flight.path` with at least two keys. Each key sets the eye in the rotated coordinate frame and the three angles in degrees. Time runs from 0 to 1 inclusive and must increase at every key. Use continuous angles across a turn, for example 350° to 370° for a positive 20° turn. The camera interpolates each component with a shape-preserving cubic. A path overrides `from`, `to`, `arrive` and the recipe's rotation controls. The physical parameter still runs on its own clock.
+
+```json
+{
+  "flight": {
+    "fov": 80,
+    "fade": 0.7,
+    "path": [
+      { "at": 0, "eye": [0, 0, 0.8], "yaw": 0, "pitch": 10, "roll": 0 },
+      { "at": 0.4, "eye": [-0.08, 0.04, 0.27], "yaw": 35, "pitch": 22, "roll": 12 },
+      { "at": 1, "eye": [0.05, 0.09, 0.13], "yaw": 90, "pitch": 12, "roll": -5 }
+    ]
+  }
+}
+```
+
+### Straight approach
+
 The optional `flight` object enables perspective for any three plot coordinates, including return intervals and velocities. Omitting it keeps the original orthographic projection. This is the Glass Orrery camera.
 
 ```json

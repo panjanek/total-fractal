@@ -1,0 +1,119 @@
+"""Assemble the second cut at integer frame boundaries. All intermediates are local."""
+import argparse
+import json
+from pathlib import Path
+import subprocess as sp
+from plan import WORK, PLANS, RECIPES, FPS, FADE, FIRST, RESTART, BAR, cuts
+from render import RAWS, frames
+
+KEYS=[0,*PLANS]
+PARTS=WORK/'parts'
+NAME='Order From Chaos: The 3-Body Problem & Strange Attractors'
+MOVIE='order-from-chaos-draft-02.mp4'
+TOP={30,42,43,44}
+H264=['-c:v','libx264','-preset','medium','-threads','5','-crf','14','-g','120',
+      '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+      '-pix_fmt','yuv420p','-video_track_timescale','30000','-fps_mode','passthrough']
+def label(key):
+    return next(RECIPES.glob(f'{key:02}-*.json')).name.split('.')[0] if key else '00-intro'
+def take(key):
+    return RAWS/(label(key)+'.mp4') if key else WORK/'intro/the-gate-opening.mp4'
+def part(key):
+    return PARTS/(label(key)+'.mp4')
+def recipe(key):
+    return json.loads((RECIPES/(label(key)+'.section.json')).read_text())
+def length(key):
+    return recipe(key)['frames'] if key else cuts()[0]+FADE//2
+def start(key):
+    return (cuts()[KEYS.index(key)-1]-FADE//2) if key else 0
+def span(key):
+    return length(key)-(0 if key==KEYS[-1] else FADE)
+def run(*cmd):
+    sp.run(['ffmpeg','-hide_banner','-v','error','-y','-filter_complex_threads','3',*map(str,cmd)],check=True)
+def source(key):
+    # The CLI encoder uses the swscale default RGB->YUV matrix. Convert once
+    # so that the intro, titles and all study frames are delivered in BT.709.
+    standard='bt601' if key else 'bt709'
+    return ('settb=1/30,setpts=N,scale=in_color_matrix='+standard+':out_color_matrix=bt709:'
+            'flags=bicubic+accurate_rnd,format=yuv444p')
+def assemble(key,redo=False):
+    target=part(key)
+    tmp=target.with_suffix('.tmp.mp4')
+    n=span(key)
+    if frames(take(key))!=length(key):
+        raise ValueError(f'Check frame count: {label(key)}')
+    deps=[take(key),Path(__file__)]
+    if not key:
+        if target.exists() and not redo and target.stat().st_mtime>max(x.stat().st_mtime for x in deps):return
+        run('-threads',3,'-i',take(0),'-frames:v',n,'-an',*H264,tmp)
+    else:
+        prev=KEYS[KEYS.index(key)-1]
+        title=WORK/'captions'/f'{key:02}.mov'
+        deps.extend([take(prev),title])
+        if target.exists() and not redo and target.stat().st_mtime>max(x.stat().st_mtime for x in deps):return
+        # Each part starts with the complete dissolve. The outgoing shot has
+        # exactly FADE unused frames left over from the previous encode.
+        if frames(title)!=n: raise ValueError(f'Rebuild captions for {label(key)}')
+        caption_out=(n-33)/FPS
+        filters=(
+            f'[0:v]{source(prev)}[old];[1:v]{source(key)}[new];'
+            f'[old][new]xfade=transition=fade:duration={FADE/FPS}:offset=0[world];'
+            '[2:v]scale=out_color_matrix=bt709,format=yuva444p,fade=in:st=1.2:d=0.4:alpha=1,'
+            f'fade=out:st={caption_out}:d=0.5:alpha=1[title];'
+            f'[world][title]overlay=x=0:y={-40 if key in TOP else 856}:format=yuv444,format=yuv420p[out]')
+        run('-threads',2,'-ss',span(prev)/FPS,'-i',take(prev),'-threads',3,'-i',take(key),
+            '-threads',2,'-i',title,
+            '-filter_complex',filters,'-map','[out]','-frames:v',n,'-an',*H264,tmp)
+    if frames(tmp)!=n: raise RuntimeError(f'Bad part length in {tmp}')
+    tmp.replace(target)
+    print(label(key),n,'frames',flush=True)
+
+def score():
+    # Let the recording play out before bringing the opening accent back.
+    # Preserve the attack with a four-frame pickup, faded up two frames early.
+    rate=44100
+    step=rate//FPS
+    pickup=4
+    first=(RESTART-pickup)*step
+    offset=(FIRST-pickup)*step
+    end=cuts()[-1]*step
+    return (f'aresample={rate},asplit=2[main][copy];'
+            f'[main]apad=whole_len={first},atrim=end_sample={first},asetpts=N/SR/TB[a];'
+            f'[copy]atrim=start_sample={offset}:end_sample={offset+end-first},asetpts=N/SR/TB,'
+            f'afade=t=in:ns={2*step}:curve=hsin[b];'
+            f'[a][b]concat=n=2:v=0:a=1,afade=t=out:ss={end-BAR*step}:ns={BAR*step}:curve=hsin')
+
+def mux(track):
+    listing=PARTS/'segments.txt'
+    listing.write_text(''.join(f"file '{part(key).name}'\n" for key in KEYS),encoding='utf-8')
+    chapters=PARTS/'chapters.txt'
+    ends=cuts()
+    spans=[0]+ends
+    meta=[';FFMETADATA1','title='+NAME]
+    for i,k in enumerate(KEYS):
+        title=recipe(k)['name'] if k else 'Introduction'
+        meta+=['[CHAPTER]',f'TIMEBASE=1/{FPS}',f'START={spans[i]}',f'END={spans[i+1]}','title='+title]
+        if frames(part(k))!=span(k): raise ValueError(label(k))
+    chapters.write_text('\n'.join(meta)+'\n',encoding='utf-8')
+    dest=WORK/'review'
+    dest.mkdir(exist_ok=True)
+    assert sum(map(span,KEYS))==ends[-1]
+    run('-f','concat','-safe',1,'-i',listing,'-i',track,'-f','ffmetadata','-i',chapters,
+        '-map','0:v:0','-c:v','copy','-map','1:a:0','-map_metadata',2,'-map_chapters',2,
+        '-af',score(),
+        '-c:a','aac','-b:a','320k','-movflags','+faststart',dest/MOVIE)
+    if frames(dest/MOVIE)!=ends[-1]:raise ValueError('Wrong number of frames in assembled movie')
+    print(dest/MOVIE)
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('ids',type=int,nargs='*')
+    parser.add_argument('--ready',action='store_true',help='Only cut the pairs already rendered')
+    parser.add_argument('--redo',action='store_true')
+    parser.add_argument('--music',type=Path,help='Mux the complete film with the original recording and its reprise')
+    args=parser.parse_args()
+    PARTS.mkdir(parents=True,exist_ok=True)
+    for k in args.ids or KEYS:
+        if args.ready and (not take(k).is_file() or k and not take(KEYS[KEYS.index(k)-1]).is_file()):continue
+        assemble(k,args.redo)
+    if args.music: mux(args.music)

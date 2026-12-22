@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "name": "Petal Engine",
+  "description": "Launch from four passages and tilt the velocity upward. At maximum height the central loops separate and the outer petals curl around the corners.",
+  "system": "square",
+  "dimensions": 3,
+  "seed": 1,
+  "jacobi": 3.345,
+  "guard": 2e-05,
+  "event": "z-max",
+  "axes": "x,y,z",
+  "color": "bearing",
+  "range": [
+    -3.15,
+    3.15
+  ],
+  "palette": "orchid",
+  "view": [
+    -1.86,
+    1.86,
+    -1.06,
+    1.06
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0.105,
+  "depthScale": 4.7,
+  "launch": "corners",
+  "time": 8.6,
+  "step": 0.146,
+  "window": 6,
+  "frames": 324,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 24.3,
+  "size": 1.47,
+  "poster": 224,
+  "orbits": 18240,
+  "to": {
+    "launchPitch": 66.52
+  },
+  "fan": 360,
+  "initial": [
+    0.44,
+    0,
+    0.03,
+    1,
+    0,
+    0
+  ],
+  "launchPitch": 6.76,
+  "blend": "density",
+  "samples": 151,
+  "fitAxes": true,
+  "flight": {
+    "fov": 71,
+    "fade": 0.61,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0.009,
+          -0.007,
+          0.69
+        ],
+        "yaw": 4,
+        "pitch": -27,
+        "roll": 0
+      },
+      {
+        "at": 0.31,
+        "eye": [
+          0.042,
+          -0.043,
+          0.408
+        ],
+        "yaw": -31,
+        "pitch": -36,
+        "roll": -12
+      },
+      {
+        "at": 0.59,
+        "eye": [
+          0.076,
+          -0.084,
+          0.161
+        ],
+        "yaw": -68,
+        "pitch": -25,
+        "roll": -5
+      },
+      {
+        "at": 0.82,
+        "eye": [
+          0.078,
+          -0.069,
+          0.093
+        ],
+        "yaw": -92,
+        "pitch": -16,
+        "roll": 11
+      },
+      {
+        "at": 1,
+        "eye": [
+          0.055,
+          -0.034,
+          0.062
+        ],
+        "yaw": -119,
+        "pitch": -26,
+        "roll": 19
+      }
+    ]
+  },
+  "zoom": 1.02
+}

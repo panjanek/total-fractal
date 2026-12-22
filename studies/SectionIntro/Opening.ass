@@ -1,0 +1,24 @@
+[Script Info]
+Title: The Gate
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Side,Segoe UI Semibold,102,&H00FCF8F3,&H00FCF8F3,&H80080200,&H90070300,0,0,0,0,100,100,-0.6,0,1,0,1.8,4,0,0,0,1
+Style: Center,Segoe UI Semibold,98,&H00FCF8F3,&H00FCF8F3,&H80080200,&H90070300,0,0,0,0,100,100,-0.5,0,1,0,1.8,5,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.35,0:00:04.25,Side,,0,0,0,,{\move(114,500,114,490,0,620)\fad(480,430)}Three planets.
+Dialogue: 0,0:00:01.08,0:00:04.25,Side,,0,0,0,,{\move(114,593,114,583,0,620)\fad(480,430)\1c&H95D6FF&}One particle.
+Dialogue: 0,0:00:04.94,0:00:12.60,Side,,0,0,0,,{\move(114,500,114,490,0,620)\fad(480,580)}Mark each crossing
+Dialogue: 0,0:00:05.34,0:00:12.60,Side,,0,0,0,,{\move(114,593,114,583,0,620)\fad(480,580)}of {\1c&HFFF088&}the plane.
+Dialogue: 0,0:00:18.00,0:00:23.40,Center,,0,0,0,,{\move(960,919,960,909,0,700)\fad(630,550)}This is a {\1c&HFFF088&}Poincaré section.
+Dialogue: 0,0:00:24.20,0:00:28.30,Center,,0,0,0,,{\move(960,919,960,909,0,700)\fad(630,550)}Centuries pass…
+Dialogue: 0,0:00:29.20,0:00:33.95,Center,,0,0,0,,{\move(960,919,960,909,0,700)\fad(630,550)}Then millennia.
+Dialogue: 0,0:00:35.10,0:00:43.00,Center,,0,0,0,,{\move(960,919,960,909,0,850)\fad(800,0)\1c&H95D6FF&}Order{\1c&HFCF8F3&} emerges from {\1c&HFFF088&}chaos.

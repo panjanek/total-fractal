@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Dragonfly",
+  "description": "At closest approach to the left primary, plot height and horizontal velocity. A small transfer of mass to the top primary splits the wings into loops.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "guard": 5e-06,
+  "event": "periapsis",
+  "axes": "z,asinh.dx,y",
+  "color": "y",
+  "range": [
+    -0.376,
+    -0.202
+  ],
+  "palette": "orchid",
+  "view": [
+    -0.0305,
+    0.0305,
+    -4.88,
+    3.07
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": -0.289,
+  "depthScale": 45,
+  "time": 5050,
+  "step": 0.132,
+  "window": 10,
+  "frames": 630,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 53.9,
+  "size": 1.41,
+  "poster": 435,
+  "third": 0.3279696,
+  "to": {
+    "third": 0.33424288
+  },
+  "orbits": 12,
+  "blend": "density",
+  "samples": 181,
+  "fan": 0.024,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 81,
+    "fade": 0.7,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0,
+          0,
+          0.84
+        ],
+        "yaw": -80,
+        "pitch": 14,
+        "roll": -4
+      },
+      {
+        "at": 0.22,
+        "eye": [
+          -0.009,
+          0.026,
+          0.562
+        ],
+        "yaw": -111,
+        "pitch": 30,
+        "roll": 4
+      },
+      {
+        "at": 0.4,
+        "eye": [
+          -0.052,
+          0.018,
+          0.297
+        ],
+        "yaw": -140,
+        "pitch": 23,
+        "roll": 14
+      },
+      {
+        "at": 0.514,
+        "eye": [
+          -0.06,
+          -0.002,
+          0.166
+        ],
+        "yaw": -161,
+        "pitch": 15,
+        "roll": 4
+      },
+      {
+        "at": 0.73,
+        "eye": [
+          -0.032,
+          0.034,
+          0.132
+        ],
+        "yaw": -191,
+        "pitch": 26,
+        "roll": -13
+      },
+      {
+        "at": 1,
+        "eye": [
+          0.035,
+          0.01,
+          0.169
+        ],
+        "yaw": -230,
+        "pitch": 14,
+        "roll": -3
+      }
+    ]
+  },
+  "zoom": 1.03
+}

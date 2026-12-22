@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Glass Orrery",
+  "description": "Increase the top mass. Three consecutive waiting times between speed minima trace loops that narrow into filaments and spread out again. Color follows the height of the second event.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "guard": 5e-06,
+  "event": "speed-min",
+  "axes": "dt,next.dt,next2.dt",
+  "color": "next.z",
+  "range": [
+    -0.2,
+    0.2
+  ],
+  "palette": "prism",
+  "view": [
+    0.795,
+    1.057,
+    0.817,
+    1.051
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0.934,
+  "depthScale": 1.24,
+  "time": 5050,
+  "step": 0.132,
+  "window": 10,
+  "frames": 612,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 62.32,
+  "size": 1.51,
+  "poster": 422,
+  "third": 0.3279696,
+  "to": {
+    "third": 0.33424288
+  },
+  "orbits": 12,
+  "blend": "density",
+  "samples": 181,
+  "fan": 0.024,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 94,
+    "fade": 0.64,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0,
+          -0.01,
+          0.54
+        ],
+        "yaw": 20,
+        "pitch": -21,
+        "roll": 0
+      },
+      {
+        "at": 0.24,
+        "eye": [
+          -0.021,
+          -0.021,
+          0.336
+        ],
+        "yaw": -9,
+        "pitch": -11,
+        "roll": 8
+      },
+      {
+        "at": 0.44,
+        "eye": [
+          -0.015,
+          -0.035,
+          0.139
+        ],
+        "yaw": -33,
+        "pitch": -18,
+        "roll": 1
+      },
+      {
+        "at": 0.64,
+        "eye": [
+          0.011,
+          -0.027,
+          0.073
+        ],
+        "yaw": -56,
+        "pitch": -24,
+        "roll": -10
+      },
+      {
+        "at": 0.83,
+        "eye": [
+          0.028,
+          -0.016,
+          0.052
+        ],
+        "yaw": -83,
+        "pitch": -15,
+        "roll": -4
+      },
+      {
+        "at": 1,
+        "eye": [
+          0.004,
+          -0.043,
+          0.058
+        ],
+        "yaw": -106,
+        "pitch": -5,
+        "roll": 9
+      }
+    ]
+  },
+  "zoom": 0.99
+}

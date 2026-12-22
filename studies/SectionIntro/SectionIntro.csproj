@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/TotalFractal.Core/TotalFractal.Core.csproj" />
+    <!-- Compile the existing gravity model and its input types locally. No CLI process or changes. -->
+    <Compile Include="../../src/TotalFractal.Cli/Sections/Gravity.cs" Link="Gravity.cs" />
+    <Compile Include="../../src/TotalFractal.Cli/Sections/SectionRecipe.cs" Link="SectionRecipe.cs" />
+    <Compile Include="../../src/TotalFractal.Cli/Sections/CameraFlight.cs" Link="CameraFlight.cs" />
+    <Compile Include="../../src/TotalFractal.Cli/CliArgs.cs" Link="CliArgs.cs" />
+    <None Update="*.glsl" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Opening.ass" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

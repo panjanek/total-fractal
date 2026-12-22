@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order From Chaos · Second cut</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b10;color:#e5eaf2;font:16px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1850px,96%);margin:0 auto 7vh;display:grid;grid-template-columns:minmax(0,1.34fr) minmax(520px,1fr);gap:clamp(18px,3vw,60px)}
+aside{position:sticky;top:2vh;align-self:start;max-height:96vh;overflow:auto;scrollbar-width:thin}
+header{margin:0 auto 24px;padding-top:34px;width:min(1850px,96%);display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(29px,3vw,48px);font-weight:550;letter-spacing:-.04em}
+header p,.eyebrow,th{font-size:12px;letter-spacing:1.55px;text-transform:uppercase;color:#92cbd3;font-weight:600}
+header p b{color:#f5c282}
+h2{font-weight:500;letter-spacing:-.02em;font-size:21px}
+.sub,small{font-size:14px;color:#a6b0bd}
+a{color:#b4e7ef;text-decoration:none}
+a:hover{text-decoration:underline}
+video{display:block;width:100%;aspect-ratio:16/9;background:black;max-height:56vh}
+.tools,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+nav{column-gap:23px}
+.tools{margin:17px 0}
+#now{margin-right:auto;min-width:132px}
+button,input,textarea{font:inherit;color:inherit}
+button{border:1px solid #354050;border-radius:6px;cursor:pointer;background:#141a23;padding:7px 12px;font-size:14px}
+button:hover{background:#263441;border-color:#94c4ca}
+:focus-visible{outline:2px solid #f3c585}
+table{width:100%;border-collapse:collapse}
+th{padding:10px 12px;text-align:left;background:#0d121a}
+td{padding:12px;vertical-align:middle;border-bottom:1px solid #222b38}
+td:first-child{width:41%;max-width:320px}
+td:last-child{padding-left:6px}
+td button{background:transparent;padding:0;border:none;text-align:left;display:block;width:100%}
+td button:hover{background:transparent;color:#a5eaf2}
+td img{width:100%;height:auto;display:block;aspect-ratio:16/9;border-radius:3px}
+tr.current{background:#13202c;box-shadow:inset 3px 0 #83d8df}
+em{display:inline-block;font-size:13px;font-weight:600;color:#f5c282;font-style:normal}
+strong{font-size:clamp(16px,1.35vw,22px);font-weight:550;display:block;margin-bottom:3px}
+td small{display:block}
+td .math{color:#abd2e3;font-family:"Cambria Math",serif;font-size:16px;overflow-wrap:anywhere}
+.value{color:#ffda9d;white-space:nowrap}
+footer,details{font-size:14px;color:#a6b0bd;margin-top:18px}
+details p{margin:7px 0}
+summary{cursor:pointer;color:#bdcdd9}
+textarea{display:block;resize:vertical;min-height:70px;width:100%;margin:7px 0 0;background:#0c1119;border:1px solid #283342;border-radius:6px;padding:11px;font-size:15px}
+#clock{font-family:Consolas,monospace;color:#f5c282}
+@media(max-width:1050px){main{grid-template-columns:1fr}aside{position:static;max-height:none}td:first-child{width:37%}td{padding:9px 5px}}
+</style></head>
+<body>
+<header><div><p><b>Draft 02</b> &nbsp; / &nbsp; 1080p &nbsp; 30 fps &nbsp; · &nbsp; @@LENGTH@@</p><h1>Order From Chaos</h1>
+<div class="sub">The 3-Body Problem &amp; Strange Attractors</div></div>
+<nav><a href="@@MOVIE@@">Open MP4 ↗</a><a href="shot-list.jpg">Still sheet ↗</a><a href="shots.csv" download>Shot data ↓</a></nav></header>
+<main><aside id="player">
+<video id="film" controls playsinline preload="metadata" poster="stills/00.jpg" src="@@MOVIE@@"></video>
+<div class="tools"><h2 id="now">00 &nbsp; The Gate</h2><span id="clock">00:00.0</span>
+<button id="prev" title="Previous shot">← Prev</button><button id="next" title="Next shot">Next →</button></div>
+<p class="sub">Select a name to play from the dissolve. Select a still to pause on that frame. Times mark the midpoint of each dissolve.</p>
+<div class="tools"><button id="mark">Add time and shot</button><button id="export">Save notes ↓</button><small id="status"></small></div>
+<textarea id="notes" rows="3" placeholder="Notes for the next edit" aria-label="Editing notes"></textarea>
+<details><summary>How to read the sections</summary>
+<p>Each dot represents an event on an integrated orbit. The caption gives the event followed by the three coordinates plotted before camera rotation and scaling. The symbols x, y, z and v are position components and speed in the rotating frame. A subscript on v selects a velocity component.</p>
+<p>The first primary is mass 1. ρ₁ measures horizontal distance from it. L₁ is angular momentum per unit mass in the rotating frame relative to that primary. v₀ is the speed allowed at y = 0 on the cut. Δtₙ is the interval from event n to event n + 1. The log and asinh scales compress large values.</p>
+<p>These studies use two, three or four massive bodies and a massless tracer. The gold value changes with the simulation. C is the Jacobi constant, μ and m₃ are the mass fractions of the second and third bodies, and θ₀ is the launch elevation in degrees. Each frame blends trajectories around the value shown. The table gives the reading at the selected frame.</p></details>
+<footer>Music &nbsp;·&nbsp; Greenland by Alex-Productions<br>The theme from 00:43.2 returns at 03:09.0, during Dragonfly.</footer>
+</aside>
+<section><table><thead><tr><th>Selected frame</th><th>Shot / time / section</th></tr></thead><tbody>
+@@ROWS@@
+</tbody></table></section>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const video=$('film'),rows=[...document.querySelectorAll('tbody tr')],notes=$('notes')
+let current=-1
+function tc(t){
+  const ds=Math.floor(t*10+.0001)
+  return [Math.floor(ds/600),Math.floor(ds/10)%60].map(n=>String(n).padStart(2,'0')).join(':')+'.'+ds%10
+}
+function refresh(){
+  $('clock').textContent=tc(video.currentTime)
+  let i=0
+  while(i+1<rows.length && +rows[i+1].dataset.start<=video.currentTime+.001)i++
+  if(current===i)return
+  if(current>=0)rows[current].classList.remove('current')
+  current=i
+  rows[i].classList.add('current')
+  $('now').textContent=rows[i].dataset.name
+  $('prev').disabled=i===0
+  $('next').disabled=i===rows.length-1
+}
+function jump(i,pause){
+  if(i<0||i>=rows.length)return
+  const r=rows[i].dataset
+  video.pause()
+  video.currentTime=pause ? +r.still : +r.start
+  refresh()
+  if(!pause)video.play().catch(()=>{})
+  if(matchMedia('(max-width:1050px)').matches)$('player').scrollIntoView()
+}
+rows.forEach((tr,i)=>{
+  tr.querySelector('.play').onclick=()=>jump(i,false)
+  tr.querySelector('.still').onclick=()=>jump(i,true)
+})
+video.ontimeupdate=refresh
+video.onseeked=refresh
+$('prev').onclick=()=>jump(current-1,false)
+$('next').onclick=()=>jump(current+1,false)
+const key='section-film-v2-notes'
+try{notes.value=localStorage.getItem(key)||''}catch{}
+notes.oninput=()=>{
+  try{localStorage.setItem(key,notes.value);$('status').textContent='Saved locally'}
+  catch{$('status').textContent='Use Save notes to keep your edits'}
+}
+$('mark').onclick=()=>{
+  video.pause()
+  refresh()
+  notes.value+=(notes.value?'\n':'')+'['+tc(video.currentTime)+'] '+rows[current].dataset.name+' — '
+  notes.oninput()
+  notes.focus()
+  notes.scrollTop=notes.scrollHeight
+}
+$('export').onclick=()=>{
+  const link=document.createElement('a')
+  link.download='order-from-chaos-draft-02-notes.txt'
+  link.href=URL.createObjectURL(new Blob([notes.value],{type:'text/plain;charset=utf-8'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+refresh()
+</script></body></html>

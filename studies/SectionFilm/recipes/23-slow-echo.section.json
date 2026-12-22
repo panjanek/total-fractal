@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "name": "Slow Echo",
+  "description": "Increase the secondary mass to stretch a narrow strip into multiple arches. Each point gives x at a speed minimum and the delay to its successor.",
+  "system": "binary",
+  "dimensions": 2,
+  "mu": 0.011756,
+  "jacobi": 3.235,
+  "seed": 100,
+  "guard": 5e-06,
+  "event": "speed-min",
+  "axes": "x,dt,y",
+  "color": "y",
+  "range": [
+    -0.72,
+    0.72
+  ],
+  "palette": "prism",
+  "view": [
+    -1.11,
+    1.18,
+    -0.16,
+    4.23
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0,
+  "depthScale": 3.8,
+  "time": 5100,
+  "step": 0.153,
+  "window": 14,
+  "frames": 324,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 90.85,
+  "size": 1.44,
+  "poster": 224,
+  "orbits": 12,
+  "fan": 5,
+  "to": {
+    "mu": 0.021027
+  },
+  "blend": "density",
+  "samples": 211,
+  "interlace": true,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 80,
+    "fade": 0.74,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0,
+          0.068,
+          0.705
+        ],
+        "yaw": -91,
+        "pitch": -43,
+        "roll": -19
+      },
+      {
+        "at": 0.23,
+        "eye": [
+          -0.047,
+          0.116,
+          0.464
+        ],
+        "yaw": -136,
+        "pitch": -34,
+        "roll": -7
+      },
+      {
+        "at": 0.52,
+        "eye": [
+          -0.111,
+          0.117,
+          0.258
+        ],
+        "yaw": -193,
+        "pitch": -26,
+        "roll": 8
+      },
+      {
+        "at": 0.74,
+        "eye": [
+          -0.098,
+          0.085,
+          0.155
+        ],
+        "yaw": -238,
+        "pitch": -33,
+        "roll": 21
+      },
+      {
+        "at": 1,
+        "eye": [
+          -0.023,
+          0.045,
+          0.105
+        ],
+        "yaw": -288,
+        "pitch": -21,
+        "roll": 29
+      }
+    ]
+  },
+  "zoom": 1.05
+}

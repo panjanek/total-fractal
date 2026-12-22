@@ -283,6 +283,34 @@ class Sections(unittest.TestCase):
         self.assertNotEqual(self.image('turn/frame_00004.png').tobytes(),
                             self.image('turn/frame_00008.png').tobytes())
 
+    def test_flight_path(self):
+        keys = [
+            dict(at=0, eye=[0,0,1.3], yaw=0, pitch=0, roll=0),
+            dict(at=.25, eye=[-.1,.04,.68], yaw=36, pitch=-16, roll=11),
+            dict(at=1, eye=[.15,.02,.4], yaw=110, pitch=20, roll=4),
+        ]
+        def save(path):
+            recipe = dict(width=320, height=180, time=240, frames=9,
+                          axes='dx,dy,y', flight=dict(path=path))
+            (self.work/'path.json').write_text(json.dumps(recipe))
+        save(keys)
+        self.cli('path.json','--out','seq','--cache','cache')
+        def frame(i):
+            return self.image(f'seq/frame_{i:05}.png').tobytes()
+        # A saved key must match a standalone static camera at the same pose.
+        for i,k in zip([0,2,8],keys):
+            self.cli('--axes','dx,dy,y','--time','240','--width','320','--height','180',
+                     '--eye',','.join(map(str,k['eye'])),'--yaw',str(k['yaw']),
+                     '--pitch',str(k['pitch']),'--roll',str(k['roll']),'--out','key.png')
+            self.assertEqual(frame(i),self.image('key.png').tobytes())
+        self.cli('path.json','--frame','5','--cache','cache','--out','mid.png')
+        self.assertEqual(frame(5),self.image('mid.png').tobytes())
+        self.assertEqual(len({frame(i) for i in range(9)}),9)
+        for invalid in [[], keys[:1], keys[1:], keys[:2], [keys[0],None,keys[2]],
+                        [keys[0],keys[0],keys[2]], [keys[0],dict(at=.6,eye=[0,0]),keys[2]]]:
+            save(invalid)
+            self.cli('path.json','--check',status=2)
+
     def test_perspective_scale_fade_and_clipping(self):
         # All events lie on x=0. At half a view height a 90° lens frames exactly one view height.
         args = ['--width','320','--height','180','--axes','dx,dy,x','--event','x',

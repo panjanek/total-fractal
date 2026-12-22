@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "name": "Spin Compass",
+  "description": "Transfer mass to the upper primary. The three angular momentum components measured at upward z = 0 crossings fan apart and rejoin.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "guard": 5e-06,
+  "event": "z",
+  "axes": "lx,ly,lz",
+  "color": "lz",
+  "range": [
+    -0.115,
+    0.015
+  ],
+  "palette": "aqua",
+  "view": [
+    -0.446,
+    0.446,
+    -0.276,
+    0.276
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": -0.05,
+  "depthScale": 2.5,
+  "direction": "up",
+  "time": 5050,
+  "step": 0.132,
+  "window": 10,
+  "frames": 612,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 63.92,
+  "size": 1.4,
+  "poster": 422,
+  "third": 0.3279696,
+  "to": {
+    "third": 0.33424288
+  },
+  "orbits": 12,
+  "blend": "density",
+  "samples": 181,
+  "fan": 0.024,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 78,
+    "fade": 0.63,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0,
+          0,
+          0.78
+        ],
+        "yaw": -100,
+        "pitch": 9,
+        "roll": 0
+      },
+      {
+        "at": 0.22,
+        "eye": [
+          -0.018,
+          0.023,
+          0.47
+        ],
+        "yaw": -137,
+        "pitch": 23,
+        "roll": -8
+      },
+      {
+        "at": 0.42,
+        "eye": [
+          -0.036,
+          -0.006,
+          0.222
+        ],
+        "yaw": -165,
+        "pitch": 13,
+        "roll": 3
+      },
+      {
+        "at": 0.6,
+        "eye": [
+          -0.064,
+          0.015,
+          0.151
+        ],
+        "yaw": -182,
+        "pitch": 6,
+        "roll": 16
+      },
+      {
+        "at": 0.8,
+        "eye": [
+          -0.024,
+          -0.016,
+          0.134
+        ],
+        "yaw": -207,
+        "pitch": 11,
+        "roll": 7
+      },
+      {
+        "at": 1,
+        "eye": [
+          0.024,
+          -0.032,
+          0.177
+        ],
+        "yaw": -242,
+        "pitch": 24,
+        "roll": -10
+      }
+    ]
+  },
+  "zoom": 1.02
+}

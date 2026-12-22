@@ -130,7 +130,7 @@ internal sealed class SectionPlot
             density ??= new DensityBuffer(recipe, ramp);
             density.Clear();
         }
-        var eye = recipe.Flight?.At(index, recipe.Frames);
+        var eye = recipe.Flight?.At(index, recipe.Frames, ref camera);
         int count = 0;
         foreach (var sample in samples)
             count += Accumulate(sample, camera, eye);

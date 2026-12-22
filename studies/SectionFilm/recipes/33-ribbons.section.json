@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Ribbons",
+  "description": "Strengthen the top primary. Horizontal position and vertical velocity at speed minima form ribbons that merge, fold and separate.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "guard": 5e-06,
+  "event": "speed-min",
+  "axes": "x,dz,y",
+  "color": "y",
+  "range": [
+    -0.62,
+    0.04
+  ],
+  "palette": "prism",
+  "view": [
+    -0.94,
+    -0.06,
+    -0.938,
+    0.938
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": -0.289,
+  "depthScale": 3.98,
+  "time": 5050,
+  "step": 0.132,
+  "window": 10,
+  "frames": 324,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 64.8,
+  "size": 1.43,
+  "poster": 224,
+  "third": 0.3279696,
+  "to": {
+    "third": 0.33424288
+  },
+  "orbits": 12,
+  "blend": "density",
+  "samples": 181,
+  "fan": 0.024,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 87,
+    "fade": 0.75,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          -0.345,
+          -0.015,
+          0.785
+        ],
+        "yaw": -16,
+        "pitch": -11,
+        "roll": 15
+      },
+      {
+        "at": 0.26,
+        "eye": [
+          -0.3056,
+          -0.07756,
+          0.4448
+        ],
+        "yaw": 11,
+        "pitch": -15.1,
+        "roll": -1.58
+      },
+      {
+        "at": 0.48,
+        "eye": [
+          -0.1248,
+          -0.02088,
+          0.2024
+        ],
+        "yaw": 37,
+        "pitch": -4.8,
+        "roll": 3.16
+      },
+      {
+        "at": 0.68,
+        "eye": [
+          0.0542,
+          0.07992,
+          0.1134
+        ],
+        "yaw": 64,
+        "pitch": 4.2,
+        "roll": 7.56
+      },
+      {
+        "at": 0.86,
+        "eye": [
+          0.2584,
+          0.12884,
+          0.0748
+        ],
+        "yaw": 94,
+        "pitch": -0.1,
+        "roll": -9.38
+      },
+      {
+        "at": 1,
+        "eye": [
+          0.4,
+          0.107,
+          0.1
+        ],
+        "yaw": 121,
+        "pitch": -7,
+        "roll": -27
+      }
+    ]
+  },
+  "zoom": 1.0
+}

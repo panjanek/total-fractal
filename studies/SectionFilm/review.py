@@ -1,0 +1,112 @@
+"""Build the local shot table and extract real frames from the encoded film."""
+import csv
+from html import escape
+import subprocess as sp
+from PIL import Image, ImageDraw, ImageFont
+from plan import WORK, HERE, FPS, cuts
+from edit import KEYS, MOVIE, length, part, recipe, start
+from captions import TITLES, SYMBOLS, reading, parameter
+
+OUTPUT=WORK/'review'
+STILLS=OUTPUT/'stills'
+# Times relative to the first frame of the incoming dissolve.
+PICKS={0:20.8,1:5.52,3:4.7,10:14.75,11:6.58,14:4.6,17:6.25,23:7.75,
+       24:6.3,30:13.12,31:7.66,33:7.12,34:15.72,38:3.18,39:3.25,40:7.3,
+       42:14.58,43:7.44,44:7.5}
+
+def timestamp(frame):
+    ds=round(10*frame/FPS)
+    return f'{ds//600:02}:{ds//10%60:02}.{ds%10}'
+
+def info(index,k):
+    cue=([0]+cuts())[index]
+    fn=start(k)+round(PICKS[k]*FPS)
+    if not k:
+        return dict(shot='00',name='The Gate',cue=timestamp(cue),still=timestamp(fn),
+                    flight='',event='Introduction',coordinates='Both directions through a plane',
+                    system='triangle',dimensions=3,parameter='playback speed',initial='',final='',
+                    trajectories=1,frames=length(0),first_frame=0,still_frame=fn,readout='')
+    r=recipe(k)
+    param=parameter(r)
+    return dict(shot=f'{index:02}',name=r['name'],cue=timestamp(cue),still=timestamp(fn),
+                flight=f'{k:02}',event=TITLES[k][0],coordinates=TITLES[k][2],
+                system=r['system'],dimensions=r['dimensions'],parameter=param,initial=r[param],final=r['to'][param],
+                trajectories=r['orbits'],frames=r['frames'],first_frame=start(k),still_frame=fn,
+                readout=SYMBOLS[param][1]+' = '+reading(r,fn-start(k)))
+
+def shot(path,frame,output):
+    sp.run(['ffmpeg','-v','error','-y','-threads','3','-ss',str(frame/FPS),'-i',str(path),'-frames:v','1',
+            '-vf','scale=in_color_matrix=bt709:flags=accurate_rnd+full_chroma_int','-q:v','1','-pix_fmt','yuvj444p',str(output)],check=True)
+    if Image.open(output).size!=(1920,1080):raise RuntimeError(output)
+
+def table_row(row):
+    name=escape(row['name'])
+    idx=row['shot']
+    def pretty(s):
+        return escape(s).replace('_z','<sub>z</sub>')
+    value=f" <span class='value'> · {row['readout']}</span>" if row['readout'] else ''
+    return f'''<tr data-name="{idx}  {name}" data-start="{([0]+cuts())[int(idx)]/FPS:.3f}" data-still="{(row['still_frame']+.20)/FPS:.6f}">
+    <td><button class="still" title="Pause on {name}"><img width="320" height="180" src="stills/{idx}.jpg" alt="{name} at {row['still']}"></button></td>
+    <td><button class="play"><em>{idx} &nbsp; / &nbsp; {row['cue']} &nbsp; ▶</em><strong>{name}</strong>
+    <small>{pretty(row['event'])}</small><span class="math">{pretty(row['coordinates'])}{value}</span></button>
+    <a class="sub" href="stills/{idx}.jpg" target="_blank">Still at {row['still']} ↗</a></td></tr>'''
+
+def contact(rows):
+    # Two parallel lists, each in playback order from top to bottom.
+    bg='#090c11'
+    W=1488
+    top=146
+    H=178
+    canvas=Image.new('RGB',(W,top+H*10+24),bg)
+    draw=ImageDraw.Draw(canvas)
+    def write(x,y,s,size=22,color='#e7eaf0',bold=True):
+        font=ImageFont.truetype('seguisb.ttf' if bold else 'segoeui.ttf',size)
+        draw.text((x,y),s,font=font,fill=color,anchor='lt')
+    write(38,28,'Order From Chaos',48)
+    write(40,93,'DRAFT 02      /      SHOT LIST               1080p     ·     30 fps     ·     '+timestamp(cuts()[-1]),21,'#8bd3d9')
+    write(862,41,'Select a shot by number or name.',25)
+    write(862,83,'Times mark the center of each dissolve.',22,'#acb8c5',False)
+    for i,r in enumerate(rows):
+        x=32+(i//10)*734
+        y=top+(i%10)*H
+        draw.line((x,y,x+689,y),fill='#24323f',width=1)
+        p=STILLS/(r['shot']+'.jpg')
+        if p.is_file():
+            with Image.open(p) as thumb:
+                canvas.paste(thumb.resize((288,162),Image.Resampling.LANCZOS),(x,y+8))
+        x+=310
+        write(x,y+30,r['shot']+'     /     '+r['cue'],22,'#ebba7c')
+        write(x,y+69,r['name'],30)
+        write(x,y+119,r['event'],20,'#b3c5d5',False)
+    x,y=766,top+9*H
+    draw.line((x,y,x+689,y),fill='#24323f')
+    write(x+8,y+30,'GREENLAND     /     ALEX-PRODUCTIONS',21,'#8bd3d9')
+    write(x+8,y+73,'The theme returns at 03:09.0.',23)
+    write(x+8,y+113,'The music fades over the final bar.',22,'#acb8c5',False)
+    canvas.save(OUTPUT/'shot-list.jpg',quality=96,subsampling=0)
+
+def main(preview=False):
+    STILLS.mkdir(exist_ok=True,parents=True)
+    rows=[]
+    for i,k in enumerate(KEYS):
+        row=info(i,k)
+        dest=STILLS/(row['shot']+'.jpg')
+        if preview:
+            if part(k).exists() and (not dest.exists() or part(k).stat().st_mtime>dest.stat().st_mtime):
+                shot(part(k),row['still_frame']-start(k),dest)
+        else:
+            shot(OUTPUT/MOVIE,row['still_frame'],dest)
+        rows.append(row)
+    with (OUTPUT/'shots.csv').open('w',encoding='utf-8-sig',newline='') as stream:
+        writer=csv.DictWriter(stream,fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    template=(HERE/'review.html').read_text(encoding='utf-8')
+    content='\n'.join(table_row(r) for r in rows)
+    (OUTPUT/'index.html').write_text(template.replace('@@MOVIE@@',MOVIE).replace('@@ROWS@@',content)
+                                     .replace('@@LENGTH@@',timestamp(cuts()[-1])),encoding='utf-8')
+    contact(rows)
+
+if __name__=='__main__':
+    import sys
+    main('--preview' in sys.argv)

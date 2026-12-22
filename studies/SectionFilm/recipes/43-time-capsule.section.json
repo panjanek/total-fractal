@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "name": "Time Capsule",
+  "description": "Strengthen the upper mass. Three consecutive waiting times between vertical peaks produce a twisting tail and nested contours.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "guard": 5e-06,
+  "event": "z-max",
+  "axes": "dt,next.dt,next2.dt",
+  "color": "next.z",
+  "range": [
+    0,
+    0.215
+  ],
+  "palette": "ice",
+  "view": [
+    0.717,
+    1.023,
+    0.76,
+    0.98
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0.87,
+  "depthScale": 1.4,
+  "time": 5050,
+  "step": 0.132,
+  "window": 10,
+  "frames": 324,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 46.23,
+  "size": 1.43,
+  "poster": 224,
+  "third": 0.3279696,
+  "to": {
+    "third": 0.33424288
+  },
+  "orbits": 12,
+  "blend": "density",
+  "samples": 181,
+  "fan": 0.024,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 67,
+    "fade": 0.63,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          0.025,
+          0.009,
+          0.65
+        ],
+        "yaw": 72,
+        "pitch": 29,
+        "roll": -5
+      },
+      {
+        "at": 0.31,
+        "eye": [
+          0.061,
+          0.012,
+          0.312
+        ],
+        "yaw": 101,
+        "pitch": 17,
+        "roll": 6
+      },
+      {
+        "at": 0.56,
+        "eye": [
+          0.071,
+          0.04,
+          0.093
+        ],
+        "yaw": 124,
+        "pitch": 25,
+        "roll": 11
+      },
+      {
+        "at": 0.79,
+        "eye": [
+          0.05,
+          0.034,
+          0.045
+        ],
+        "yaw": 143,
+        "pitch": 33,
+        "roll": 2
+      },
+      {
+        "at": 1,
+        "eye": [
+          0.057,
+          0.024,
+          0.027
+        ],
+        "yaw": 159,
+        "pitch": 26,
+        "roll": -7
+      }
+    ]
+  },
+  "zoom": 1.03
+}

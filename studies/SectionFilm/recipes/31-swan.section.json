@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "name": "Swan",
+  "description": "Increase the upper mass. At minimum speed the horizontal radius and height trace loops that pinch into a narrow spine.",
+  "system": "triangle",
+  "dimensions": 3,
+  "jacobi": 3.405,
+  "seed": 10,
+  "guard": 5e-06,
+  "event": "speed-min",
+  "axes": "rho,z,dz",
+  "color": "dz",
+  "range": [
+    -0.74,
+    0.74
+  ],
+  "palette": "prism",
+  "view": [
+    0.247,
+    0.362,
+    -0.25,
+    0.25
+  ],
+  "width": 1920,
+  "height": 1080,
+  "depthCenter": 0,
+  "depthScale": 0.54,
+  "time": 5050,
+  "step": 0.132,
+  "window": 10,
+  "frames": 324,
+  "fps": 30,
+  "motion": "linear",
+  "gain": 57.51,
+  "size": 1.39,
+  "poster": 224,
+  "third": 0.3279696,
+  "to": {
+    "third": 0.33424288
+  },
+  "orbits": 12,
+  "blend": "density",
+  "samples": 181,
+  "fan": 0.024,
+  "retries": 24,
+  "fitAxes": true,
+  "flight": {
+    "fov": 94,
+    "fade": 0.78,
+    "path": [
+      {
+        "at": 0,
+        "eye": [
+          -0.051,
+          0.0,
+          0.79
+        ],
+        "yaw": -31,
+        "pitch": 10,
+        "roll": -4
+      },
+      {
+        "at": 0.3,
+        "eye": [
+          -0.0944,
+          -0.088,
+          0.4
+        ],
+        "yaw": -8,
+        "pitch": 6.6,
+        "roll": -12
+      },
+      {
+        "at": 0.56,
+        "eye": [
+          -0.12688,
+          -0.0312,
+          0.1648
+        ],
+        "yaw": 18,
+        "pitch": 0.72,
+        "roll": 9
+      },
+      {
+        "at": 0.77,
+        "eye": [
+          -0.09096,
+          0.0831,
+          0.0971
+        ],
+        "yaw": 36,
+        "pitch": 22.24,
+        "roll": 20
+      },
+      {
+        "at": 1,
+        "eye": [
+          -0.04,
+          0.153,
+          0.123
+        ],
+        "yaw": 62,
+        "pitch": 31,
+        "roll": 10
+      }
+    ]
+  },
+  "zoom": 0.94
+}
