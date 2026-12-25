@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/TotalFractal.Cli/Billiards/BilliardTable.cs" Link="BilliardTable.cs" />
+    <Compile Include="../../src/TotalFractal.Cli/Billiards/Obstacle.cs" Link="Obstacle.cs" />
   </ItemGroup>
 </Project>

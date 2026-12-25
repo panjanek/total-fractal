@@ -45,6 +45,12 @@ class Billiards(unittest.TestCase):
         (self.work / 'bad.json').write_text(json.dumps(data))
         self.cli('bad.json', '--check', status=2)
 
+    def test_geometry(self):
+        self.invalid({'table': {'shape': 'rectangle', 'obstacles': [{'radius': 1.1}]}})
+        self.invalid({'table': {'obstacles': [{'radius': .4}, {'radius': .3}]}})
+        self.invalid({'sampling': {'boundary': 'obstacle'}})
+        self.invalid({'to': {'table': {'obstacles': [{'radius': .4}]}}})
+
     def test_surface(self):
         args = ['--width', '240', '--height', '136', '--points', '50173', '--frames', '3']
         self.cli('lantern', *args, '--save-recipe', 'take.json')

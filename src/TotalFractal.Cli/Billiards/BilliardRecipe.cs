@@ -6,6 +6,8 @@ namespace TotalFractal.Cli.Billiards;
 internal sealed record SamplingSpec
 {
     public int Points { get; set; } = 3_000_000;
+    public string Boundary { get; init; } = "outer";
+    public int? Obstacle { get; init; }
     public int Seed { get; init; }
 }
 
@@ -18,7 +20,9 @@ internal sealed record PlotSpec
     public double Blur { get; init; } = .19;
 }
 
-internal sealed record TableChange(double? HalfLength = null, double? Radius = null);
+internal sealed record ObstacleChange(double? Radius = null, double? RadiusY = null);
+internal sealed record TableChange(double? HalfLength = null, double? Radius = null,
+    double? CapX = null, ObstacleChange[]? Obstacles = null);
 
 internal sealed record BilliardTarget
 {

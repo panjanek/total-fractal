@@ -6,6 +6,7 @@ internal sealed class BilliardPlan
 {
     private readonly BilliardRecipe recipe;
     private readonly Surface study;
+    private readonly int boundary;
     private readonly int[] palette;
     private readonly ParallelOptions parallel;
     private BilliardDensity? density;
@@ -23,7 +24,35 @@ internal sealed class BilliardPlan
             r.Plot.Blur is < 0 or > .5 || r.Sampling.Points is < 1 or > 500_000_000)
             throw new CliException("Invalid gain, blur or point count.");
         r.Table.Validate();
-        Geometry(1).Validate();
+        if (r.To.Table?.Obstacles is { } changes &&
+            (changes.Length != r.Table.Obstacles.Length || changes.Any(o => o == null)))
+            throw new CliException("Give one target per obstacle, in the same order.");
+        var final = Geometry(1);
+        final.Validate();
+        // Cover mixed changes of wall and obstacle size with a conservative envelope.
+        if (r.To.Table != null && final.Obstacles.Length > 0)
+        {
+            var smallest = r.Table with
+            {
+                HalfLength = Math.Min(r.Table.HalfLength, final.HalfLength),
+                Radius = Math.Min(r.Table.Radius, final.Radius),
+                CapX = r.Table.Shape == "rectangle" ? null :
+                    Math.Min(r.Table.CapX ?? r.Table.Radius, final.CapX ?? final.Radius),
+                Obstacles = r.Table.Obstacles.Zip(final.Obstacles, (a, b) => a with
+                {
+                    Radius = Math.Max(a.Radius, b.Radius),
+                    RadiusY = Math.Max(a.Vertical(), b.Vertical())
+                }).ToArray()
+            };
+            smallest.Validate();
+        }
+        boundary = r.Sampling.Boundary switch
+        {
+            "outer" when r.Sampling.Obstacle == null => -2,
+            "all" when r.Sampling.Obstacle == null => -1,
+            "obstacle" when (uint)(r.Sampling.Obstacle ?? 0) < r.Table.Obstacles.Length => r.Sampling.Obstacle ?? 0,
+            _ => throw new CliException("Use outer, all or obstacle with a valid zero-based obstacle index.")
+        };
         r.Camera.Validate();
         r.To.Camera?.Validate();
         if (r.Camera.At != null || r.To.Camera?.At != null ||
@@ -58,10 +87,20 @@ internal sealed class BilliardPlan
     {
         var table = recipe.Table;
         var end = recipe.To.Table;
+        if (end == null) return table;
+        var obstacles = table.Obstacles;
+        if (end.Obstacles is { } changes)
+            obstacles = obstacles.Zip(changes, (o, change) => o with
+            {
+                Radius = Mix(o.Radius, change.Radius, t),
+                RadiusY = change.RadiusY == null ? o.RadiusY : Mix(o.Vertical(), change.RadiusY, t)
+            }).ToArray();
         return table with
         {
-            HalfLength = Mix(table.HalfLength, end?.HalfLength, t),
-            Radius = Mix(table.Radius, end?.Radius, t)
+            HalfLength = Mix(table.HalfLength, end.HalfLength, t),
+            Radius = Mix(table.Radius, end.Radius, t),
+            CapX = end.CapX == null ? table.CapX : Mix(table.CapX ?? table.Radius, end.CapX, t),
+            Obstacles = obstacles
         };
     }
 
@@ -97,7 +136,7 @@ internal sealed class BilliardPlan
                 uint random = unchecked(2 * (uint)i + (uint)sampling.Seed * 0x9e3779b9u);
                 double s = i * .7548776662466927 + Noise(random) * jitter;
                 double v = i * .5698402909980532 + Noise(random + 1) * jitter;
-                var first = table.Launch(s, 2 * (v - Math.Floor(v)) - 1);
+                var first = table.Sample(s, 2 * (v - Math.Floor(v)) - 1, boundary);
                 var middle = first;
                 table.Hit(ref middle);
                 var last = middle;
