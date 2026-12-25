@@ -1,10 +1,10 @@
 # Total Fractal
 
 Total Fractal renders **discrete maps and continuous dynamical systems** as still images, animations and films.
-The Windows command-line tool `tfractal` can iterate a polynomial, integrate a field of starting conditions
-or follow a few gravitational orbits and plot only the moments they cross a plane or reach an extremum.
+The Windows command-line tool `tfractal` iterates polynomial maps, traces billiard collisions,
+integrates fields of initial conditions and records crossings and extrema of gravitational orbits.
 
-[Quick start](#quick-start) · [Flows](#continuous-systems) · [Poincaré sections](#gravitational-poincaré-sections) · [Polynomial maps](#polynomial-maps) · [Take recipes](#recipes-one-file-per-camera-take) · [Reels](#reels-takes-cut-to-music) · [Section film](studies/SectionFilm/README.md)
+[Quick start](#quick-start) · [Billiards](#billiards) · [Flows](#continuous-systems) · [Poincaré sections](#gravitational-poincaré-sections) · [Polynomial maps](#polynomial-maps) · [Take recipes](#recipes-one-file-per-camera-take) · [Reels](#reels-takes-cut-to-music) · [Section film](studies/SectionFilm/README.md)
 
 ## Gallery
 
@@ -16,6 +16,10 @@ Each caption links to the recipe for that view.
 | ![Blue filaments traced by a quadratic map](examples/images/o01-walk-ice.jpg)<br>[Quadratic attractor](examples/takes-v2/o01-walk-ice.take.json) | ![Folded curves of position and velocity sampled once per drive cycle](examples/images/duffing.jpg)<br>[Duffing section](examples/flows/duffing.flow.json) | ![Nested loops of three consecutive return intervals](examples/images/glass-orrery.jpg)<br>[Glass Orrery](examples/sections/extended/42-glass-orrery.section.json) |
 | ![The two critical orbits of a cubic map in the complex B plane](examples/images/s03-cubic-split-ink.jpg)<br>[Cubic parameter plane](examples/takes-v2/s03-cubic-split-ink.take.json) | ![Curved bands of deflection and delay after a binary flyby](examples/images/scattering.jpg)<br>[Gravitational scattering](examples/flows/scattering.flow.json) | ![A flight between sheets of points at speed minima](examples/images/silk-curtain.jpg)<br>[Silk Curtain](studies/SectionFilm/recipes/11-silk-curtain.section.json) |
 | ![Three regions leading to different attractors](examples/images/b01-basins-three-way.jpg)<br>[Basins of attraction](examples/takes-v2/b01-basins-three-way.take.json) | ![Two absorbing discs and an exit basin in the initial position plane](examples/images/three-body.jpg)<br>[Restricted three-body problem](examples/flows/three-body.flow.json) | ![Four clusters of closest approaches to the barycentre](examples/images/rose-window.jpg)<br>[Rose Window](examples/sections/extended/40-rose-window.section.json) |
+
+| Billiard escape map | Billiard return surface | Billiard phase portrait |
+|:---:|:---:|:---:|
+| ![Interlaced bands near a four-hit orbit](examples/images/billiard-four-corners.jpg)<br>[Four Corners](examples/billiards/four-corners.billiard.json) | ![Translucent folds around the centre of a lantern](examples/images/billiard-lantern.jpg)<br>[Lantern](examples/billiards/lantern.billiard.json) | ![Four islands of nested curves](examples/images/billiard-archipelago.jpg)<br>[Archipelago](examples/billiards/archipelago.billiard.json) |
 
 <details>
 <summary>Four more polynomial views</summary>
@@ -31,6 +35,7 @@ The polynomial stills come from the [Vortex reel](#reels-takes-cut-to-music). Th
 frame 0 at 1280 × 720. For the sections use `--frame 55` for Swallowtail, `348` for Glass Orrery,
 `202` for Silk Curtain and `616` for Rose Window. Frame numbers start at zero. Silk Curtain uses the
 camera and launch-height sweep from [Order From Chaos](studies/SectionFilm/README.md).
+The billiard stills are posters from the recipes retimed with `--duration 8`.
 
 ## Quick start
 
@@ -48,22 +53,42 @@ tfractal help
 | A quadratic or cubic map | `render` for one image, `take` for a `.take.json` animation | OpenGL 4.5 |
 | Stretching, contact, scattering or Duffing plots | `flow` with a system name or `.flow.json` | OpenGL 4.5 |
 | Crossings, extrema, return maps or flights through point clouds | `section` with options or `.section.json` | CPU, double precision |
+| Billiard maps, return surfaces and phase portraits | `billiard` with a `.billiard.json` | CPU, double precision |
 
-Try one example or run all three. The first uses only the CPU.
+Try any of these examples. The first two use only the CPU.
 
 ```powershell
+tfractal billiard examples/billiards/lantern.billiard.json --frame 414 --out runs/lantern.png
 tfractal section examples/sections/03-swallowtail.section.json --frame 55 --out runs/swallowtail.png
 tfractal flow examples/flows/scattering.flow.json --width 1280 --height 720 --out runs/flyby.png
 tfractal render --panel slice --coeffs z2 --view=-0.6,0,1.25 --width 1280 --height 720 --ss 2 --out runs/mandelbrot.png
 ```
 
-For MP4 output, install FFmpeg on PATH or pass `--ffmpeg` with its path. To check a flow or section recipe
-without rendering, pass `--check`. Both checks work without an OpenGL context.
+For MP4 output, install FFmpeg on PATH or pass `--ffmpeg` with its path. Use `--check` to validate
+a billiard, flow or section recipe without rendering or creating an OpenGL context.
 
 ```powershell
 tfractal flow examples/flows/duffing.flow.json --check
 tfractal flow examples/flows/duffing.flow.json --video runs/duffing.mp4
 tfractal section examples/sections/42-glass-orrery.section.json --video runs/loops.mp4 --poster runs/loops.png
+```
+
+## Billiards
+
+The [billiard guide](examples/billiards/README.md) covers thirteen animated studies on stadiums
+and rectangular tables, with circular and elliptical obstacles. Each flight ends at the next
+analytically computed collision. There are three ways to turn collisions into an image.
+
+| Plot | What a sample represents |
+|---|---|
+| `map` | A pixel launches a particle. Colour encodes the outcome after a fixed time or collision count, or escape through an opening. |
+| `surface` | A point combines successive collision measurements. Rotate the cloud or fly inside it. |
+| `portrait` | A long orbit deposits points at each selected boundary hit. Regular orbits can trace nested curves inside chaotic regions. |
+
+```powershell
+tfractal billiard examples/billiards/pinwheel.billiard.json --check
+tfractal billiard examples/billiards/square-nautilus.billiard.json --duration 8 --video runs/dive.mp4 --poster runs/dive.png
+tfractal billiard examples/billiards/archipelago.billiard.json --frame 267 --out runs/islands.png
 ```
 
 ## Continuous systems
@@ -126,6 +151,7 @@ native 4K60. The [reel command](#reels-takes-cut-to-music) works with polynomial
 
 | Folder | What it holds |
 |---|---|
+| [`billiards/`](examples/billiards/README.md) | thirteen CPU recipes for maps, collision surfaces and phase portraits |
 | [`flows/`](examples/flows/README.md) | seven continuous-system recipes for `tfractal flow`, including four animations |
 | [`sections/`](examples/sections/README.md) | 48 original views, 48 physical sweeps, three density studies, 26 [extended films](examples/sections/extended/README.md) and 18 perspective flights |
 | [`takes/`](examples/takes) | 40 short recipes, one or two features each ([list](#recipes-one-file-per-camera-take)), with `profiles.json` and the JSON schemas that `tfractal recipe schema` writes |
@@ -150,7 +176,7 @@ shorts and thumbnail scripts need Python 3, NumPy and Pillow.
 |---|---|
 | `TotalFractal.Core` | Model, OpenGL pipeline (`Renderer`, `OrbitDensityRenderer`, `PlaneRenderer`, `BasinsRenderer`), shaders, offscreen context, batched GPU evaluator, attractor analysis, coefficient planes, basin census. |
 | `TotalFractal` | Legacy WPF explorer for quadratic maps, with sliders, pan, zoom and `--screenshot`. Active development focuses on the CLI. |
-| `TotalFractal.Cli` | `tfractal.exe` for map searches, paths, takes, reels, GPU flows and CPU sections. |
+| `TotalFractal.Cli` | `tfractal.exe` for map searches, paths, takes, reels, GPU flows, CPU sections and billiards. |
 
 In the CLI, each polynomial picture is a view mode (`src/TotalFractal.Cli/Modes/`): `escape`, `orbits`,
 `ghost`, `slice`, `lyapunov` and `basins`. A `ViewMode` says how it renders (`Gather` modes get supersampling, `Splat` modes a point
@@ -165,12 +191,17 @@ stroboscopic samples and uses the existing orbit density colour pass. Both reuse
 
 Gravitational sections live in [Sections](src/TotalFractal.Cli/Sections). `SectionRecorder` records
 events, `SectionSweep` combines nearby physical samples, and `SectionPlot` projects them into a
-density image. The three rendering workflows share [frame output](src/TotalFractal.Cli/Output).
+density image. All four rendering workflows share [frame output](src/TotalFractal.Cli/Output).
 The [introduction](studies/SectionIntro) is a separate executable that shares the gravity model.
 
+[Billiards](src/TotalFractal.Cli/Billiards) has a separate collision engine, recipe planner,
+camera and density renderer. It runs without a GL context.
+
 Build the CLI alone as in the [quick start](#quick-start), or build the solution including the WPF
-explorer with `dotnet build src/TotalFractal.sln -c Release`. The two Python test suites require Pillow.
-After a Release build, run `python tests/test_sections.py -v` and `python tests/test_flows.py -v`.
+explorer with `dotnet build src/TotalFractal.sln -c Release`. The Python test suites require Pillow.
+After a Release build, run `python tests/test_sections.py -v`, `python tests/test_flows.py -v`
+and `python tests/test_billiards.py -v`. Run the numerical collision checks with
+`dotnet run --project tests/BilliardPhysics -c Release`.
 The full flow suite uses the GPU. Use `python tests/test_flows.py Recipes -v` for its recipe tests alone.
 
 ## Polynomial maps

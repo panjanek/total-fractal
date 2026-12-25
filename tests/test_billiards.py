@@ -32,6 +32,30 @@ class Billiards(unittest.TestCase):
             self.cli(path.name.split('.')[0], '--check')
         self.assertFalse(list(self.work.iterdir()))
 
+    def test_catalogue(self):
+        names = ('lantern three-flights staircase nautilus doublet orchid square-orchid '
+                 'square-nautilus crossing archipelago pinwheel four-corners kite').split()
+        for name in names:
+            with self.subTest(study=name):
+                data = json.loads((RECIPES / (name + '.billiard.json')).read_text())
+                budget = ['--ss', '1'] if data['plot']['type'] == 'map' else ['--points', '45000']
+                self.cli(name, '--width', '128', '--height', '72', '--frames', '3',
+                         '--frame', '1', '--out', 'poster.png', *budget)
+                with Image.open(self.work/'poster.png') as im:
+                    self.assertGreater(len(im.convert('RGB').getcolors(10000)), 10)
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'needs FFmpeg')
+    def test_video(self):
+        self.cli('lantern', '--width', '160', '--height', '90', '--points', '7000',
+                 '--duration', '.2', '--fps', '60', '--every', '2', '--poster-frame', '4',
+                 '--poster', 'frame.png', '--video', 'movie.mp4')
+        stream = json.loads(subprocess.check_output([
+            'ffprobe', '-v', 'error', '-show_streams', '-of', 'json',
+            self.work/'movie.mp4']))['streams'][0]
+        self.assertEqual(int(stream['nb_frames']), 6)
+        self.assertEqual(stream['r_frame_rate'], '30/1')
+        self.assertTrue((self.work/'frame.png').exists())
+
     def test_errors(self):
         for args in [('--bad-flag',), ('--frames', '0'), ('--fps', 'NaN'),
                      ('--width', '11', '--video', 'x.mp4'), ('--points', '-1')]:

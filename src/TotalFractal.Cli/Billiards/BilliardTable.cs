@@ -191,11 +191,11 @@ internal sealed class BilliardTable
         }) / perimeter;
         double nx = b.Nx * cap / r;
         return (b.Face switch
-    {
-        Face.Top => PI * r / 2 + a - b.X,
-        Face.Left => (PI + Atan2(-b.Ny, -nx)) * r + 2 * a,
-        Face.Bottom => 1.5 * PI * r + 3 * a + b.X,
-        _ => Atan2(b.Ny, nx) * r + (b.Ny < 0 ? perimeter : 0)
+        {
+            Face.Top => PI * r / 2 + a - b.X,
+            Face.Left => (PI + Atan2(-b.Ny, -nx)) * r + 2 * a,
+            Face.Bottom => 1.5 * PI * r + 3 * a + b.X,
+            _ => Atan2(b.Ny, nx) * r + (b.Ny < 0 ? perimeter : 0)
         }) / perimeter;
     }
 
@@ -269,7 +269,7 @@ internal sealed class BilliardTable
         double t = chord - (x * b.U + b.Y * b.V);
         double nx = (chord * b.U + h * b.V) / r;
         double ny = (chord * b.V - h * b.U) / r;
-        b.Reflect(t, nx, ny, double.IsNegative(centre) ? Face.Left : Face.Right);
+        b.Reflect(t, nx, ny, face);
         // Keep grazing collisions on the analytical boundary.
         b.X = centre + nx * r;
         b.Y = ny * r;

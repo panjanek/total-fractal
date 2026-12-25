@@ -145,7 +145,7 @@ internal sealed class BilliardMap
 
     private double Measure(BilliardTable table, Particle b)
     {
-        double remaining = view.Time, separation = 0, derivative = 1;
+        double remaining = view.Time, separation = 0, derivative = 1, logScale = 0;
         for (int i = 0; i < view.Collisions; i++)
         {
             var prev = b;
@@ -162,6 +162,14 @@ internal sealed class BilliardMap
                 separation += b.Length * derivative;
                 derivative = 2 * table.Curvature(b) * separation / Sqrt(Max(1e-16, 1 - b.P * b.P)) - derivative;
                 separation = -separation;
+                // Keep the tangent vector finite on long chaotic itineraries.
+                double norm = Max(Abs(separation), Abs(derivative));
+                if (norm > 1e100)
+                {
+                    separation /= norm;
+                    derivative /= norm;
+                    logScale += Log(norm);
+                }
             }
         }
         return study switch
@@ -171,7 +179,7 @@ internal sealed class BilliardMap
             "angle" => .5 + Asin(Clamp(b.P, -1, 1)) / PI,
             "heading" => Atan2(b.V, b.U) / Tau,
             "length" => b.Length / table.Diameter,
-            "sensitivity" => .5 * Log(1 + separation * separation + derivative * derivative) / view.Collisions,
+            "sensitivity" => (logScale + .5 * Log(Exp(-2 * logScale) + separation * separation + derivative * derivative)) / view.Collisions,
             _ => double.NaN // Timed launch exhausted its collision budget.
         };
     }
