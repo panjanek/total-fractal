@@ -154,6 +154,13 @@ class Canvas:
             blurred[:, 1:] += .26*im[:, :-1]
             return blurred
         density = spread(spread(bins).T).T
+        # Broaden the footprint as the cloud fills, before applying the logarithmic palette.
+        blend = ease((n-50000)/300000)
+        if blend:
+            soft = density
+            for _ in range(2 if self.scale == 1 else 6):
+                soft = spread(spread(soft).T).T
+            density += (soft-density)*blend
         level = np.log1p(density * (4.7*self.scale**2) / ((n/1_600_000)**.75+.047))
         idx = np.clip(level*147, 0, len(lut)-1).astype('i')
         layer = self.frame[y0:y0+h, x0:x0+w, :3]

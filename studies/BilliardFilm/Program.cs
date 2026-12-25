@@ -50,7 +50,8 @@ internal sealed record Shot(string Id, string Name, string Kind, int Poster, str
     double Zoom = 1, double Gain = 1, string Palette = "moon", int Ss = 1,
     int HoldStart = 0, int HoldEnd = 0, int? Points = null, string? Grade = null,
     CameraKey[]? Flight = null, double? EndGain = null, int Fps = 30, double SampleScale = 1,
-    int? DeepPoints = null, double RampFrom = 0, double RampTo = 1)
+    int? DeepPoints = null, double RampFrom = 0, double RampTo = 1,
+    double? SplatSigma = null, Dolly? Dolly = null, double UhdScale = 1, double? UhdDeepScale = null)
 {
     public int Frames => Seconds * Fps;
     public bool IsSection => Id.StartsWith("citadel", StringComparison.Ordinal);
@@ -139,11 +140,25 @@ internal sealed record Shot(string Id, string Name, string Kind, int Poster, str
     }
 }
 
+// The depth motion has its own clock, independent of rotation and table geometry.
+internal sealed record Dolly(double From, double To, bool Retreat, double Focal, double InsideGain)
+{
+    public double Approach(double t)
+    {
+        if (!(From >= 0 && From < To && To <= 1 && Focal > 0 && InsideGain > 0))
+            throw new ArgumentException("Invalid dolly range, focal length or exposure.");
+        double u = Clamp((t - From) / (To - From), 0, 1);
+        double a = u * u * (3 - 2 * u);
+        return Retreat ? 1 - a : a;
+    }
+}
+
 internal sealed partial class Renderer
 {
     private readonly Shot shot;
     private readonly int width, height, initialPoints;
     private readonly int[] colors;
+    private readonly double baseGain;
     private readonly ParallelOptions parallel = new();
     private readonly BilliardRecipe recipe;
     private readonly BilliardPlan? original;
@@ -188,9 +203,11 @@ internal sealed partial class Renderer
                     To = recipe.To with { Camera = null, Gain = shot.EndGain ?? recipe.To.Gain }
                 };
             }
+            recipe = recipe with { Plot = recipe.Plot with { SplatSigma = shot.SplatSigma ?? recipe.Plot.SplatSigma } };
             if (shot.Grade != null) recipe.Plot.Palette = shot.Grade;
             if (shot.Points != null) recipe.Sampling.Points = shot.Points.Value;
             initialPoints = recipe.Sampling.Points;
+            baseGain = recipe.Plot.Gain;
             if (shot.Kind != "cap") original = new BilliardPlan(recipe, Environment.ProcessorCount);
             return;
         }
@@ -198,12 +215,23 @@ internal sealed partial class Renderer
         {
             Width = width,
             Height = height,
-            Plot = new PlotSpec { Study = shot.Id },
+            Plot = new PlotSpec { Study = shot.Id, SplatSigma = shot.SplatSigma },
             Camera = new CameraKey(Yaw: shot.Yaw, Pitch: shot.Pitch, Zoom: shot.Zoom),
             To = new BilliardTarget { Camera = new CameraKey(Yaw: shot.Yaw + shot.Turn) }
         };
         if (shot.IsSection || shot.Kind != "oval")
             density = new BilliardDensity(recipe, parallel, colors);
+    }
+
+    private int SampleCount(double t, int initial)
+    {
+        double u = Clamp((t - shot.RampFrom) / (shot.RampTo - shot.RampFrom), 0, 1);
+        u = u * u * (3 - 2 * u);
+        double a = initial * (width == 3840 ? shot.UhdScale : 1);
+        double b = (shot.DeepPoints ?? initial) * (width == 3840 ? shot.UhdDeepScale ?? shot.UhdScale : 1);
+        int n = checked((int)Round(shot.SampleScale * (a + (b - a) * u)));
+        if (n is < 1 or > 500_000_000) throw new ArgumentOutOfRangeException(nameof(shot));
+        return n;
     }
 
     public void Draw(int frame, byte[] pixels)
@@ -213,13 +241,16 @@ internal sealed partial class Renderer
         {
             if (shot.Kind == "bounce")
                 recipe.Table.Obstacles[0] = shot.Circle(frame);
-            // Retain the same deterministic sample prefix while filling the widening field of view.
-            double u = Clamp((t - shot.RampFrom) / (shot.RampTo - shot.RampFrom), 0, 1);
-            u = u * u * (3 - 2 * u);
-            recipe.Sampling.Points = checked((int)Round(shot.SampleScale *
-                (initialPoints + ((shot.DeepPoints ?? initialPoints) - initialPoints) * u)));
-            if (recipe.Sampling.Points is < 1 or > 500_000_000) throw new ArgumentOutOfRangeException(nameof(shot));
-            original.Draw(shot.Start * shot.Fps / 30 + frame, pixels);
+            recipe.Sampling.Points = SampleCount(t, initialPoints);
+            int index = shot.Start * shot.Fps / 30 + frame;
+            if (shot.Dolly is { } move && shot.Kind == "bounce")
+            {
+                double approach = move.Approach(t);
+                recipe.Plot.Gain = baseGain + (move.InsideGain - baseGain) * approach;
+                var camera = new BilliardCamera(recipe, (double)index / recipe.Frames, approach, move.Focal);
+                original.DrawFrame(index, pixels, camera);
+            }
+            else original.Draw(index, pixels);
         }
         else if (shot.IsSection) Expose(frame, pixels);
         else if (shot.Kind is "cap" or "oval") Map(t, pixels);

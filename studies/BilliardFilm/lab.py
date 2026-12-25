@@ -23,8 +23,8 @@ PROBES = [
     ("crossing", 538, 16, 2), ("nautilus", 358, 12, 2),
     ("pearl", 195, 10, 1), ("undertow", 283, 10, 1),
     ("square-orchid", 180, 12, 2), ("square-nautilus", 152, 12, 2),
-    ("turning-star", 245, 12, 1), ("pinwheel", 272, 10, 1),
-    ("citadel-return", 242, 22, 1), ("glass-marble-end", 324, 12, 1)
+    ("turning-star", 245, 12, 3), ("pinwheel", 272, 10, 1),
+    ("citadel-return", 242, 22, 1), ("glass-marble-end", 324, 12, 3)
 ]
 
 
@@ -33,7 +33,11 @@ def sample(shot, path, width, fps, start, length, scale=1, palette=None):
         return
     temp = path.with_suffix(".tmp.mp4")
     log = WORK / (path.stem + ".log")
-    cmd = [EXE, CUT, shot, temp, "--range", str(width), str(fps), str(start), str(length), str(scale)]
+    # Lab multipliers are relative to the draft, independent of production UHD settings.
+    spec = WORK / "lab-cut.json"
+    shots = json.loads(CUT.read_text(encoding="utf-8-sig"))
+    spec.write_text(json.dumps([dict(s, uhdScale=1, uhdDeepScale=1) for s in shots]), encoding="utf-8")
+    cmd = [EXE, spec, shot, temp, "--range", str(width), str(fps), str(start), str(length), str(scale)]
     if palette:
         cmd.append(palette)
     print("Rendering", path.name, flush=True)
@@ -119,7 +123,7 @@ def colour_grid():
         frame.resize((880,495), Image.Resampling.LANCZOS).save(LAB/(grade+".jpg"), quality=95)
         x, y = 16+736*(i%2), 14+456*(i//2)
         image.paste(frame.resize((720,405), Image.Resampling.LANCZOS), (x,y))
-        draw.text((x+4, y+414), grade.title() + ("   /   film" if not i else ""), font=font, fill="#dbf9f4")
+        draw.text((x+4, y+414), grade.title() + ("   /   film" if grade == "prism" else ""), font=font, fill="#dbf9f4")
         cmd.extend(["-threads", "2", "-i", LAB / (grade+".mp4")])
         inputs.append(f"[{i}:v]scale=960:540:flags=lanczos[t{i}]")
     image.save(LAB/"colour.jpg", quality=96, subsampling=0)

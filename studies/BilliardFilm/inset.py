@@ -74,15 +74,15 @@ def diagram(shot, outline, trail, resolution=1):
     return im.resize((w*resolution, h*resolution), Image.Resampling.LANCZOS)
 
 
-def caption(text, filename):
+def caption(text, filename, scale=1):
     # A quiet backing keeps a single line legible over both black and full-frame maps.
-    font = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 36)
-    width = 2 * round(font.getlength(text)/2) + 60
-    if width > 1420:
+    font = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 36*scale)
+    width = 2 * round(font.getlength(text)/2) + 60*scale
+    if width > 1420*scale:
         raise ValueError(f"Caption would overlap the diagram: {text}")
-    image = Image.new("RGBA", (width, 74))
+    image = Image.new("RGBA", (width, 74*scale))
     pen = ImageDraw.Draw(image)
-    pen.rounded_rectangle((0, 0, width-1, 73), radius=13, fill=(3, 10, 23, 205))
-    pen.rounded_rectangle((15, 19, 19, 55), radius=2, fill=ARC)
-    pen.text((34, 35), text, anchor="lm", fill=(242, 248, 255, 255), font=font)
+    pen.rounded_rectangle((0, 0, width-1, 74*scale-1), radius=13*scale, fill=(3, 10, 23, 205))
+    pen.rounded_rectangle((15*scale, 19*scale, 19*scale, 55*scale), radius=2*scale, fill=ARC)
+    pen.text((34*scale, 35*scale), text, anchor="lm", fill=(242, 248, 255, 255), font=font)
     image.save(filename)

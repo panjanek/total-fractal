@@ -86,7 +86,7 @@ def verify(music):
             continue
         if frames(shot) not in (8*FPS, 16*FPS) or start % (8*FPS):
             raise ValueError(f"Off-grid study {name}")
-        sample = y[start+shot["poster"], 103:129, 192:234]
+        sample = y[start+shot["poster"]*FPS//30, 103:129, 192:234]
         if y[start+2*FPS, 121:128, 9:102].max() < 100:
             raise ValueError(f"Unreadable subtitle in {name}")
         if frames(shot) > 8*FPS:

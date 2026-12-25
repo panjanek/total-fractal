@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import subprocess as sp
 
-from render import DRAFT, ENCODER, FADE, FILM, FPS, GALLERY, WORK, frames
+from render import WIDTH, HEIGHT, DRAFT, ENCODER, FADE, FILM, FPS, GALLERY, WORK, frames
 from rhythm import measure
 
 
@@ -17,7 +17,7 @@ def stream(path):
 def check_video(path, n):
     [v] = [s for s in stream(path) if s["codec_type"] == "video"]
     if (v["width"], v["height"], v["codec_name"], v["pix_fmt"], v["r_frame_rate"], int(v["nb_frames"])) != (
-            1920, 1080, "h264", "yuv420p", "30/1", n):
+            WIDTH, HEIGHT, "h264", "yuv420p", f"{FPS}/1", n):
         raise ValueError(f"Unexpected video format or frame count for {path}")
 
 

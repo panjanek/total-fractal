@@ -7,7 +7,10 @@
     "poster": 232,
     "seed": 33,
     "caption": "Two horizontal positions and the tangential velocity between them",
-    "seconds": 16
+    "seconds": 16,
+    "splatSigma": 0.94,
+    "points": 9500000,
+    "uhdScale": 2
   },
   {
     "id": "orchid",
@@ -17,7 +20,7 @@
     "poster": 393,
     "seed": 39,
     "caption": "Mean position and tangential velocity over three impacts",
-    "grade": "opal",
+    "grade": "prism",
     "points": 12096000,
     "seconds": 16,
     "flight": [
@@ -335,7 +338,10 @@
     "endGain": 3.45,
     "deepPoints": 24192000,
     "rampFrom": 0.45,
-    "rampTo": 0.73
+    "rampTo": 0.73,
+    "splatSigma": 1.03,
+    "uhdScale": 2,
+    "uhdDeepScale": 4
   },
   {
     "id": "crossing",
@@ -350,7 +356,10 @@
     "seconds": 16,
     "deepPoints": 28224000,
     "rampFrom": 0.14,
-    "rampTo": 0.46
+    "rampTo": 0.46,
+    "splatSigma": 1.12,
+    "uhdScale": 2,
+    "uhdDeepScale": 4
   },
   {
     "id": "nautilus",
@@ -364,7 +373,10 @@
     "points": 13512000,
     "deepPoints": 27024000,
     "rampFrom": 0.25,
-    "rampTo": 0.7
+    "rampTo": 0.7,
+    "splatSigma": 1.02,
+    "uhdScale": 2,
+    "uhdDeepScale": 4
   },
   {
     "id": "pearl",
@@ -400,7 +412,10 @@
     "start": 144,
     "poster": 52,
     "seed": 57,
-    "caption": "Mean position and tangential velocity over three impacts"
+    "caption": "Mean position and tangential velocity over three impacts",
+    "splatSigma": 0.96,
+    "points": 10000000,
+    "uhdScale": 2
   },
   {
     "id": "square-nautilus",
@@ -408,9 +423,23 @@
     "kind": "bounce",
     "source": "square-nautilus",
     "start": 372,
-    "poster": 67,
+    "poster": 214,
     "seed": 64,
-    "caption": "One flight’s displacement and the tangential velocity one bounce later"
+    "caption": "One flight’s displacement and the tangential velocity one bounce later",
+    "splatSigma": 1.1,
+    "points": 11000000,
+    "deepPoints": 32000000,
+    "rampFrom": 0.14,
+    "rampTo": 0.69,
+    "uhdScale": 2,
+    "uhdDeepScale": 4,
+    "dolly": {
+      "from": 0.08,
+      "to": 0.82,
+      "retreat": false,
+      "focal": 1.18,
+      "insideGain": 1.65
+    }
   },
   {
     "id": "turning-star",
@@ -427,7 +456,10 @@
     "poster": 106,
     "holdEnd": 30,
     "seed": 100,
-    "caption": "Displacement across two flights and tangential velocity at the middle bounce"
+    "caption": "Displacement across two flights and tangential velocity at the middle bounce",
+    "splatSigma": 0.95,
+    "points": 8100000,
+    "uhdScale": 3
   },
   {
     "id": "pinwheel",
@@ -470,6 +502,19 @@
     "holdEnd": 32,
     "seed": 145,
     "caption": "One flight’s displacement and the tangential velocity one bounce later",
-    "points": 10200000
+    "points": 30000000,
+    "splatSigma": 1.06,
+    "deepPoints": 10200000,
+    "rampFrom": 0.12,
+    "rampTo": 0.5,
+    "uhdScale": 4,
+    "uhdDeepScale": 3,
+    "dolly": {
+      "from": 0,
+      "to": 0.5,
+      "retreat": true,
+      "focal": 1.26,
+      "insideGain": 2.2
+    }
   }
 ]

@@ -1,5 +1,6 @@
 """40-second Three Flights opener for the scored billiards edit."""
 
+from pathlib import Path
 from math import asin, cos, expm1, pi, radians, sin, tau
 import json
 import subprocess as sp
@@ -11,7 +12,7 @@ from orbit import orbit
 from drawing import AXES, WHITE, MUTED, GOLD, ease, mix
 from render import Scene, FPS, HERE, WORK, SHOTS, SKIP, START, SLOT, vec, norm
 
-CUT = HERE.parents[1] / "runs/billiard-film-04"
+CUT = HERE.parents[1] / "runs/billiard-film-05"
 STRETCH = json.loads((HERE.parent/"BilliardFilm/recipes/stretch.billiard.json").read_text(encoding="utf-8-sig"))
 LEAD = 8
 ANGLE = .01
@@ -108,7 +109,7 @@ class Opening(Scene):
         self.guide = 1-ease((self.age-.26)/.90)
         self.centre = vec(470-240*spread, 516)
         a, b = STRETCH["camera"], STRETCH["to"]["camera"]
-        u = max(0, (now-HANDOFF)*FPS/(STRETCH["frames"]-1))
+        u = max(0, (now-HANDOFF)*FPS*self.s.scale/(STRETCH["frames"]*self.s.scale-1))
         alpha = u-STRETCH["ease"]*sin(tau*u)/tau
         move = ease((now-RUN-1.6)/(HANDOFF-RUN-1.6))
         yaw = radians(mix(32, -mix(a["yaw"], b["yaw"], alpha), move))
@@ -207,27 +208,29 @@ class Opening(Scene):
             self.s.text((960,1006),f"{self.count:,} points",32,MUTED,opacity,"consola")
 
 
-def render():
+def render(cut, scale, probe=None):
     WORK.mkdir(exist_ok=True, parents=True)
-    scene = Opening()
-    path = CUT/"gallery/opening.mp4"
-    out = CUT/"opening.tmp.mp4"
+    scene = Opening(scale)
+    fps, size = FPS*scale, (1920*scale, 1080*scale)
+    path = cut/"gallery/opening.mp4"
+    out = cut/"opening.tmp.mp4"
     raw = ["-f", "rawvideo", "-pix_fmt", "rgba"]
-    decode = ["ffmpeg", "-v", "error", "-i", CUT/"stretch.mp4", *raw, "-"]
-    encode = ["ffmpeg", "-y", "-v", "error", *raw, "-s", "1920x1080", "-r", str(FPS), "-i", "-",
+    decode = ["ffmpeg", "-v", "error", "-i", cut/"stretch.mp4", *raw, "-"]
+    encode = ["ffmpeg", "-y", "-v", "error", *raw, "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "-",
               "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-threads", "6",
               "-crf", "14", "-movflags", "+faststart", out]
     with sp.Popen(decode, stdout=sp.PIPE) as source, sp.Popen(encode, stdin=sp.PIPE) as job:
-        for i in range(END*FPS):
-            t = i/FPS
+        indices = range(END*fps) if not probe else range(HANDOFF*fps-probe, HANDOFF*fps+probe)
+        for i in indices:
+            t = i/fps
             if t < HANDOFF:
                 job.stdin.write(scene.draw(t))
                 continue
-            data = source.stdout.read(1920*1080*4)
-            if len(data) != 1920*1080*4:
+            data = source.stdout.read(size[0]*size[1]*4)
+            if len(data) != size[0]*size[1]*4:
                 raise RuntimeError("Missing frames from the closing Three Flights surface")
             if t < HANDOFF+BLEND:
-                surface = Image.frombytes("RGBA", (1920,1080), data)
+                surface = Image.frombytes("RGBA", size, data)
                 data = Image.blend(Image.fromarray(scene.draw(t)), surface, ease((t-HANDOFF)/BLEND)).tobytes()
             job.stdin.write(data)
         job.stdin.close()
@@ -263,7 +266,11 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-trial", action="store_true", help="Render a short 4K60 opening test")
-    if parser.parse_args().native_trial:
+    parser.add_argument("--scale", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--work", type=Path, default=CUT)
+    parser.add_argument("--probe", type=int, help="Draw this many frames either side of the handoff")
+    args = parser.parse_args()
+    if args.native_trial:
         native_trial()
     else:
-        render()
+        render(args.work, args.scale, args.probe)

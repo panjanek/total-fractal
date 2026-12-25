@@ -16,8 +16,10 @@ internal sealed partial class Renderer
     private void Surface(double t, byte[] pixels)
     {
         var g = shot.Table(t);
-        var camera = new BilliardCamera(recipe, t);
-        int count = Max(150000, (int)((double)(shot.Points ?? 5_100_000) * width * height / (1920 * 1080)));
+        double approach = shot.Dolly?.Approach(t) ?? 0;
+        var camera = new BilliardCamera(recipe, t, approach, shot.Dolly?.Focal ?? 1);
+        double gain = shot.Gain + ((shot.Dolly?.InsideGain ?? shot.Gain) - shot.Gain) * approach;
+        int count = SampleCount(t, shot.Points ?? 5_100_000);
         double jitter = .96 / Ceiling(Sqrt(count));
         density!.Accumulate((lane, stride, layer) =>
         {
@@ -40,7 +42,7 @@ internal sealed partial class Renderer
                 camera.Deposit(density, layer, x, y, z);
             }
         });
-        density.Finish(pixels, shot.Gain * width * height / count);
+        density.Finish(pixels, gain * width * height / count);
     }
 
     private void Section(double t, byte[] pixels)

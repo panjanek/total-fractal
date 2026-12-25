@@ -3,8 +3,8 @@
   "name": "Three Flights",
   "width": 1920, "height": 1080, "frames": 120, "poster": 88, "fps": 30,
   "table": {"halfLength": 1.08},
-  "sampling": {"points": 10000000},
-  "plot": {"type":"surface","study":"three-flights","palette":"bronze","gain":1.17,"blur":0.2},
+  "sampling": {"points": 30000000},
+  "plot": {"type":"surface","study":"three-flights","palette":"bronze","gain":1.17,"splatSigma":1.2},
   "camera": {"yaw": -125, "pitch": -22, "zoom": 0.72},
   "motion": "ease", "ease": 0.9,
   "to": {
