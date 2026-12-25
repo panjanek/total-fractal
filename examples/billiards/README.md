@@ -136,7 +136,11 @@ The wall axis is centred at `center`. Use `zoom` and `to.portraitZoom` to change
 Use `--check` to validate, `--save-recipe PATH` to save effective settings, and
 `--profile` to report average render time excluding encoding. `--workers` limits
 parallel computation. Surface and portrait plots use bilinear deposits, separable
-blur (`plot.blur` in [0,0.5]) and logarithmic brightness. The density renderer reuses
+blur (`plot.blur` in [0,0.5]) and logarithmic brightness. Set `plot.splatSigma`
+to a Gaussian standard deviation in pixels (0.25–3) to replace the three-tap
+blur. The normalised filter acts on linear density before colour mapping.
+Try 1.0–1.2 pixels for fine-grained surfaces. Maps use their own supersampling.
+The density renderer reuses
 a bounded number of float buffers and combines them in fixed order. Higher
 `--points` reduces grain. Maps use `--ss N` for N × N subpixels. Palettes are
 `ultra`, `moon`, `bronze`, `tulip`, `night`, `dusk`, `opal`, `copper`, `prism`, `sunrise` and `laguna`. For projected density,

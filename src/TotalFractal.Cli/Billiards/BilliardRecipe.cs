@@ -18,6 +18,7 @@ internal sealed record PlotSpec
     public string Palette { get; set; } = "ultra";
     public double Gain { get; set; } = 1;
     public double Blur { get; init; } = .19;
+    public double? SplatSigma { get; init; }
 }
 
 internal sealed record ObstacleChange(double? Radius = null, double? RadiusY = null);

@@ -25,6 +25,8 @@ internal sealed class BilliardPlan
         if (!(r.Plot.Gain is > 0 and <= 1e6) || r.To.Gain is <= 0 or > 1e6 ||
             r.Plot.Blur is < 0 or > .5 || r.Sampling.Points is < 1 or > 500_000_000)
             throw new CliException("Invalid gain, blur or point count.");
+        if (r.Plot.SplatSigma is double sigma && (sigma is < .25 or > 3 || r.Plot.Type == "map"))
+            throw new CliException("Use splatSigma in [0.25,3] for surfaces or portraits.");
         r.Table.Validate();
         if (r.To.Table?.Obstacles is { } changes &&
             (changes.Length != r.Table.Obstacles.Length || changes.Any(o => o == null)))
@@ -143,7 +145,9 @@ internal sealed class BilliardPlan
         else portrait.Expose(index, buffer, DrawFrame);
     }
 
-    private void DrawFrame(int index, byte[] buffer)
+    private void DrawFrame(int index, byte[] buffer) => DrawFrame(index, buffer, null);
+
+    internal void DrawFrame(int index, byte[] buffer, BilliardCamera? view)
     {
         double t = Time(index);
         var geometry = Geometry(t);
@@ -156,7 +160,7 @@ internal sealed class BilliardPlan
         }
         density ??= new BilliardDensity(recipe, parallel, palette);
         if (portrait != null) portrait.Accumulate(density, table, geometry, t, boundary);
-        else DrawSurface(table, new BilliardCamera(recipe, t));
+        else DrawSurface(table, view ?? new BilliardCamera(recipe, t));
         density.Finish(buffer, gain * recipe.Width * recipe.Height / recipe.Sampling.Points);
     }
 

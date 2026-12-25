@@ -46,6 +46,7 @@ internal sealed class BilliardDensity
     private readonly ParallelOptions parallel;
     private readonly int[] palette;
     private readonly float blur;
+    private readonly float[]? kernel;
     public int Height { get; }
 
     public BilliardDensity(BilliardRecipe recipe, ParallelOptions parallel, int[] palette)
@@ -55,11 +56,20 @@ internal sealed class BilliardDensity
         this.parallel = parallel;
         this.palette = palette;
         blur = (float)recipe.Plot.Blur;
+        // Convolving linear density gives each point the same Gaussian footprint
+        // without evaluating the kernel millions of times in Deposit.
+        if (recipe.Plot.SplatSigma is double sigma)
+        {
+            int radius = (int)Ceiling(3 * sigma);
+            var weights = Enumerable.Range(0, radius + 1).Select(i => Exp(-.5 * i * i / (sigma * sigma))).ToArray();
+            double norm = 2 * weights.Sum() - 1;
+            kernel = weights.Select(v => (float)(v / norm)).ToArray();
+        }
         int pixels = width * Height;
         // Bound accumulation scratch space even at 4K. Reuse it across frames.
         int count = Clamp(96_000_000 / pixels - 1, 1, 12);
         layers = Enumerable.Range(0, count).Select(_ => new float[pixels]).ToArray();
-        filtered = blur == 0 ? layers[0] : new float[pixels];
+        filtered = blur == 0 && kernel == null ? layers[0] : new float[pixels];
     }
 
     public void Accumulate(Action<int, int, float[]> draw)
@@ -83,6 +93,23 @@ internal sealed class BilliardDensity
         layer[k + width + 1] += w * fx * fy;
     }
 
+    // Clamp only at the two image boundaries. Keep the inner loop branch-free elsewhere.
+    private static float Smooth(float[] input, int i, int stride, int pos, int size, float[] weights)
+    {
+        float value = input[i] * weights[0];
+        if (pos >= weights.Length - 1 && pos <= size - weights.Length)
+        {
+            for (int j = 1; j < weights.Length; j++)
+                value += weights[j] * (input[i - j * stride] + input[i + j * stride]);
+        }
+        else
+        {
+            for (int j = 1; j < weights.Length; j++)
+                value += weights[j] * (input[i - Min(j, pos) * stride] + input[i + Min(j, size - pos - 1) * stride]);
+        }
+        return value;
+    }
+
     public void Finish(byte[] pixels, double exposure)
     {
         float[] sums = layers[0];
@@ -91,6 +118,12 @@ internal sealed class BilliardDensity
             int start = row * width, end = start + width;
             for (int i = 1; i < layers.Length; i++)
                 for (int k = start; k < end; k++) sums[k] += layers[i][k];
+            if (kernel != null)
+            {
+                for (int k = start; k < end; k++)
+                    filtered[k] = Smooth(sums, k, 1, k - start, width, kernel);
+                return;
+            }
             if (blur == 0) return;
             for (int k = start + 1; k < end - 1; k++)
                 filtered[k] = sums[k] * (1 - 2 * blur) + blur * (sums[k - 1] + sums[k + 1]);
@@ -101,7 +134,8 @@ internal sealed class BilliardDensity
             for (int k = row * width; k < (row + 1) * width; k++)
             {
                 double d = filtered[k];
-                if (blur > 0 && row > 0 && row < Height - 1)
+                if (kernel != null) d = Smooth(filtered, k, width, row, Height, kernel);
+                else if (blur > 0 && row > 0 && row < Height - 1)
                     d += blur * (filtered[k - width] + filtered[k + width] - 2 * d);
                 double z = .232 * Log(1 + d * exposure);
                 int rgb = palette[(int)(8191 * Clamp(z, 0, 1))];

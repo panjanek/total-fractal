@@ -122,6 +122,23 @@ class Billiards(unittest.TestCase):
                 images.append(rgb.tobytes())
         self.assertEqual(len(set(images)), 5)
 
+    def test_gaussian_splats(self):
+        recipe = json.loads((RECIPES / "three-flights.billiard.json").read_text())
+        spec = self.work / 'splats.json'
+        recipe['plot']['splatSigma'] = 1.2
+        spec.write_text(json.dumps(recipe))
+        args = ['--width', '160', '--height', '90', '--frame', '0', '--points', '45000']
+        images = []
+        for source, workers in [('three-flights', 1), ('splats.json', 1), ('splats.json', 4)]:
+            self.cli(source, *args, '--workers', str(workers), '--out', 'cloud.png')
+            with Image.open(self.work / 'cloud.png') as im:
+                images.append(im.convert('RGB').tobytes())
+        self.assertNotEqual(images[0], images[1])
+        self.assertEqual(images[1], images[2])
+        for sigma in (0, 3.01):
+            self.invalid({'plot': dict(recipe['plot'], splatSigma=sigma)}, 'three-flights')
+        self.invalid({'plot': {'type': 'map', 'study': 'timed-position', 'splatSigma': 1}}, 'pinwheel')
+
     def test_surface(self):
         args = ['--width', '240', '--height', '136', '--points', '50173', '--frames', '3']
         self.cli('lantern', *args, '--save-recipe', 'take.json')
