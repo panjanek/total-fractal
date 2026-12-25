@@ -38,14 +38,29 @@ return FrameOutput.Write(job, shot.Frames, 30, shot.Name, (index, pixels, _) => 
 
 internal sealed record Shot(string Id, string Name, string Kind, int Poster, string? Source = null, int Seconds = 8,
     int Start = 0, double A = 0, double B = 1, double Yaw = 0, double Turn = 0, double Pitch = 0,
-    double Zoom = 1, double Gain = 1, string Palette = "moon", int Ss = 1)
+    double Zoom = 1, double Gain = 1, string Palette = "moon", int Ss = 1,
+    int HoldStart = 0, int HoldEnd = 0)
 {
     public int Frames => Seconds * 30;
     public bool IsSection => Id.StartsWith("citadel", StringComparison.Ordinal);
 
     public static double Ease(double t, double amount) => t - amount * Sin(Tau * t) / Tau;
 
-    public double Fraction(double t) => A + (B - A) * (IsSection ? t : Ease(t, .74));
+    // Only the shape eases to rest. The camera and illustration keep moving on their own clocks.
+    public double Fraction(double t)
+    {
+        if (HoldStart + HoldEnd == 0) return A + (B - A) * (IsSection ? t : Ease(t, .74));
+        double span = Frames - 1 - HoldStart - HoldEnd;
+        if (span <= 0) throw new ArgumentException("Holds leave no room for motion.");
+        double u = Clamp((t * (Frames - 1) - HoldStart) / span, 0, 1);
+        if (u == 0) return A;
+        if (u == 1) return B;
+        // A cubic approach stretches the final few percent of the transition.
+        double eased = HoldEnd > 0
+            ? 1 - Pow(1 - u, 3) * (1 + 2.55 * u)
+            : u * u * (3 - 2 * u);
+        return A + (B - A) * eased;
+    }
 
     public Arena Table(double t)
     {

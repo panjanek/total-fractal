@@ -1,0 +1,5 @@
+[
+  {"id":"two-flights","name":"Two Flights","mode":"length","dimensions":2,"seconds":24,"half":1.08,"start":0.1636447,"tangent":-0.41033912,"points":1600000},
+  {"id":"three-flights","name":"Three Flights","mode":"length","dimensions":3,"seconds":28,"half":1.08,"start":0.1636447,"tangent":-0.41033912,"points":1600000},
+  {"id":"staircase","name":"Along the Wall","mode":"position","dimensions":3,"seconds":28,"half":1.08,"start":0.47925,"tangent":0.4519898,"points":1600000}
+]

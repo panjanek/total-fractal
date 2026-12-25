@@ -48,7 +48,7 @@ def compare_citadel(previous):
 
 
 def verify(music):
-    film = GALLERY / "billiards-draft-01.mp4"
+    film = GALLERY / "billiards-draft-02.mp4"
     total = sum(map(frames, SHOTS))
     check_video(film, total)
     v, a = stream(film)
@@ -80,7 +80,9 @@ def verify(music):
         delta = np.abs(first.astype("f") - y[start:start+FPS]).mean((1, 2))
         if delta.max() > (1 if shot is SHOTS[-1] else 0):
             raise ValueError(f"Unexpected frames at {name}, worst difference {delta.max():.4f}")
-        sample = y[start+shot["poster"], 108:129, 201:234]
+        sample = y[start+shot["poster"], 103:129, 192:234]
+        if y[start+shot["poster"], 121:128, 9:102].max() < 100:
+            raise ValueError(f"Unreadable subtitle in {name}")
         if sample.max() < 42:
             raise ValueError(f"Missing lower-right diagram in {name}")
     print(f"Checked {len(SHOTS)} cuts and {total} frames including diagrams and fade")

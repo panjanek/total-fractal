@@ -41,7 +41,7 @@ def assemble(music):
             # Let the sphere dissolve with the recording's natural reverb tail.
             end = WORK / "end.mp4"
             sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-an", "-vf",
-                    "fade=out:st=1:d=2.95", *ENCODER, "-crf", "13", end], check=True)
+                    "fade=out:st=3.10:d=0.85", *ENCODER, "-crf", "13", end], check=True)
             check_video(end, n)
             path = end
         parts.append("file '" + path.relative_to(WORK).as_posix() + "'")
@@ -49,7 +49,7 @@ def assemble(music):
     playlist.write_text("ffconcat version 1.0\n" + "\n".join(parts) + "\n", encoding="utf-8")
     (GALLERY / "timings.txt").write_text("\n".join(markers) + "\n", encoding="utf-8")
     # H.264 edits on keyframes keep the gallery quality through the final mux.
-    out = GALLERY / "billiards-draft-01.mp4"
+    out = GALLERY / "billiards-draft-02.mp4"
     temp = WORK / "draft.tmp.mp4"
     sp.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "1", "-i", playlist,
             "-i", music, "-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "-1",

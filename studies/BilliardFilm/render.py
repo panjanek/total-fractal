@@ -5,14 +5,15 @@ import json
 from pathlib import Path
 import subprocess as sp
 
-from inset import SIZE, MARGIN, diagram
+from inset import SIZE, MARGIN, caption, diagram
+from tracer import trace
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 EXE = HERE / "bin/Release/net8.0-windows/BilliardFilm.exe"
 CUT = HERE / "recipes/cut.json"
 SHOTS = json.loads(CUT.read_text(encoding="utf-8-sig"))
-WORK = REPO / "runs/billiard-film"
+WORK = REPO / "runs/billiard-film-02"
 GALLERY = WORK / "gallery"
 FPS = 30
 ENCODER = ["-c:v", "libx264", "-preset", "medium", "-threads", "6",
@@ -53,14 +54,16 @@ def composite(shot, original, start, out, tables):
         raise ValueError(f"Unexpected source dimensions, rate or duration in {original}")
     tmp = out.with_suffix(".tmp.mp4")
     x, y = MARGIN
+    label = WORK / (shot["id"] + "-subtitle.png")
+    caption(shot["caption"], label)
     command = ["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start / FPS), "-threads", "4", "-i", original,
                "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", f"{SIZE[0]}x{SIZE[1]}",
-               "-framerate", str(FPS), "-i", "-", "-filter_complex",
-               f"[0:v][1:v]overlay=W-w-{x}:H-h-{y}:shortest=1", "-an", "-frames:v", str(n),
+               "-framerate", str(FPS), "-i", "-", "-i", label, "-filter_complex",
+               f"[0:v][1:v]overlay=W-w-{x}:H-h-{y}:shortest=1[inset];[inset][2:v]overlay=54:H-h-46", "-an", "-frames:v", str(n),
                *ENCODER, "-crf", "14", tmp]
     with sp.Popen(command, stdin=sp.PIPE) as process:
-        for i in range(n):
-            process.stdin.write(diagram(shot, tables[i]).tobytes())
+        for table, trail in zip(tables, trace(tables, shot["seed"]), strict=True):
+            process.stdin.write(diagram(shot, table, trail).tobytes())
         process.stdin.close()
         if process.wait():
             raise RuntimeError(f"Failed to composite {out}")

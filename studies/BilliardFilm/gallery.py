@@ -31,7 +31,7 @@ NOTES = {
     "citadel": ("Central section", "Each crossing of the dashed centre line gives a position and horizontal velocity. A slow sweep and a nine-frame exposure bring out the islands."),
     "square-orchid-return": ("Moving circle · 56%", "The circle returns from the opposite corner. A later camera angle reveals how the three-impact averages fold together."),
     "square-nautilus-return": ("Moving circle · 56%", "A second pass follows the final rebounds as the obstacle travels back towards the centre."),
-    "citadel-return": ("Central section", "The table approaches an ellipse. The slow sweep resumes where the first Citadel left off, revealing the central islands."),
+    "citadel-return": ("Central section", "The table becomes an ellipse. The slow sweep resumes where the first Citadel left off, revealing the central islands."),
     "glass-marble-end": ("Rounded walls", "A closer view of the last turn from square to circle. The film fades out here. The individual clip keeps its full brightness.")
 }
 
@@ -82,12 +82,29 @@ def sheet(data, name, selection, cols=3):
     sheet.save(GALLERY / name, quality=93, subsampling=0)
 
 
+def settled():
+    # Film times inside the full-brightness holds.
+    panel = Image.new("RGB", (1488, 334), "#0c1017")
+    pen = ImageDraw.Draw(panel)
+    font = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 20)
+    for i, (name, time) in enumerate([("Glass Marble", 103.5), ("Pearl", 127.5), ("Citadel", 159.5)]):
+        raw = sp.check_output(["ffmpeg", "-v", "error", "-ss", str(time),
+                               "-i", GALLERY / "billiards-draft-02.mp4", "-frames:v", "1",
+                               "-c:v", "png", "-f", "image2pipe", "-"])
+        x = 12 + i*492
+        with Image.open(io.BytesIO(raw)) as im:
+            panel.paste(im.resize((480, 270), Image.Resampling.LANCZOS), (x, 12))
+        pen.text((x+4, 292), f"{int(time//60)}:{int(time%60):02}    {name}", fill="#bff7ed", font=font)
+    panel.save(GALLERY / "settled.jpg", quality=94, subsampling=0)
+
+
 def build():
     data = list(rows())
     for shot in SHOTS:
         poster(shot)
+    settled()
     sheet(data, "all-studies.jpg", [None, *range(17)])
-    sheet(data, "highlights.jpg", [0, 8, 14, 10, 13, 16])
+    sheet(data, "highlights.jpg", [0, 8, 14, 12, 15, 19])
     page = (HERE / "gallery.html").read_text(encoding="utf-8-sig")
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     (GALLERY / "index.html").write_text(page.replace("/* CUT */[]", payload), encoding="utf-8")
