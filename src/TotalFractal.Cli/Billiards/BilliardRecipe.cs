@@ -9,6 +9,7 @@ internal sealed record SamplingSpec
     public string Boundary { get; init; } = "outer";
     public int? Obstacle { get; init; }
     public int Seed { get; init; }
+    public string Pattern { get; init; } = "r2";
 }
 
 internal sealed record PlotSpec

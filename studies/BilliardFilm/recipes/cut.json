@@ -8,9 +8,10 @@
     "seed": 33,
     "caption": "Two horizontal positions and the tangential velocity between them",
     "seconds": 16,
-    "splatSigma": 0.94,
-    "points": 9500000,
-    "uhdScale": 2
+    "splatSigma": 1.08,
+    "points": 32000000,
+    "uhdScale": 2,
+    "pattern": "stratified"
   },
   {
     "id": "orchid",
@@ -21,7 +22,7 @@
     "seed": 39,
     "caption": "Mean position and tangential velocity over three impacts",
     "grade": "prism",
-    "points": 12096000,
+    "points": 16400000,
     "seconds": 16,
     "flight": [
       {
@@ -336,12 +337,14 @@
       }
     ],
     "endGain": 3.45,
-    "deepPoints": 24192000,
+    "deepPoints": 30800000,
     "rampFrom": 0.45,
     "rampTo": 0.73,
-    "splatSigma": 1.03,
+    "splatSigma": 1.13,
     "uhdScale": 2,
-    "uhdDeepScale": 4
+    "uhdDeepScale": 4,
+    "pattern": "stratified",
+    "guideNear": 0.62
   },
   {
     "id": "crossing",
@@ -352,14 +355,16 @@
     "seed": 51,
     "caption": "Angular momentum and the sum and difference of two flight lengths",
     "grade": "copper",
-    "points": 14112000,
+    "points": 15800000,
     "seconds": 16,
-    "deepPoints": 28224000,
+    "deepPoints": 30000000,
     "rampFrom": 0.14,
     "rampTo": 0.46,
     "splatSigma": 1.12,
     "uhdScale": 2,
-    "uhdDeepScale": 4
+    "uhdDeepScale": 4,
+    "pattern": "stratified",
+    "guideNear": 0.62
   },
   {
     "id": "nautilus",
@@ -370,13 +375,15 @@
     "seed": 25,
     "caption": "One flight’s displacement and the tangential velocity one bounce later",
     "grade": "opal",
-    "points": 13512000,
-    "deepPoints": 27024000,
+    "points": 15800000,
+    "deepPoints": 30500000,
     "rampFrom": 0.25,
     "rampTo": 0.7,
-    "splatSigma": 1.02,
+    "splatSigma": 1.1,
     "uhdScale": 2,
-    "uhdDeepScale": 4
+    "uhdDeepScale": 4,
+    "pattern": "stratified",
+    "guideNear": 0.62
   },
   {
     "id": "pearl",
@@ -413,9 +420,10 @@
     "poster": 52,
     "seed": 57,
     "caption": "Mean position and tangential velocity over three impacts",
-    "splatSigma": 0.96,
-    "points": 10000000,
-    "uhdScale": 2
+    "splatSigma": 1.02,
+    "points": 16000000,
+    "uhdScale": 2,
+    "pattern": "stratified"
   },
   {
     "id": "square-nautilus",
@@ -427,7 +435,7 @@
     "seed": 64,
     "caption": "One flight’s displacement and the tangential velocity one bounce later",
     "splatSigma": 1.1,
-    "points": 11000000,
+    "points": 15800000,
     "deepPoints": 32000000,
     "rampFrom": 0.14,
     "rampTo": 0.69,
@@ -435,11 +443,13 @@
     "uhdDeepScale": 4,
     "dolly": {
       "from": 0.08,
-      "to": 0.82,
+      "to": 0.695,
       "retreat": false,
       "focal": 1.18,
       "insideGain": 1.65
-    }
+    },
+    "pattern": "stratified",
+    "guideNear": 0.62
   },
   {
     "id": "turning-star",
@@ -457,9 +467,10 @@
     "holdEnd": 30,
     "seed": 100,
     "caption": "Displacement across two flights and tangential velocity at the middle bounce",
-    "splatSigma": 0.95,
-    "points": 8100000,
-    "uhdScale": 3
+    "splatSigma": 1.05,
+    "points": 18100000,
+    "uhdScale": 3,
+    "pattern": "stratified"
   },
   {
     "id": "pinwheel",
@@ -504,7 +515,7 @@
     "caption": "One flight’s displacement and the tangential velocity one bounce later",
     "points": 30000000,
     "splatSigma": 1.06,
-    "deepPoints": 10200000,
+    "deepPoints": 15200000,
     "rampFrom": 0.12,
     "rampTo": 0.5,
     "uhdScale": 4,
@@ -515,6 +526,13 @@
       "retreat": true,
       "focal": 1.26,
       "insideGain": 2.2
-    }
+    },
+    "pattern": "stratified",
+    "guideNear": 0.62,
+    "captionUntil": 4,
+    "guideFade": [
+      6.1,
+      6.9
+    ]
   }
 ]

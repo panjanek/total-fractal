@@ -10,7 +10,7 @@ def smoke():
     from render import GALLERY, SHOTS, FPS, FILM, FADE, WORK, composite, frames, opening, outlines, source
     from edit import check_video
 
-    if FPS != 60 or WORK.name != "billiard-film-05-smoke":
+    if FPS != 60 or WORK.name != "billiard-film-09-smoke":
         raise RuntimeError("Run native checks in the isolated smoke directory")
     assert sum(map(frames, FILM)) + FADE*FPS == 9840
     GALLERY.mkdir(parents=True, exist_ok=True)
@@ -21,7 +21,7 @@ def smoke():
     opening(probe=6)
     check_video(GALLERY/"opening.mp4", 12)
     cases = [("doublet", 90), ("orchid", 354), ("square-nautilus", 405),
-             ("glass-marble-end", 0), ("glass-marble-end", 240)]
+             ("glass-marble-end", 0), ("glass-marble-end", 240), ("glass-marble-end", 421)]
     for name, first in cases:
         shot = next(s for s in SHOTS if s["id"] == name)
         out = GALLERY/f"{name}-{first}.mp4"
@@ -39,7 +39,7 @@ def main():
     mode.add_argument("--uhd", action="store_true", help="Render the complete 3840 × 2160 master at 60 fps")
     mode.add_argument("--test-uhd", action="store_true", help="Short 4K60 checks in a separate directory")
     parser.add_argument("--music", type=Path, help="Local 164-second Interstellar Mood recording")
-    parser.add_argument("--previous", type=Path, help="Draft 04 opening.mp4 for a 1080p comparison")
+    parser.add_argument("--previous", type=Path, help="Draft 05 doublet.mp4 for a 1080p comparison")
     parser.add_argument("--keep", action="store_true", help="Keep already composited clips with unchanged inputs")
     parser.add_argument("--reuse-raw", action="store_true", help="Reuse matching clean masters")
     args = parser.parse_args()
@@ -51,11 +51,11 @@ def main():
     if not args.music or not args.music.is_file():
         parser.error("Provide the soundtrack with --music")
     if args.previous and (args.uhd or not args.previous.is_file()):
-        parser.error("Use --previous with a 1080p opening for a draft only")
+        parser.error("Use --previous with a 1080p Doublet clip for a draft only")
     from render import render, GALLERY
     from edit import assemble
     from gallery import build
-    from grain import compare, motion
+    from sampling import compare, motion
     from verify import verify
 
     render(keep=args.keep, reuse_raw=args.reuse_raw)
@@ -63,6 +63,9 @@ def main():
     compare()
     if args.previous:
         motion(args.previous)
+    if not args.uhd:
+        import sys
+        sp.run([sys.executable, Path(__file__).resolve().parents[1] / "BilliardIntro/starting_gaps.py"], check=True)
     build()
     verify(args.music)
     print(GALLERY / "index.html")

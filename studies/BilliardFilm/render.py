@@ -22,11 +22,11 @@ if PROFILE not in ("draft", "uhd", "smoke"):
     raise ValueError(f"Unknown film profile {PROFILE}")
 SCALE = 1 if PROFILE == "draft" else 2
 WIDTH, HEIGHT, FPS = 1920*SCALE, 1080*SCALE, 30*SCALE
-WORK = REPO / "runs" / ("billiard-film-05" + ("" if SCALE == 1 else "-" + PROFILE))
+WORK = REPO / "runs" / ("billiard-film-09" + ("" if SCALE == 1 else "-" + PROFILE))
 GALLERY = WORK / "gallery"
 OPENING = {"id":"opening", "name":"Three Flights", "seconds":40, "poster":755}
 FILM = [OPENING, *SHOTS]
-DRAFT = "billiards-draft-05.mp4" if SCALE == 1 else "billiards-05-4k60.mp4"
+DRAFT = "billiards-draft-09.mp4" if SCALE == 1 else "billiards-09-4k60.mp4"
 FADE = 4
 ENCODER = ["-c:v", "libx264", "-preset", "medium", "-threads", "6",
            "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
@@ -56,6 +56,38 @@ def source(shot, reuse=False, start=0, length=None):
     return out
 
 
+def guide_levels(shot, frame):
+    """Match the guide to the camera and keep the path geometry on its own clock."""
+    def ramp(x, low, high):
+        u = max(0., min(1., (x-low)/(high-low)))
+        return u*u*(3-2*u)
+
+    level, opacity = 1., 1.
+    if "guideNear" in shot:
+        t = frame / (frames(shot)-1)
+        if "dolly" in shot:
+            move = shot["dolly"]
+            near = ramp(t, move["from"], move["to"])
+            if move["retreat"]:
+                near = 1-near
+        else:
+            near = ramp(t, shot["rampFrom"], shot["rampTo"])
+        level = 1 - (1-shot["guideNear"])*near
+    if "guideFade" in shot:
+        opacity = 1-ramp(frame/FPS, *shot["guideFade"])
+    return level, opacity
+
+
+def guide_frame(shot, table, trail, frame):
+    image = diagram(shot, table, trail, SCALE)
+    level, opacity = guide_levels(shot, frame)
+    if level != 1 or opacity != 1:
+        rgb = [round(x*level) for x in range(256)]
+        alpha = [round(x*opacity) for x in range(256)]
+        image = image.point(rgb*3 + alpha)
+    return image.tobytes()
+
+
 def composite(shot, original, out, tables, start=0, length=None):
     """For a short probe, advance the guide and title clocks to the same shot time as its master."""
     info = json.loads(sp.check_output(["ffprobe", "-loglevel", "error", "-select_streams", "v:0",
@@ -70,8 +102,9 @@ def composite(shot, original, out, tables, start=0, length=None):
     label = WORK / (shot["id"] + "-subtitle.png")
     caption(shot["caption"], label, SCALE)
     fade = ""
-    if frames(shot) > 8*FPS:
-        fade = f",setpts=PTS+{start}/{FPS}/TB,fade=t=out:st=5:d=0.65:alpha=1,setpts=PTS-STARTPTS"
+    until = shot.get("captionUntil", 5 if frames(shot) > 8*FPS else None)
+    if until is not None:
+        fade = f",setpts=PTS+{start}/{FPS}/TB,fade=t=out:st={until}:d=0.65:alpha=1,setpts=PTS-STARTPTS"
     command = ["ffmpeg", "-y", "-loglevel", "error", "-threads", "4", "-i", original,
                "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", f"{w}x{h}",
                "-framerate", str(FPS), "-i", "-", "-loop", "1", "-framerate", str(FPS), "-i", label, "-filter_complex",
@@ -83,8 +116,8 @@ def composite(shot, original, out, tables, start=0, length=None):
     for _ in range(start):
         next(trails)
     with sp.Popen(command, stdin=sp.PIPE) as process:
-        for table, trail in zip(tables[start:], trails, strict=True):
-            process.stdin.write(diagram(shot, table, trail, SCALE).tobytes())
+        for i, (table, trail) in enumerate(zip(tables[start:], trails, strict=True), start):
+            process.stdin.write(guide_frame(shot, table, trail, i))
         process.stdin.close()
         if process.wait():
             raise RuntimeError(f"Failed to composite {out}")

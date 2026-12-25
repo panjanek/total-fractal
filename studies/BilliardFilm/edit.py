@@ -38,15 +38,11 @@ def assemble(music):
         markers.append(f"{seconds//60}:{seconds%60:02} {shot['name']}")
         start += n
         if shot is FILM[-1]:
-            # Fade the annotations before the last downbeat. Only the sphere remains
-            # during the four seconds of reverb following the final eight-second take.
+            # The composited coda already ends on an unobstructed sphere.
             end = WORK / "end.mp4"
-            bare = WORK / "raw" / path.name
-            stop = n/FPS
-            dissolve = (f"[0:v][1:v]blend=all_expr='A+(B-A)*clip((T-{stop-.75})/.70,0,1)',"
-                        f"tpad=stop_mode=clone:stop={FADE*FPS},fade=out:st={stop}:d={FADE-.1}")
-            sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-i", bare,
-                    "-an", "-filter_complex", dissolve, *ENCODER, "-crf", "13", end], check=True)
+            dissolve = f"tpad=stop_mode=clone:stop={FADE*FPS},fade=out:st={n/FPS}:d={FADE-.1}"
+            sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path,
+                    "-an", "-vf", dissolve, *ENCODER, "-crf", "13", end], check=True)
             start += FADE*FPS
             check_video(end, n+FADE*FPS)
             path = end

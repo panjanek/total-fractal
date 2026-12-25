@@ -129,12 +129,9 @@ class Scene:
             end = dist if i == head else distance[i+1]
             p = self.centre + pts[i]*self.scale
             q = ball if i == head else self.centre + pts[i+1]*self.scale
-            for j in range(54):
-                weight = max(0, 1-(dist-mix(distance[i], end, (j+.5)/54))/reach)
-                s.line([mix(p, q, j/54), mix(p, q, (j+1)/54)], color, 2+2*weight,
-                       alpha*.78*weight**1.5)
+            weight = 1-(dist-end)/reach
+            s.trail_segment(p, q, color, 1-(dist-distance[i])/reach, weight, alpha*.78)
             if i < head:
-                weight = max(0, 1-(dist-end)/reach)
                 s.circle(q, 4.5, WHITE, weight*alpha)
         return ball
 

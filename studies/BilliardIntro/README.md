@@ -1,6 +1,8 @@
 # From bounce to point
 
-The [scored edit](film.py) opens on two launches differing by 0.01°. It follows one into the measurements and hands off to the moving surface at 36 seconds. See [the film instructions](../BilliardFilm/README.md) to render this version and the native 4K trial.
+The [scored edit](film.py) starts both rays on the same flat wall at the same instant, with identical velocities. The initial gap is 0.01% of the stadium width. They reach different points on the curved end and reflect in different directions. The camera follows the cyan ball into the measurements and hands off to the moving surface at 36 seconds. See [the film instructions](../BilliardFilm/README.md) to render this version and the native 4K trial.
+
+Run `python studies/BilliardIntro/starting_gaps.py` for the four synchronized trials. Add `--check` to test the launches and print separation times without encoding. The gap is measured between centres, and the two trajectories are independent.
 
 ## Original alternatives
 

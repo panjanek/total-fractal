@@ -25,9 +25,19 @@ def orbit(a, start, tangent, count):
     nx, ny = x - min(a, max(-a, x)), y
     normal = -sqrt(1-tangent*tangent)
     u, v = normal*nx - tangent*ny, normal*ny + tangent*nx
+    points = trace(a, (x, y), (u, v), count)
+    points[0, 2] = start
+    points[0, 4] = tangent
+    return points
+
+
+def trace(a, position, velocity, count):
+    """Trace a unit velocity from any point. Only impacts have wall coordinates."""
+    x, y = map(float, position)
+    u, v = map(float, velocity)
     length = tau + 4*a
     points = np.empty((count, 5))
-    points[0] = x, y, start, 0, tangent
+    points[0] = x, y, np.nan, 0, np.nan
     for i in range(1, count):
         side = 1 if v > 0 else -1
         t = (side-y)/v if v else float('inf')

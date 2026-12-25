@@ -89,6 +89,15 @@ def verify(music):
         sample = y[start+shot["poster"]*FPS//30, 103:129, 192:234]
         if y[start+2*FPS, 121:128, 9:102].max() < 100:
             raise ValueError(f"Unreadable subtitle in {name}")
+        if "guideFade" in shot:
+            # At seven seconds the sphere should be free of both overlays.
+            raw = pictures(GALLERY.parent / "raw" / clip.name, "-ss", "5", "-t", "3")
+            difference = np.abs(raw.astype("f") - y[start+5*FPS:start+8*FPS])
+            if difference[:FPS, 120:128, 7:178].mean() > 2:
+                raise ValueError(f"Check the caption fade in {name}")
+            diff = difference[2*FPS:].mean(axis=0)
+            if diff[103:129, 192:234].mean() > 2 or diff[120:128, 7:178].mean() > 2:
+                raise ValueError(f"Check the coda overlays in {name}")
         if frames(shot) > 8*FPS:
             # At seven seconds the text region should match the clean master.
             bare = pictures(GALLERY.parent / "raw" / clip.name, "-ss", "7", "-t", "1")

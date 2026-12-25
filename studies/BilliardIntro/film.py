@@ -1,21 +1,21 @@
 """40-second Three Flights opener for the scored billiards edit."""
 
 from pathlib import Path
-from math import asin, cos, expm1, pi, radians, sin, tau
+from math import cos, expm1, pi, radians, sin, tau
 import json
 import subprocess as sp
 
 import numpy as np
 from PIL import Image
 
-from orbit import orbit
+from orbit import orbit, trace
 from drawing import AXES, WHITE, MUTED, GOLD, ease, mix
 from render import Scene, FPS, HERE, WORK, SHOTS, SKIP, START, SLOT, vec, norm
 
-CUT = HERE.parents[1] / "runs/billiard-film-05"
+CUT = HERE.parents[1] / "runs/billiard-film-09"
 STRETCH = json.loads((HERE.parent/"BilliardFilm/recipes/stretch.billiard.json").read_text(encoding="utf-8-sig"))
 LEAD = 8
-ANGLE = .01
+OFFSET_WIDTH = .0001
 FIRST_FLIGHT = LEAD + 8.5
 SAMPLE = 2.75
 FIRST = FIRST_FLIGHT + 3*SAMPLE
@@ -50,17 +50,25 @@ class Opening(Scene):
         launch[0, 3] = 0
         self.lead = launch
         self.lead_distance = np.cumsum(launch[:, 3])
-        tangent = sin(asin(-back[-1, 4]) + radians(ANGLE))
-        self.other = orbit(self.a, back[-1, 2], tangent, 80)
-        self.other_distance = np.cumsum(self.other[:, 3])
+
+        # Both rays leave the same flat wall at time zero with one shared
+        # outgoing velocity. The second starting point is just to the right.
+        self.velocity = (launch[1, :2]-launch[0, :2])/launch[1, 3]
+        self.other, self.other_distance = self.companion(OFFSET_WIDTH)
+
+    def companion(self, gap):
+        shifted = self.lead[0, :2] + vec(self.width*gap, 0)
+        if abs(shifted[0]) > self.a or shifted[1] != -1:
+            raise ValueError("Both launches must be on the lower straight wall")
+        other = trace(self.a, shifted, self.velocity, 80)
+        return other, np.cumsum(other[:, 3])
 
     def trails(self, alpha):
         if self.time >= FIRST_FLIGHT:
             return super().trails(alpha)
         d = self.lead_distance[-1]*self.time/FIRST_FLIGHT
         head = self.trail(self.lead, self.lead_distance, d, '#61cafa', alpha)
-        # Reveal the second path as the launch-angle caption arrives.
-        opacity = ease((self.time-3.1)/.8)*ease((14.95-self.time)/.95)
+        opacity = ease((14.95-self.time)/.95)
         if opacity > .001:
             other = self.trail(self.other, self.other_distance, d, GOLD, opacity)
             self.s.glow(other, 50, GOLD, .66*opacity)
@@ -191,9 +199,9 @@ class Opening(Scene):
             self.s.text((960,y), text, size, color, opacity)
 
         title("This shape is called a Bunimovich stadium.", -.3, 15.60)
-        title("The ball bounces in a seemingly random pattern.", .05, 3.55, 982, 46)
-        title(f"Two balls. Launch angles just {ANGLE}° apart.", 3.55, 8.25, 982, 46, GOLD)
-        title("The same starting point. Two very different paths.", 8.25, 12.30, 982, 46)
+        title("Two balls. Same speed. Same direction.", .05, 3.55, 982, 46)
+        title(f"They start just {100*OFFSET_WIDTH:g}% of the stadium width apart.", 3.55, 7.30, 982, 46, GOLD)
+        title("Curved walls magnify that tiny difference.", 7.30, 12.30, 982, 46)
         title("This is deterministic chaos.", 12.30, 15.60, 982, 48, AXES[0])
         t -= LEAD
         title("The first flight length sets x", 7.70, 11.22)

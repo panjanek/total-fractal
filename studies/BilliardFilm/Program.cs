@@ -51,7 +51,8 @@ internal sealed record Shot(string Id, string Name, string Kind, int Poster, str
     int HoldStart = 0, int HoldEnd = 0, int? Points = null, string? Grade = null,
     CameraKey[]? Flight = null, double? EndGain = null, int Fps = 30, double SampleScale = 1,
     int? DeepPoints = null, double RampFrom = 0, double RampTo = 1,
-    double? SplatSigma = null, Dolly? Dolly = null, double UhdScale = 1, double? UhdDeepScale = null)
+    double? SplatSigma = null, Dolly? Dolly = null, double UhdScale = 1, double? UhdDeepScale = null,
+    string? Pattern = null)
 {
     public int Frames => Seconds * Fps;
     public bool IsSection => Id.StartsWith("citadel", StringComparison.Ordinal);
@@ -204,11 +205,13 @@ internal sealed partial class Renderer
                 };
             }
             recipe = recipe with { Plot = recipe.Plot with { SplatSigma = shot.SplatSigma ?? recipe.Plot.SplatSigma } };
+            if (shot.Pattern != null)
+                recipe = recipe with { Sampling = recipe.Sampling with { Pattern = shot.Pattern } };
             if (shot.Grade != null) recipe.Plot.Palette = shot.Grade;
             if (shot.Points != null) recipe.Sampling.Points = shot.Points.Value;
             initialPoints = recipe.Sampling.Points;
             baseGain = recipe.Plot.Gain;
-            if (shot.Kind != "cap") original = new BilliardPlan(recipe, Environment.ProcessorCount);
+            if (shot.Kind != "cap") original = new BilliardPlan(recipe, Environment.ProcessorCount, BaseCount(initialPoints));
             return;
         }
         recipe = new BilliardRecipe
@@ -222,6 +225,8 @@ internal sealed partial class Renderer
         if (shot.IsSection || shot.Kind != "oval")
             density = new BilliardDensity(recipe, parallel, colors);
     }
+
+    private int BaseCount(int initial) => Min(SampleCount(0, initial), SampleCount(1, initial));
 
     private int SampleCount(double t, int initial)
     {

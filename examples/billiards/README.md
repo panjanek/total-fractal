@@ -73,7 +73,15 @@ without their suffixes. The length of an incoming flight is obtained by reversin
 the launch. Coordinates are normalized to the table dimensions before projection.
 
 `sampling.points` sets the point budget and `sampling.seed` changes the deterministic
-sampling pattern. The default `boundary` is `outer`. Use `all` for the outer wall and
+sampling pattern. For surfaces, `sampling.pattern` selects how wall position
+and tangential speed are paired. The default `r2` uses the original jittered
+low-discrepancy sequence. Use `stratified` for smooth surfaces with visible
+crosshatching. It assigns one independently jittered launch to each equal-area
+cell, including when the count has no convenient factors. `random` uses independent
+uniform launches and can show more grain. All three are repeatable across frames
+and worker counts. Maps and portraits retain their own sampling methods.
+
+The default `boundary` is `outer`. Use `all` for the outer wall and
 obstacles, or `obstacle` with a zero-based `sampling.obstacle` index (default 0).
 The signed tangential velocity p ranges from −1 to 1. The outer wall coordinate s
 runs counterclockwise from the rightmost midpoint and wraps at 1. The combined

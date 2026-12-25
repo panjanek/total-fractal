@@ -12,17 +12,17 @@ from render import HEIGHT, DRAFT, FILM, FPS, GALLERY, HERE, frames
 
 # Short descriptions for the viewer. Keep the edit order in cut.json only.
 NOTES = {
-    "opening": ("Opening · Bunimovich stadium", "Two launches just 0.01° apart quickly diverge. Follow the cyan ball as three flight lengths become one point. At the next bounce, keep the last two and measure one more. Watch the stadium stretch during the final four seconds."),
+    "opening": ("Opening · Bunimovich stadium", "The balls leave the same straight wall at the same speed and angle. Their starting points are just 0.01% of the stadium width apart. Follow the cyan ball as three flight lengths become one point. At each bounce, keep the last two lengths and measure one more."),
     "lantern": ("Stadium", "Two impacts frame a third. The midpoint of the outer pair gives the position, and the middle impact gives the depth."),
     "three-flights": ("Stadium", "Each axis measures the length of one flight between walls. Three consecutive flights make a point."),
     "staircase": ("Stadium", "Follow three successive impacts around the boundary. Their three positions along the perimeter form a staircase."),
     "nautilus": ("Stadium", "One flight draws a displacement vector. The tangential velocity at the following impact gives it depth."),
-    "doublet": ("Twin obstacles", "Two circles expand inside the stadium. The horizontal positions of two impacts flank the tangential velocity at the impact between them."),
+    "doublet": ("Twin obstacles", "Two circles expand inside the stadium. The launch conditions are sampled once per equal-area cell. The horizontal positions of two impacts flank the tangential velocity at the impact between them."),
     "orchid": ("Stadium", "Each petal averages the position and tangential velocity of three successive impacts. Prism colours the overlapping folds. The second half takes the camera between the petals."),
     "kite": ("Stadium", "A flight length sits between two successive tangential velocities as the straight walls grow longer."),
     "crossing": ("Stadium", "Two consecutive flights contribute their combined length and their difference. Angular momentum supplies the third coordinate."),
     "square-orchid": ("Moving circle · 56%", "The circle spans 56% of the square and bounces between its walls. Each point averages three successive impacts."),
-    "square-nautilus": ("Moving circle · 56%", "A flight vector and a later tangential velocity form a shell. The camera flies into the centre as the circle bounces between the walls."),
+    "square-nautilus": ("Moving circle · 56%", "A flight vector and a later tangential velocity form a shell. The camera reaches the centre at 2:05.56, leaving 2.44 seconds to watch the rotating folds from inside."),
     "pinwheel": ("Elliptical caps", "Angular momentum after seven impacts. A turquoise ridge separates the blues. The finest bands fade into indigo as the caps stretch."),
     "box-bloom": ("Rounded obstacle", "An inner square rounds into a circle. Each point averages the position and tangential velocity of three impacts."),
     "glass-marble": ("Rounded walls", "The square table becomes circular. The displacement of one flight and the tangential velocity at the following impact trace a shell."),
@@ -33,7 +33,7 @@ NOTES = {
     "square-orchid-return": ("Moving circle · 56%", "The circle returns from the opposite corner. A later camera angle reveals how the three-impact averages fold together."),
     "square-nautilus-return": ("Moving circle · 56%", "A second pass follows the final rebounds as the obstacle travels back towards the centre."),
     "citadel-return": ("Central section", "At every centre-line crossing, record position and horizontal velocity. The islands in this section become nested curves when the table reaches an ellipse."),
-    "glass-marble-end": ("Rounded walls", "The camera pulls back from the centre for four seconds. One flight’s displacement and a later tangential velocity trace a sphere as the square becomes a circle. In the film the sphere fades with the four-second musical tail.")
+    "glass-marble-end": ("Rounded walls", "The camera pulls back from the centre for four seconds. The caption and table fade away in turn. One flight’s displacement and a later tangential velocity trace a sphere as the square becomes a circle. In the film the sphere fades with the four-second musical tail.")
 }
 
 
@@ -105,7 +105,7 @@ def flights(data):
     pen = ImageDraw.Draw(image)
     font = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 21)
     mono = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 20)
-    for i, (name, times) in enumerate([("square-nautilus", (1, 5, 7.5)), ("glass-marble-end", (0, 2.5, 4))]):
+    for i, (name, times) in enumerate([("square-nautilus", (1, 5.6, 7.5)), ("glass-marble-end", (0, 4.75, 7.5))]):
         row = next(s for s in data if s["id"] == name)
         for j, t in enumerate(times):
             clock = row["start"] + t
@@ -127,11 +127,17 @@ def build():
     settled()
     flights(data)
     sheet(data, "all-studies.jpg", [None, *range(len(data))], cols=2)
-    sheet(data, "highlights.jpg", [0, 2, 3, 8, 9, 12])
+    sheet(data, "highlights.jpg", [0, 1, 2, 8, 9, 12])
     page = (HERE / "gallery.html").read_text(encoding="utf-8-sig")
-    motion = '<a href="grain.mp4">Watch the split-screen loop ↗</a>' if (GALLERY/"grain.mp4").is_file() else ""
+    motion = '<a href="sampling.mp4">Watch the split-screen loop ↗</a>' if (GALLERY/"sampling.mp4").is_file() else ""
     page = page.replace("<!-- MOTION -->", motion)
     page = page.replace("/* MOVIE */", DRAFT).replace("/* FORMAT */", f"{HEIGHT}p &nbsp; {FPS} fps")
+    if (GALLERY/"starting-gaps.mp4").is_file() and (GALLERY/"starting-gaps.jpg").is_file():
+        page = page.replace("<!-- STARTING GAPS -->", """<section>
+<div class="row"><h2>Four starting gaps</h2><a class="mono" href="starting-gaps.mp4">Watch the comparison ↗</a></div>
+<p>All eight balls leave the lower wall at the same speed and angle. Each gold ball starts ten times closer to its cyan partner than in the previous example. The film uses the top right pair.</p>
+<video src="starting-gaps.mp4" poster="starting-gaps.jpg" controls muted loop playsinline preload="metadata" style="width:100%;height:auto"></video>
+</section>""")
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     (GALLERY / "index.html").write_text(page.replace("/* CUT */[]", payload), encoding="utf-8")
 

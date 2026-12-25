@@ -122,6 +122,27 @@ class Billiards(unittest.TestCase):
                 images.append(rgb.tobytes())
         self.assertEqual(len(set(images)), 5)
 
+    def test_launch_patterns(self):
+        recipe = json.loads((RECIPES / "doublet.billiard.json").read_text())
+        spec = self.work / 'sample.json'
+        common = ['--width', '161', '--height', '91', '--frame', '127', '--points', '50021']
+        def render(pattern, seed, workers):
+            recipe['sampling'].update(pattern=pattern, seed=seed)
+            spec.write_text(json.dumps(recipe))
+            self.cli('sample.json', *common, '--workers', str(workers), '--out', 'cloud.png')
+            with Image.open(self.work / 'cloud.png') as im:
+                return im.convert('RGB').tobytes()
+
+        results = set()
+        for pattern in ('r2', 'random', 'stratified'):
+            a = render(pattern, 11, 1)
+            self.assertEqual(a, render(pattern, 11, 4))
+            self.assertNotEqual(a, render(pattern, 12, 4))
+            results.add(a)
+        self.assertEqual(len(results), 3)
+        self.invalid({'sampling': {'pattern': 'bogus'}}, 'doublet')
+        self.invalid({'sampling': {'pattern': 'stratified'}}, 'pinwheel')
+
     def test_gaussian_splats(self):
         recipe = json.loads((RECIPES / "three-flights.billiard.json").read_text())
         spec = self.work / 'splats.json'

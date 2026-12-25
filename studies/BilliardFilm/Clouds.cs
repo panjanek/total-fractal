@@ -3,16 +3,6 @@ using static System.Math;
 
 internal sealed partial class Renderer
 {
-    private static double Noise(uint r)
-    {
-        r ^= r >> 17;
-        r *= 0xed5ad4bb;
-        r ^= r >> 11;
-        r *= 0xac4c1b51;
-        r ^= r >> 15;
-        return (r + .5) / 4294967296.0 - .5;
-    }
-
     private void Surface(double t, byte[] pixels)
     {
         var g = shot.Table(t);
@@ -20,14 +10,13 @@ internal sealed partial class Renderer
         var camera = new BilliardCamera(recipe, t, approach, shot.Dolly?.Focal ?? 1);
         double gain = shot.Gain + ((shot.Dolly?.InsideGain ?? shot.Gain) - shot.Gain) * approach;
         int count = SampleCount(t, shot.Points ?? 5_100_000);
-        double jitter = .96 / Ceiling(Sqrt(count));
+        var sampler = new SurfaceSampler(shot.Pattern ?? "r2", 0, count, BaseCount(shot.Points ?? 5_100_000), .96);
         density!.Accumulate((lane, stride, layer) =>
         {
             for (int i = lane; i < count; i += stride)
             {
-                double s = i * .7548776662466927 + Noise((uint)(2 * i)) * jitter;
-                double u = i * .5698402909980532 + Noise((uint)(2 * i + 1)) * jitter;
-                Ray a = g.Launch(s, 2 * (u - Floor(u)) - 1);
+                var (s, p) = sampler.Launch(i);
+                Ray a = g.Launch(s, p);
                 Ray b = a;
                 g.Hit(ref b);
                 Ray c = b;

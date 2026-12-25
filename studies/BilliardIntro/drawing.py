@@ -87,6 +87,39 @@ class Canvas:
         self.gc.set_dashes(0, dash)
         self.r.draw_path(self.gc, Curve(points), self.xy, rgba(fill, alpha) if fill else None)
 
+    def trail_segment(self, p, q, color, start, end, alpha):
+        """Draw a single flight with continuous taper and distance-based fading."""
+        if end <= 0 or alpha <= .001:
+            return
+        a, b = np.asarray(p)*self.scale, np.asarray(q)*self.scale
+        pixels = self.frame
+        # Scan a narrow strip along the longer axis, even for near-vertical flights.
+        if abs(b[1]-a[1]) > abs(b[0]-a[0]):
+            a, b = a[::-1], b[::-1]
+            pixels = pixels.swapaxes(0, 1)
+        dx, dy = b-a
+        if abs(dx) < 1e-8:
+            return
+        pad = 3*self.scale+2
+        left = max(0, int(np.floor(min(a[0], b[0])))-pad)
+        right = min(pixels.shape[1], int(np.ceil(max(a[0], b[0])))+pad)
+        x = np.arange(left, right)
+        u = x+.5-a[0]
+        y = np.floor(a[1]+u*(dy/dx)).astype(int) + np.arange(-pad, pad+1)[:, None]
+        v = y+.5-a[1]
+
+        # Project each pixel centre onto the flight. Blending once per pixel
+        # avoids bright joints from overlapping round caps along the line.
+        t = np.clip((u*dx+v*dy)/(dx*dx+dy*dy), 0, 1)
+        weight = np.clip(mix(start, end, t), 0, 1)
+        radius = (1+weight)*self.scale
+        coverage = np.clip(radius+.5-np.hypot(u-t*dx, v-t*dy), 0, 1)
+        opacity = coverage*alpha*weight**1.5
+        row, col = np.nonzero((opacity > 0) & (y >= 0) & (y < pixels.shape[0]))
+        ix, iy = x[col], y[row, col]
+        base = pixels[iy, ix, :3]
+        pixels[iy, ix, :3] = np.rint(mix(base, np.asarray(rgb(color), dtype=float), opacity[row, col, None]))
+
     def circle(self, pos, radius, color, alpha=1, outline=0):
         if alpha <= .001 or radius <= 0:
             return

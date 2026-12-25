@@ -8,12 +8,12 @@ internal sealed class BilliardPlan
     private readonly BilliardMap? map;
     private readonly BilliardPortrait? portrait;
     private readonly Surface study;
-    private readonly int boundary;
+    private readonly int boundary, cells;
     private readonly int[] palette;
     private readonly ParallelOptions parallel;
     private BilliardDensity? density;
 
-    public BilliardPlan(BilliardRecipe r, int workers)
+    public BilliardPlan(BilliardRecipe r, int workers, int? strata = null)
     {
         recipe = r;
         if (r.Width < 2 || r.Height < 2 || (long)r.Width * r.Height > 36_000_000 ||
@@ -27,6 +27,11 @@ internal sealed class BilliardPlan
             throw new CliException("Invalid gain, blur or point count.");
         if (r.Plot.SplatSigma is double sigma && (sigma is < .25 or > 3 || r.Plot.Type == "map"))
             throw new CliException("Use splatSigma in [0.25,3] for surfaces or portraits.");
+        if (r.Sampling.Pattern is not ("r2" or "random" or "stratified") ||
+            (r.Plot.Type != "surface" && r.Sampling.Pattern != "r2"))
+            throw new CliException("Use sampling.pattern r2, random or stratified on a surface.");
+        cells = strata ?? r.Sampling.Points;
+        if (cells is < 1 or > 500_000_000) throw new ArgumentOutOfRangeException(nameof(strata));
         r.Table.Validate();
         if (r.To.Table?.Obstacles is { } changes &&
             (changes.Length != r.Table.Obstacles.Length || changes.Any(o => o == null)))
@@ -168,16 +173,13 @@ internal sealed class BilliardPlan
     {
         var sampling = recipe.Sampling;
         int count = sampling.Points;
-        double jitter = .94 / Math.Ceiling(Math.Sqrt(count));
+        var sampler = new SurfaceSampler(sampling.Pattern, sampling.Seed, count, cells);
         density!.Accumulate((lane, stride, layer) =>
         {
             for (int i = lane; i < count; i += stride)
             {
-                // A fixed low-discrepancy launch ensemble keeps nearby frames coherent.
-                uint random = unchecked(2 * (uint)i + (uint)sampling.Seed * 0x9e3779b9u);
-                double s = i * .7548776662466927 + Noise(random) * jitter;
-                double v = i * .5698402909980532 + Noise(random + 1) * jitter;
-                var first = table.Sample(s, 2 * (v - Math.Floor(v)) - 1, boundary);
+                var (s, p) = sampler.Launch(i);
+                var first = table.Sample(s, p, boundary);
                 var middle = first;
                 table.Hit(ref middle);
                 var last = middle;
@@ -185,16 +187,6 @@ internal sealed class BilliardPlan
                 PlotSurface(table, camera, layer, first, middle, last);
             }
         });
-    }
-
-    private static double Noise(uint r)
-    {
-        r ^= r >> 17;
-        r *= 0xed5ad4bb;
-        r ^= r >> 11;
-        r *= 0xac4c1b51;
-        r ^= r >> 15;
-        return (r + .5) / 4294967296.0 - .5;
     }
 
     private void PlotSurface(BilliardTable table, in BilliardCamera camera, float[] layer,
