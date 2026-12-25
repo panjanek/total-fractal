@@ -77,6 +77,16 @@ class Billiards(unittest.TestCase):
             with Image.open(self.work/'gate.png') as im:
                 self.assertEqual(bool(im.convert('RGB').getbbox()), expected)
 
+    def test_portrait_range(self):
+        opts = ['--frames', '9', '--points', '85000', '--width', '240', '--height', '136']
+        self.cli('archipelago', *opts, '--out', 'frames', '--start', '1', '--end', '8', '--every', '2')
+        files = sorted((self.work/'frames').glob('*.png'))
+        self.assertEqual(len(files), 4)
+        self.cli('archipelago', *opts, '--frame', '5', '--out', 'still.png', '--workers', '1')
+        with Image.open(files[2]) as a, Image.open(self.work/'still.png') as b:
+            self.assertEqual(a.tobytes(), b.tobytes())
+        self.invalid({'portrait': {'ringStarts': 126}}, 'archipelago')
+
     def test_surface(self):
         args = ['--width', '240', '--height', '136', '--points', '50173', '--frames', '3']
         self.cli('lantern', *args, '--save-recipe', 'take.json')

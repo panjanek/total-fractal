@@ -6,6 +6,7 @@ internal sealed class BilliardPlan
 {
     private readonly BilliardRecipe recipe;
     private readonly BilliardMap? map;
+    private readonly BilliardPortrait? portrait;
     private readonly Surface study;
     private readonly int boundary;
     private readonly int[] palette;
@@ -73,13 +74,20 @@ internal sealed class BilliardPlan
         }
         palette = BilliardPalette.Create(r.Plot.Palette);
         parallel = new ParallelOptions { MaxDegreeOfParallelism = workers };
+        if (r.Plot.Type != "portrait" && (r.Portrait != null || r.To.PortraitZoom != null))
+            throw new CliException("Portrait settings need plot.type portrait.");
         if (r.Plot.Type == "map")
         {
             map = new BilliardMap(r);
             return;
         }
         if (r.Map != null || r.To.Map != null) throw new CliException("Map settings need plot.type map.");
-        if (r.Plot.Type != "surface") throw new CliException("Expected a map or surface plot.");
+        if (r.Plot.Type == "portrait")
+        {
+            portrait = new BilliardPortrait(r, final, parallel);
+            return;
+        }
+        if (r.Plot.Type != "surface") throw new CliException("Expected a map, portrait or surface plot.");
         study = r.Plot.Study switch
         {
             "lantern" => Surface.Lantern,
@@ -131,8 +139,15 @@ internal sealed class BilliardPlan
 
     public void Draw(int index, byte[] buffer)
     {
+        if (portrait == null) DrawFrame(index, buffer);
+        else portrait.Expose(index, buffer, DrawFrame);
+    }
+
+    private void DrawFrame(int index, byte[] buffer)
+    {
         double t = Time(index);
-        var table = new BilliardTable(Geometry(t));
+        var geometry = Geometry(t);
+        var table = new BilliardTable(geometry);
         double gain = Mix(recipe.Plot.Gain, recipe.To.Gain, t);
         if (map != null)
         {
@@ -140,11 +155,17 @@ internal sealed class BilliardPlan
             return;
         }
         density ??= new BilliardDensity(recipe, parallel, palette);
-        var camera = new BilliardCamera(recipe, t);
+        if (portrait != null) portrait.Accumulate(density, table, geometry, t, boundary);
+        else DrawSurface(table, new BilliardCamera(recipe, t));
+        density.Finish(buffer, gain * recipe.Width * recipe.Height / recipe.Sampling.Points);
+    }
+
+    private void DrawSurface(BilliardTable table, BilliardCamera camera)
+    {
         var sampling = recipe.Sampling;
         int count = sampling.Points;
         double jitter = .94 / Math.Ceiling(Math.Sqrt(count));
-        density.Accumulate((lane, stride, layer) =>
+        density!.Accumulate((lane, stride, layer) =>
         {
             for (int i = lane; i < count; i += stride)
             {
@@ -160,7 +181,6 @@ internal sealed class BilliardPlan
                 PlotSurface(table, camera, layer, first, middle, last);
             }
         });
-        density.Finish(buffer, gain * recipe.Width * recipe.Height / count);
     }
 
     private static double Noise(uint r)

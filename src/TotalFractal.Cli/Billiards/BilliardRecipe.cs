@@ -26,6 +26,7 @@ internal sealed record TableChange(double? HalfLength = null, double? Radius = n
 
 internal sealed record BilliardTarget
 {
+    public double? PortraitZoom { get; init; }
     public MapChange? Map { get; init; }
     public TableChange? Table { get; init; }
     public CameraKey? Camera { get; init; }
@@ -36,6 +37,7 @@ internal sealed record BilliardRecipe
 {
     public int Version { get; init; } = 1;
     public string? Name { get; init; }
+    public PortraitSpec? Portrait { get; init; }
     public MapView? Map { get; init; }
     public TableSpec Table { get; init; } = new();
     public SamplingSpec Sampling { get; init; } = new();

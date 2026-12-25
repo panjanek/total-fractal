@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "name": "Archipelago",
+  "table": {
+    "halfLength": 0.17,
+    "capX": 1.174
+  },
+  "sampling": {
+    "points": 15450000
+  },
+  "plot": {
+    "type": "portrait",
+    "study": "archipelago",
+    "palette": "moon",
+    "gain": 2.9,
+    "blur": 0.184
+  },
+  "motion": "ease",
+  "ease": 0.48,
+  "to": {
+    "table": {
+      "capX": 1.399
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 420,
+  "poster": 267,
+  "portrait": {
+    "orbits": 125,
+    "start": 0.249,
+    "spread": 0.013,
+    "pRange": 1.989,
+    "center": 0.25,
+    "zoom": 1.62,
+    "ringStarts": 8,
+    "ringSpan": 0.164,
+    "symmetry": true,
+    "window": 2
+  }
+}
