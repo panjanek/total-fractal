@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "name": "Lantern",
+  "table": {
+    "halfLength": 0.21
+  },
+  "sampling": {
+    "points": 8172000
+  },
+  "plot": {
+    "type": "surface",
+    "study": "lantern",
+    "palette": "ultra",
+    "gain": 1.3,
+    "blur": 0.19
+  },
+  "path": [
+    {
+      "at": 0,
+      "yaw": -101,
+      "pitch": 18,
+      "zoom": 0.762
+    },
+    {
+      "at": 0.05,
+      "yaw": -90.7,
+      "pitch": 18.5,
+      "zoom": 0.738
+    },
+    {
+      "at": 0.1,
+      "yaw": -80.4,
+      "pitch": 19,
+      "zoom": 0.726
+    },
+    {
+      "at": 0.2,
+      "yaw": -59.8,
+      "pitch": 20,
+      "zoom": 0.716
+    },
+    {
+      "at": 0.4,
+      "yaw": -18.6,
+      "pitch": 22,
+      "zoom": 0.7123
+    },
+    {
+      "at": 1,
+      "yaw": 105,
+      "pitch": 28,
+      "zoom": 0.712
+    }
+  ],
+  "motion": "ease",
+  "ease": 0.33,
+  "to": {
+    "table": {
+      "halfLength": 1.87
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 900,
+  "poster": 414
+}

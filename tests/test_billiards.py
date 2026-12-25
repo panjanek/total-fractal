@@ -1,0 +1,61 @@
+"""Build the Release CLI first. No OpenGL context is required."""
+import json
+from pathlib import Path
+import subprocess
+import shutil
+import uuid
+import unittest
+
+from PIL import Image, ImageChops
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / 'src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe'
+RECIPES = ROOT / 'examples/billiards'
+
+
+class Billiards(unittest.TestCase):
+    def setUp(self):
+        self.work = ROOT / 'runs' / ('billiards-test-' + uuid.uuid4().hex)
+        self.work.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, self.work)
+
+    def cli(self, name, *args, status=0):
+        path = RECIPES / (name + '.billiard.json')
+        if not path.exists():
+            path = self.work / name
+        proc = subprocess.run([CLI, 'billiard', path, *args], cwd=self.work,
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
+
+    def test_examples(self):
+        for path in RECIPES.glob('*.billiard.json'):
+            self.cli(path.name.split('.')[0], '--check')
+        self.assertFalse(list(self.work.iterdir()))
+
+    def test_errors(self):
+        for args in [('--bad-flag',), ('--frames', '0'), ('--fps', 'NaN'),
+                     ('--width', '11', '--video', 'x.mp4'), ('--points', '-1')]:
+            self.cli('lantern', '--check', *args, status=2)
+        for obj in [{'weird': 1}, {'table': {'radius': -1}}, {'camera': None}]:
+            self.invalid(obj)
+
+    def invalid(self, fields, name='lantern'):
+        data = json.loads((RECIPES / (name + '.billiard.json')).read_text())
+        data.update(fields)
+        (self.work / 'bad.json').write_text(json.dumps(data))
+        self.cli('bad.json', '--check', status=2)
+
+    def test_surface(self):
+        args = ['--width', '240', '--height', '136', '--points', '50173', '--frames', '3']
+        self.cli('lantern', *args, '--save-recipe', 'take.json')
+        self.cli('take.json', '--workers', '1', '--frame', '2', '--out', 'a.png')
+        self.cli('take.json', '--workers', '3', '--frame', '2', '--out', 'b.png')
+        self.cli('take.json', '--frame', '0', '--out', 'c.png')
+        with Image.open(self.work/'a.png') as a, Image.open(self.work/'b.png') as b, Image.open(self.work/'c.png') as c:
+            self.assertEqual(a.size, (240, 136))
+            self.assertEqual(a.tobytes(), b.tobytes())
+            self.assertTrue(ImageChops.difference(a.convert('RGB'), c.convert('RGB')).getbbox())
+
+
+if __name__ == '__main__':
+    unittest.main()

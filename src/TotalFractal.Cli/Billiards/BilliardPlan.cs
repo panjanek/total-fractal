@@ -1,0 +1,143 @@
+namespace TotalFractal.Cli.Billiards;
+
+internal enum Surface { Lantern, ThreeFlights, Staircase, Nautilus }
+
+internal sealed class BilliardPlan
+{
+    private readonly BilliardRecipe recipe;
+    private readonly Surface study;
+    private readonly int[] palette;
+    private readonly ParallelOptions parallel;
+    private BilliardDensity? density;
+
+    public BilliardPlan(BilliardRecipe r, int workers)
+    {
+        recipe = r;
+        if (r.Width < 2 || r.Height < 2 || (long)r.Width * r.Height > 36_000_000 ||
+            r.Frames is < 1 or > 1_000_000 || !(r.Fps is > 0 and <= 1000) ||
+            r.Poster < 0 || r.Poster >= r.Frames || workers < 1)
+            throw new CliException("Invalid dimensions, frames, fps, poster or worker count.");
+        if (r.Motion is not ("linear" or "ease" or "loop" or "cycle") || !(r.Ease is >= 0 and <= 1))
+            throw new CliException("Use linear, ease, loop or cycle motion and ease in [0,1].");
+        if (!(r.Plot.Gain is > 0 and <= 1e6) || r.To.Gain is <= 0 or > 1e6 ||
+            r.Plot.Blur is < 0 or > .5 || r.Sampling.Points is < 1 or > 500_000_000)
+            throw new CliException("Invalid gain, blur or point count.");
+        r.Table.Validate();
+        Geometry(1).Validate();
+        r.Camera.Validate();
+        r.To.Camera?.Validate();
+        if (r.Camera.At != null || r.To.Camera?.At != null ||
+            r.Camera.Distance == null && r.To.Camera?.Distance != null)
+            throw new CliException("Use at only on path keys. Set camera.distance for perspective.");
+        if (r.Path is { } path)
+        {
+            if (r.To.Camera != null || path.Length < 2 || path.Any(k => k?.At == null) ||
+                path[0].At != 0 || path[^1].At != 1 || path.Zip(path.Skip(1)).Any(p => p.First.At >= p.Second.At))
+                throw new CliException("Use a camera path with increasing times from 0 to 1, or to.camera.");
+            foreach (var k in path)
+            {
+                k.Validate();
+                if (k.Distance != null && r.Camera.Distance == null)
+                    throw new CliException("Set camera.distance for perspective.");
+            }
+        }
+        if (r.Plot.Type != "surface") throw new CliException("Expected a surface plot.");
+        study = r.Plot.Study switch
+        {
+            "lantern" => Surface.Lantern,
+            "three-flights" => Surface.ThreeFlights,
+            "staircase" => Surface.Staircase,
+            "nautilus" => Surface.Nautilus,
+            _ => throw new CliException($"Unknown billiard surface '{r.Plot.Study}'.")
+        };
+        palette = BilliardPalette.Create(r.Plot.Palette);
+        parallel = new ParallelOptions { MaxDegreeOfParallelism = workers };
+    }
+
+    private TableSpec Geometry(double t)
+    {
+        var table = recipe.Table;
+        var end = recipe.To.Table;
+        return table with
+        {
+            HalfLength = Mix(table.HalfLength, end?.HalfLength, t),
+            Radius = Mix(table.Radius, end?.Radius, t)
+        };
+    }
+
+    internal static double Mix(double v, double? end, double t) => end is double b ? (1 - t) * v + t * b : v;
+
+    private double Time(int index)
+    {
+        double u = recipe.Frames == 1 ? 0 : (double)index / (recipe.Frames - 1);
+        return recipe.Motion switch
+        {
+            "ease" => u - recipe.Ease * Math.Sin(Math.Tau * u) / Math.Tau,
+            "loop" => .5 - .5 * Math.Cos(Math.Tau * index / recipe.Frames),
+            "cycle" => (double)index / recipe.Frames,
+            _ => u
+        };
+    }
+
+    public void Draw(int index, byte[] buffer)
+    {
+        double t = Time(index);
+        var table = new BilliardTable(Geometry(t));
+        double gain = Mix(recipe.Plot.Gain, recipe.To.Gain, t);
+        density ??= new BilliardDensity(recipe, parallel, palette);
+        var camera = new BilliardCamera(recipe, t);
+        var sampling = recipe.Sampling;
+        int count = sampling.Points;
+        double jitter = .94 / Math.Ceiling(Math.Sqrt(count));
+        density.Accumulate((lane, stride, layer) =>
+        {
+            for (int i = lane; i < count; i += stride)
+            {
+                // A fixed low-discrepancy launch ensemble keeps nearby frames coherent.
+                uint random = unchecked(2 * (uint)i + (uint)sampling.Seed * 0x9e3779b9u);
+                double s = i * .7548776662466927 + Noise(random) * jitter;
+                double v = i * .5698402909980532 + Noise(random + 1) * jitter;
+                var first = table.Launch(s, 2 * (v - Math.Floor(v)) - 1);
+                var middle = first;
+                table.Hit(ref middle);
+                var last = middle;
+                table.Hit(ref last);
+                PlotSurface(table, camera, layer, first, middle, last);
+            }
+        });
+        density.Finish(buffer, gain * recipe.Width * recipe.Height / count);
+    }
+
+    private static double Noise(uint r)
+    {
+        r ^= r >> 17;
+        r *= 0xed5ad4bb;
+        r ^= r >> 11;
+        r *= 0xac4c1b51;
+        r ^= r >> 15;
+        return (r + .5) / 4294967296.0 - .5;
+    }
+
+    private void PlotSurface(BilliardTable table, in BilliardCamera camera, float[] layer,
+        in Particle a, in Particle b, in Particle c)
+    {
+        double w = table.HalfWidth, h = table.HalfHeight;
+        (double x, double y, double z) = study switch
+        {
+            Surface.Lantern => ((a.X + c.X) / (2 * w), (a.Y + c.Y) / (2 * h), b.P),
+            Surface.ThreeFlights => Flights(table, a, b, c),
+            Surface.Staircase => (2 * table.Position(a) - 1, 2 * table.Position(b) - 1, 2 * table.Position(c) - 1),
+            Surface.Nautilus => ((b.X - a.X) / (2 * w), (b.Y - a.Y) / (2 * h), c.P),
+            _ => throw new InvalidOperationException()
+        };
+        camera.Deposit(density!, layer, x, y, z);
+    }
+
+    private static (double, double, double) Flights(BilliardTable table, in Particle a, in Particle b, in Particle c)
+    {
+        var previous = a.Reverse();
+        table.Hit(ref previous);
+        double scale = 2 / table.Diameter;
+        return (scale * previous.Length - 1, scale * b.Length - 1, scale * c.Length - 1);
+    }
+}

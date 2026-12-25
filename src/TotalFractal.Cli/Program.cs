@@ -20,6 +20,8 @@ internal static class Program
         try
         {
             CliArgs args = CliArgs.Parse(argv);
+            if (args.Command == "billiard")
+                return BilliardCommand.Run(args);
             if (args.Command is "section" or "sections")
                 return SectionCommand.Run(args);
             if (args.Command == "flow")
@@ -88,6 +90,9 @@ or a preset: "z2" (z^2 + c with c = 0), "z3" (z^3 + c with c = 0), "identity".
 One family per take or path; a recipe's "family": "cubic" (path --family cubic) lifts quadratic keys.
 
 Commands:
+  billiard Collision maps and return surfaces (tfractal billiard --help).
+           tfractal billiard examples/billiards/lantern.billiard.json --video runs/lantern.mp4
+
   section  Poincare sections of long gravitational orbits (tfractal section --help).
            tfractal section examples/sections/01-solar-lace.section.json --video runs/lace.mp4
            tfractal section --event x --axes dx,dy --out runs/velocities.png

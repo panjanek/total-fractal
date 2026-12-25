@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "name": "Nautilus",
+  "table": {
+    "halfLength": 0.57
+  },
+  "sampling": {
+    "points": 6756000
+  },
+  "plot": {
+    "type": "surface",
+    "study": "nautilus",
+    "palette": "moon",
+    "gain": 1.37,
+    "blur": 0.225
+  },
+  "camera": {
+    "yaw": -58,
+    "pitch": 18,
+    "distance": 2.91,
+    "lens": 1.74
+  },
+  "motion": "ease",
+  "ease": 0.56,
+  "to": {
+    "table": {
+      "halfLength": 1.49
+    },
+    "camera": {
+      "yaw": 58,
+      "pitch": -4,
+      "distance": 0.63
+    },
+    "gain": 5.07
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 330,
+  "poster": 204
+}

@@ -1,0 +1,106 @@
+using static System.Math;
+
+namespace TotalFractal.Cli.Billiards;
+
+internal static class BilliardPalette
+{
+    public static int[] Create(string name)
+    {
+        string stops = name switch
+        {
+            "moon" => "010614 041637 13255c 31388b 4a54af 3d9fc6 63dad8 bdeed5 fceba2 f97558 fff5d7",
+            "bronze" => "01040c 061124 0a1f3a 14445b 148289 58c3b2 c3edde fbf0be fbb154 f9844b f9ac75 fff5c7",
+            "ultra" => "040311 110e2a 2c1f60 4c3a9c 536ed4 50b8e4 86e9ea ecfde0 fcb475 fb6664 ffe9b6",
+            _ => throw new CliException($"Unknown billiard palette '{name}'.")
+        };
+        int[] colors = stops.Split().Select(c => Convert.ToInt32(c, 16)).ToArray();
+        int[] lut = new int[8192];
+        for (int i = 0; i < lut.Length; i++)
+        {
+            double pos = i * (colors.Length - 1d) / (lut.Length - 1);
+            int k = Min((int)pos, colors.Length - 2);
+            double f = pos - k;
+            int Mix(int shift) => (int)Round((1 - f) * ((colors[k] >> shift) & 255) +
+                f * ((colors[k + 1] >> shift) & 255)) << shift;
+            lut[i] = Mix(16) | Mix(8) | Mix(0);
+        }
+        return lut;
+    }
+}
+
+/// <summary>Fixed logical partitions make both sampling and reduction independent of worker count.</summary>
+internal sealed class BilliardDensity
+{
+    private readonly int width;
+    private readonly float[][] layers;
+    private readonly float[] filtered;
+    private readonly ParallelOptions parallel;
+    private readonly int[] palette;
+    private readonly float blur;
+    public int Height { get; }
+
+    public BilliardDensity(BilliardRecipe recipe, ParallelOptions parallel, int[] palette)
+    {
+        width = recipe.Width;
+        Height = recipe.Height;
+        this.parallel = parallel;
+        this.palette = palette;
+        blur = (float)recipe.Plot.Blur;
+        int pixels = width * Height;
+        // Bound accumulation scratch space even at 4K. Reuse it across frames.
+        int count = Clamp(96_000_000 / pixels - 1, 1, 12);
+        layers = Enumerable.Range(0, count).Select(_ => new float[pixels]).ToArray();
+        filtered = blur == 0 ? layers[0] : new float[pixels];
+    }
+
+    public void Accumulate(Action<int, int, float[]> draw)
+    {
+        Parallel.For(0, layers.Length, parallel, i =>
+        {
+            Array.Clear(layers[i]);
+            draw(i, layers.Length, layers[i]);
+        });
+    }
+
+    public void Deposit(float[] layer, double dx, double dy, double weight)
+    {
+        double x = dx + width * .5 - .5, y = Height * .5 - dy - .5;
+        if (!(x >= 0 && y >= 0 && x < width - 1 && y < Height - 1)) return;
+        int col = (int)x, row = (int)y, k = row * width + col;
+        float fx = (float)(x - col), fy = (float)(y - row), w = (float)weight;
+        layer[k] += w * (1 - fx) * (1 - fy);
+        layer[k + 1] += w * fx * (1 - fy);
+        layer[k + width] += w * (1 - fx) * fy;
+        layer[k + width + 1] += w * fx * fy;
+    }
+
+    public void Finish(byte[] pixels, double exposure)
+    {
+        float[] sums = layers[0];
+        Parallel.For(0, Height, parallel, row =>
+        {
+            int start = row * width, end = start + width;
+            for (int i = 1; i < layers.Length; i++)
+                for (int k = start; k < end; k++) sums[k] += layers[i][k];
+            if (blur == 0) return;
+            for (int k = start + 1; k < end - 1; k++)
+                filtered[k] = sums[k] * (1 - 2 * blur) + blur * (sums[k - 1] + sums[k + 1]);
+        });
+        Parallel.For(0, Height, parallel, row =>
+        {
+            int dst = (Height - 1 - row) * width * 4;
+            for (int k = row * width; k < (row + 1) * width; k++)
+            {
+                double d = filtered[k];
+                if (blur > 0 && row > 0 && row < Height - 1)
+                    d += blur * (filtered[k - width] + filtered[k + width] - 2 * d);
+                double z = .232 * Log(1 + d * exposure);
+                int rgb = palette[(int)(8191 * Clamp(z, 0, 1))];
+                pixels[dst++] = (byte)rgb;
+                pixels[dst++] = (byte)(rgb >> 8);
+                pixels[dst++] = (byte)(rgb >> 16);
+                pixels[dst++] = 255;
+            }
+        });
+    }
+}

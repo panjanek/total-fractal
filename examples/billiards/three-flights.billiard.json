@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "name": "Three Flights",
+  "table": {
+    "halfLength": 0.38
+  },
+  "sampling": {
+    "points": 8532000
+  },
+  "plot": {
+    "type": "surface",
+    "study": "three-flights",
+    "palette": "bronze",
+    "gain": 1.17,
+    "blur": 0.2
+  },
+  "path": [
+    {
+      "at": 0,
+      "yaw": -116,
+      "pitch": 33,
+      "zoom": 0.986
+    },
+    {
+      "at": 0.1,
+      "yaw": -98.9,
+      "pitch": 31.5,
+      "zoom": 0.96404
+    },
+    {
+      "at": 0.2,
+      "yaw": -81.8,
+      "pitch": 30,
+      "zoom": 0.94916
+    },
+    {
+      "at": 0.3,
+      "yaw": -64.7,
+      "pitch": 28.5,
+      "zoom": 0.94819
+    },
+    {
+      "at": 0.4,
+      "yaw": -47.6,
+      "pitch": 27,
+      "zoom": 0.95287
+    },
+    {
+      "at": 0.5,
+      "yaw": -30.5,
+      "pitch": 25.5,
+      "zoom": 0.943
+    },
+    {
+      "at": 0.6,
+      "yaw": -13.4,
+      "pitch": 24,
+      "zoom": 0.90767
+    },
+    {
+      "at": 0.7,
+      "yaw": 3.7,
+      "pitch": 22.5,
+      "zoom": 0.85779
+    },
+    {
+      "at": 0.8,
+      "yaw": 20.8,
+      "pitch": 21,
+      "zoom": 0.81356
+    },
+    {
+      "at": 0.9,
+      "yaw": 37.9,
+      "pitch": 19.5,
+      "zoom": 0.78324
+    },
+    {
+      "at": 1,
+      "yaw": 55,
+      "pitch": 18,
+      "zoom": 0.76
+    }
+  ],
+  "motion": "ease",
+  "ease": 0.33,
+  "to": {
+    "table": {
+      "halfLength": 2.22
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 900,
+  "poster": 381
+}

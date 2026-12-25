@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "name": "Staircase",
+  "table": {
+    "halfLength": 0.61
+  },
+  "sampling": {
+    "points": 8436000
+  },
+  "plot": {
+    "type": "surface",
+    "study": "staircase",
+    "palette": "ultra",
+    "gain": 1.13,
+    "blur": 0.19
+  },
+  "path": [
+    {
+      "at": 0,
+      "yaw": -100,
+      "pitch": 27,
+      "zoom": 0.68
+    },
+    {
+      "at": 0.1,
+      "yaw": -84.4,
+      "pitch": 25,
+      "zoom": 0.72505
+    },
+    {
+      "at": 0.2,
+      "yaw": -68.8,
+      "pitch": 23,
+      "zoom": 0.75755
+    },
+    {
+      "at": 0.3,
+      "yaw": -53.2,
+      "pitch": 21,
+      "zoom": 0.78293
+    },
+    {
+      "at": 0.4,
+      "yaw": -37.6,
+      "pitch": 19,
+      "zoom": 0.80036
+    },
+    {
+      "at": 0.5,
+      "yaw": -22,
+      "pitch": 17,
+      "zoom": 0.80758
+    },
+    {
+      "at": 0.6,
+      "yaw": -6.4,
+      "pitch": 15,
+      "zoom": 0.80403
+    },
+    {
+      "at": 0.7,
+      "yaw": 9.2,
+      "pitch": 13,
+      "zoom": 0.79213
+    },
+    {
+      "at": 0.8,
+      "yaw": 24.8,
+      "pitch": 11,
+      "zoom": 0.77698
+    },
+    {
+      "at": 0.9,
+      "yaw": 40.4,
+      "pitch": 9,
+      "zoom": 0.76463
+    },
+    {
+      "at": 1,
+      "yaw": 56,
+      "pitch": 7,
+      "zoom": 0.75993
+    }
+  ],
+  "motion": "ease",
+  "ease": 0.33,
+  "to": {
+    "table": {
+      "halfLength": 2.23
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 900,
+  "poster": 450
+}
