@@ -216,7 +216,7 @@ class Opening(Scene):
             self.s.text((960,1006),f"{self.count:,} points",32,MUTED,opacity,"consola")
 
 
-def render(cut, scale, probe=None):
+def render(cut, scale, probe=None, crf=14):
     WORK.mkdir(exist_ok=True, parents=True)
     scene = Opening(scale)
     fps, size = FPS*scale, (1920*scale, 1080*scale)
@@ -226,7 +226,7 @@ def render(cut, scale, probe=None):
     decode = ["ffmpeg", "-v", "error", "-i", cut/"stretch.mp4", *raw, "-"]
     encode = ["ffmpeg", "-y", "-v", "error", *raw, "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "-",
               "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-threads", "6",
-              "-crf", "14", "-movflags", "+faststart", out]
+              "-crf", str(crf), "-movflags", "+faststart", out]
     with sp.Popen(decode, stdout=sp.PIPE) as source, sp.Popen(encode, stdin=sp.PIPE) as job:
         indices = range(END*fps) if not probe else range(HANDOFF*fps-probe, HANDOFF*fps+probe)
         for i in indices:
@@ -277,8 +277,9 @@ if __name__ == "__main__":
     parser.add_argument("--scale", type=int, choices=[1, 2], default=1)
     parser.add_argument("--work", type=Path, default=CUT)
     parser.add_argument("--probe", type=int, help="Draw this many frames either side of the handoff")
+    parser.add_argument("--crf", type=int, default=14, help="H.264 constant rate factor for the opening")
     args = parser.parse_args()
     if args.native_trial:
         native_trial()
     else:
-        render(args.work, args.scale, args.probe)
+        render(args.work, args.scale, args.probe, args.crf)

@@ -38,6 +38,38 @@ python studies/BilliardFilm/make.py --uhd --music $music
 
 The master goes to `runs/billiard-film-09-uhd/gallery/billiards-09-4k60.mp4` and has 9,840 frames. The native canvas draws the opening text and geometry at double resolution. The diagram is 676 × 428. The animation clock advances at 60 Hz. The guide keeps the same apparent speed, simulation substeps per second and 1.2-second trail. The recipe fields `start`, `poster`, `holdStart` and `holdEnd` are always on the reference 30 fps timeline. The CLI handoff uses 240 frames and 60 million samples per frame. The master uses the same soundtrack and edit boundaries as the draft.
 
+### Higher sampling for draft 09
+
+Add `--high` to either UHD command to use the [higher sampling recipe](recipes/high.json). The short check goes to `runs/billiard-film-09-smoke-high`. The complete master goes to `runs/billiard-film-09-uhd-high/gallery/billiards-09-4k60.mp4`. Standard, high and 1080p outputs are independent. Resume only with the same profile and unchanged recipes.
+
+The high preset keeps one stratified launch per equal-area cell for the entire shot. Increasing the count with a partial extra pass left faint ripples on the blue sheets in Nautilus. A fixed count also keeps the same initial conditions through each camera move. Widths below are Gaussian standard deviations in 4K pixels.
+
+| Study | Standard 4K, millions per frame | High 4K, millions per frame | High width (px) |
+| --- | ---: | ---: | ---: |
+| Three Flights, final four seconds | 60 | 120 | 1.35 |
+| Doublet | 64 | 128 | 1.22 |
+| Orchid | 32.8 → 123.2 | 192 | 1.55 |
+| Crossing Interior | 31.6 → 120 | 192 | 1.45 |
+| Nautilus | 31.6 → 122 | 176 | 1.50 |
+| Square Orchid | 32 | 64 | 1.24 |
+| Square Nautilus | 31.6 → 128 | 176 | 1.48 |
+| Turning Star | 54.3 | 90.5 | 1.22 |
+| Glass Marble | 120 → 45.6 | 144 | 1.38 |
+
+For the maps, high sampling uses 4 samples per pixel on Pearl, 9 on Undertow and 16 on Pinwheel. Citadel keeps 360 orbits of 120,000 impacts and its nine-frame exposure. The high preset uses H.264 CRF 12 through the opening, composites and coda. The launch conditions, shot timing, cameras, overlays and music stay the same.
+
+To compare the two presets without starting a full render, run `python studies/BilliardFilm/compare_uhd.py`. This renders five frames per setting for eight studies, then saves native crops in `runs/billiard-film-09-comparison`. The script measures residual luma variation in fixed smooth regions of Doublet, Orchid and Crossing Interior. Use `--reuse` to rebuild the sheets from the same clips.
+
+On the Core Ultra 7 265H, the draft 09 probes gave the following results. Each value averages the residual standard deviation after removing a quadratic gradient from each 64 × 48 patch in five encoded frames. The figures describe those patches only. The wider splats soften the thinnest lines slightly.
+
+| Study | Standard 4K | High sampling |
+| --- | ---: | ---: |
+| Doublet | 0.63 | 0.40 |
+| Orchid | 5.14 | 2.21 |
+| Crossing Interior | 3.84 | 1.45 |
+
+Short timed ranges from the 12 studies suggest about 5.1 hours for high-sampling clean masters. A 72-frame overlay trial took 11.3 seconds, implying about 19 minutes of compositing across the studies. Allow roughly 6–7 hours total including the opening, edit and checks. Sustained CPU speed and other jobs can change this estimate.
+
 ## Sampling and camera
 
 The C# study links the CLI's CPU billiard, camera, density and video code. It reads the [stadium and square recipes](../../examples/billiards) and adds a rounded-rectangle solver. Each output frame samples a fixed table. Movement between frames changes the domain for the next ensemble. Impacts are specular and the walls impart no velocity.

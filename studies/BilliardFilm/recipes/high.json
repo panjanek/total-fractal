@@ -1,0 +1,14 @@
+{
+  "stretch": {"points": 120000000, "pattern": "stratified", "splatSigma": 1.35},
+  "doublet": {"points": 128000000, "splatSigma": 1.22},
+  "orchid": {"points": 192000000, "splatSigma": 1.55},
+  "crossing": {"points": 192000000, "splatSigma": 1.45},
+  "nautilus": {"points": 176000000, "splatSigma": 1.5},
+  "pearl": {"ss": 2},
+  "undertow": {"ss": 3},
+  "square-orchid": {"points": 64000000, "splatSigma": 1.24},
+  "square-nautilus": {"points": 176000000, "splatSigma": 1.48},
+  "turning-star": {"points": 90500000, "splatSigma": 1.22},
+  "pinwheel": {"ss": 4},
+  "glass-marble-end": {"points": 144000000, "splatSigma": 1.38}
+}

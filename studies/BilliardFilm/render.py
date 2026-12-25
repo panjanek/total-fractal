@@ -18,8 +18,10 @@ CLI = REPO / "src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe"
 CUT = HERE / "recipes/cut.json"
 SHOTS = json.loads(CUT.read_text(encoding="utf-8-sig"))
 PROFILE = os.environ.get("BILLIARD_PROFILE", "draft")
-if PROFILE not in ("draft", "uhd", "smoke"):
+if PROFILE not in ("draft", "uhd", "smoke", "uhd-high", "smoke-high"):
     raise ValueError(f"Unknown film profile {PROFILE}")
+HIGH = PROFILE.endswith("-high")
+OVERRIDES = json.loads((HERE / "recipes/high.json").read_text(encoding="utf-8-sig"))
 SCALE = 1 if PROFILE == "draft" else 2
 WIDTH, HEIGHT, FPS = 1920*SCALE, 1080*SCALE, 30*SCALE
 WORK = REPO / "runs" / ("billiard-film-09" + ("" if SCALE == 1 else "-" + PROFILE))
@@ -28,12 +30,25 @@ OPENING = {"id":"opening", "name":"Three Flights", "seconds":40, "poster":755}
 FILM = [OPENING, *SHOTS]
 DRAFT = "billiards-draft-09.mp4" if SCALE == 1 else "billiards-09-4k60.mp4"
 FADE = 4
+COMPOSITE_CRF = 12 if HIGH else 14
 ENCODER = ["-c:v", "libx264", "-preset", "medium", "-threads", "6",
            "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 
 
 def frames(shot):
     return shot.get("seconds", 8) * FPS
+
+
+def high_shot(shot):
+    """Keep the camera clock and use one launch per cell throughout each cloud shot."""
+    detail = OVERRIDES.get(shot["id"], {})
+    master = {**shot, **detail}
+    if "points" in detail:
+        # Absolute counts keep every cell equally represented throughout the flight.
+        # A partial extra pass can project regular ripples on the near surfaces.
+        for key in ("deepPoints", "uhdScale", "uhdDeepScale"):
+            master.pop(key, None)
+    return master
 
 
 def outlines():
@@ -50,7 +65,12 @@ def source(shot, reuse=False, start=0, length=None):
         return out
     out.parent.mkdir(parents=True, exist_ok=True)
     temp = out.with_suffix(".tmp.mp4")
-    sp.run([EXE, CUT, shot["id"], temp, "--range", str(WIDTH), str(FPS), str(start),
+    spec = CUT
+    if HIGH:
+        # Preserve the edit and guide clocks. Only the clean master needs extra sampling.
+        spec = out.with_suffix(".json")
+        spec.write_text(json.dumps([high_shot(shot)]), encoding="utf-8")
+    sp.run([EXE, spec, shot["id"], temp, "--range", str(WIDTH), str(FPS), str(start),
             str(frames(shot) if length is None else length)], check=True, cwd=REPO)
     temp.replace(out)
     return out
@@ -110,7 +130,7 @@ def composite(shot, original, out, tables, start=0, length=None):
                "-framerate", str(FPS), "-i", "-", "-loop", "1", "-framerate", str(FPS), "-i", label, "-filter_complex",
                f"[0:v][1:v]overlay=W-w-{x}:H-h-{y}:shortest=1[inset];"
                f"[2:v]format=rgba{fade}[text];[inset][text]overlay={54*SCALE}:H-h-{46*SCALE}:shortest=1",
-               "-an", "-frames:v", str(n), *ENCODER, "-crf", "14", tmp]
+               "-an", "-frames:v", str(n), *ENCODER, "-crf", str(COMPOSITE_CRF), tmp]
     tables = tables[:start+n]
     trails = trace(tables, shot["seed"], FPS)
     for _ in range(start):
@@ -130,12 +150,20 @@ def stretch(reuse=False, length=None):
     job = json.loads(spec.read_text(encoding="utf-8-sig"))
     clip = WORK / "raw/stretch.mp4"
     clip.parent.mkdir(exist_ok=True, parents=True)
+    points = job["sampling"]["points"]*SCALE
+    if HIGH:
+        detail = OVERRIDES["stretch"]
+        points = detail["points"]
+        job["sampling"].update(points=points, pattern=detail["pattern"])
+        job["plot"]["splatSigma"] = detail["splatSigma"]
+        spec = clip.with_suffix(".json")
+        spec.write_text(json.dumps(job), encoding="utf-8")
     total = job["frames"]*SCALE
     n = total if length is None else length
     if not reuse or not clip.exists():
         sp.run([CLI, "billiard", spec, "--video", clip, "--width", str(WIDTH), "--height", str(HEIGHT),
                 "--fps", str(FPS), "--frames", str(total), "--end", str(n),
-                "--points", str(job["sampling"]["points"]*SCALE), "--crf", "12", "--overwrite"], check=True)
+                "--points", str(points), "--crf", "12", "--overwrite"], check=True)
     tables = []
     for i in range(n):
         u = i/(total-1)
@@ -149,7 +177,7 @@ def stretch(reuse=False, length=None):
 def opening(reuse=False, probe=None):
     stretch(reuse, probe)
     sp.run([sys.executable, HERE.parent / "BilliardIntro/film.py", "--work", WORK, "--scale", str(SCALE),
-            *(["--probe", str(probe)] if probe else [])], check=True)
+            "--crf", str(COMPOSITE_CRF), *(["--probe", str(probe)] if probe else [])], check=True)
 
 
 def render(only=None, keep=False, reuse_raw=False):

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import subprocess as sp
 
-from render import WIDTH, HEIGHT, DRAFT, ENCODER, FADE, FILM, FPS, GALLERY, WORK, frames
+from render import WIDTH, HEIGHT, COMPOSITE_CRF, DRAFT, ENCODER, FADE, FILM, FPS, GALLERY, WORK, frames
 from rhythm import measure
 
 
@@ -42,7 +42,7 @@ def assemble(music):
             end = WORK / "end.mp4"
             dissolve = f"tpad=stop_mode=clone:stop={FADE*FPS},fade=out:st={n/FPS}:d={FADE-.1}"
             sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path,
-                    "-an", "-vf", dissolve, *ENCODER, "-crf", "13", end], check=True)
+                    "-an", "-vf", dissolve, *ENCODER, "-crf", str(min(13, COMPOSITE_CRF)), end], check=True)
             start += FADE*FPS
             check_video(end, n+FADE*FPS)
             path = end
