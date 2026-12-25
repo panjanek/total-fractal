@@ -81,14 +81,20 @@ def verify(music):
         if delta.max() > (1 if shot is SHOTS[-1] else 0):
             raise ValueError(f"Unexpected frames at {name}, worst difference {delta.max():.4f}")
         if shot is OPENING:
-            if frames(shot) != 32*FPS or min(y[i*FPS, 6:20].max() for i in (2,6)) < 100:
+            if frames(shot) != 40*FPS or min(y[i*FPS, 6:20].max() for i in (2,6,11,14)) < 100:
                 raise ValueError("Check opening length and titles")
             continue
         if frames(shot) not in (8*FPS, 16*FPS) or start % (8*FPS):
             raise ValueError(f"Off-grid study {name}")
         sample = y[start+shot["poster"], 103:129, 192:234]
-        if y[start+shot["poster"], 121:128, 9:102].max() < 100:
+        if y[start+2*FPS, 121:128, 9:102].max() < 100:
             raise ValueError(f"Unreadable subtitle in {name}")
+        if frames(shot) > 8*FPS:
+            # At seven seconds the text region should match the clean master.
+            bare = pictures(GALLERY.parent / "raw" / clip.name, "-ss", "7", "-t", "1")
+            delta = bare[:, 120:128, 7:178].astype("f") - y[start+7*FPS:start+8*FPS, 120:128, 7:178]
+            if np.mean(np.abs(delta)) > 2:
+                raise ValueError(f"Check subtitle fade in {name}")
         if sample.max() < 42:
             raise ValueError(f"Missing lower-right diagram in {name}")
     levels = y[-FADE*FPS:].mean((1,2))

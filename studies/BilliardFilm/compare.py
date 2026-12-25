@@ -31,6 +31,7 @@ def compare():
         luminance = []
         for col in range(3):
             config = dict(shot)
+            config.pop("deepPoints", None)  # compare fixed sample counts
             if col < 2:
                 config.pop("grade")
             if col == 0:

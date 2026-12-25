@@ -7,8 +7,9 @@ using TotalFractal.Infrastructure;
 using static System.Math;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-if (args.Length is < 3 or > 6)
-    throw new ArgumentException("Expected cut.json ID output.mp4 or cut.json ID still.png frame [width] [palette].");
+bool range = args.Length > 3 && args[3] == "--range";
+if (range ? args.Length is < 8 or > 10 : args.Length is < 3 or > 6)
+    throw new ArgumentException("Expected cut.json ID output.mp4 [--range width fps start length [scale] [palette]] or cut.json ID still.png frame [width] [palette].");
 var shots = JsonSerializer.Deserialize<Shot[]>(File.ReadAllText(args[0]),
     new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })!;
 if (args[1] == "--outlines")
@@ -18,13 +19,18 @@ if (args[1] == "--outlines")
     return 0;
 }
 var shot = shots.Single(s => s.Id == args[1]);
-if (args.Length == 6) shot = shot with { Palette = args[5] };
+if (range)
+    shot = shot with { Fps = int.Parse(args[5]), SampleScale = args.Length >= 9 ? double.Parse(args[8]) : 1 };
+if (args.Length is 6 or 10) shot = shot with { Palette = args[^1], Grade = args[^1] };
+if (shot.Fps is not (30 or 60) || !(shot.SampleScale > 0 && shot.SampleScale <= 8) ||
+    !(shot.RampFrom >= 0 && shot.RampFrom < shot.RampTo && shot.RampTo <= 1))
+    throw new ArgumentException("Expected 30 or 60 fps, scale in (0,8] and an ordered ramp within [0,1].");
 int width = args.Length > 4 ? int.Parse(args[4]) : 1920;
 int height = width * 9 / 16;
 if (width < 32 || width % 32 != 0 || shot.Ss < 1)
     throw new ArgumentException("Use a positive multiple of 32 for width and at least one sample.");
 var renderer = new Renderer(shot, width, height);
-if (args.Length >= 4)
+if (!range && args.Length >= 4)
 {
     byte[] image = new byte[width * height * 4];
     int frame = int.Parse(args[3]);
@@ -33,16 +39,20 @@ if (args.Length >= 4)
     ScreenshotWriter.Save(image, width, height, args[2]);
     return 0;
 }
-var job = new FrameJob { Width = width, Height = height, Fps = 30, Crf = 12, Video = args[2] };
-return FrameOutput.Write(job, shot.Frames, 30, shot.Name, (index, pixels, _) => renderer.Draw(index, pixels));
+int start = range ? int.Parse(args[6]) : 0;
+int end = range ? checked(start + int.Parse(args[7])) : shot.Frames;
+if (start < 0 || end <= start || end > shot.Frames) throw new ArgumentOutOfRangeException(nameof(start));
+var job = new FrameJob { Width = width, Height = height, Fps = shot.Fps, Start = start, End = end, Crf = 12, Video = args[2] };
+return FrameOutput.Write(job, shot.Frames, shot.Fps, shot.Name, (index, pixels, _) => renderer.Draw(index, pixels));
 
 internal sealed record Shot(string Id, string Name, string Kind, int Poster, string? Source = null, int Seconds = 8,
     int Start = 0, double A = 0, double B = 1, double Yaw = 0, double Turn = 0, double Pitch = 0,
     double Zoom = 1, double Gain = 1, string Palette = "moon", int Ss = 1,
     int HoldStart = 0, int HoldEnd = 0, int? Points = null, string? Grade = null,
-    CameraKey[]? Flight = null, double? EndGain = null)
+    CameraKey[]? Flight = null, double? EndGain = null, int Fps = 30, double SampleScale = 1,
+    int? DeepPoints = null, double RampFrom = 0, double RampTo = 1)
 {
-    public int Frames => Seconds * 30;
+    public int Frames => Seconds * Fps;
     public bool IsSection => Id.StartsWith("citadel", StringComparison.Ordinal);
 
     public static double Ease(double t, double amount) => t - amount * Sin(Tau * t) / Tau;
@@ -51,9 +61,9 @@ internal sealed record Shot(string Id, string Name, string Kind, int Poster, str
     public double Fraction(double t)
     {
         if (HoldStart + HoldEnd == 0) return A + (B - A) * (IsSection ? t : Ease(t, .74));
-        double span = Frames - 1 - HoldStart - HoldEnd;
+        double span = Frames - 1 - (HoldStart + HoldEnd) * Fps / 30d;
         if (span <= 0) throw new ArgumentException("Holds leave no room for motion.");
-        double u = Clamp((t * (Frames - 1) - HoldStart) / span, 0, 1);
+        double u = Clamp((t * (Frames - 1) - HoldStart * Fps / 30d) / span, 0, 1);
         if (u == 0) return A;
         if (u == 1) return B;
         // A cubic approach stretches the final few percent of the transition.
@@ -123,7 +133,7 @@ internal sealed record Shot(string Id, string Name, string Kind, int Poster, str
         const double ramp = .8, length = 25 - ramp;
         static double Ramp(double u) => u / 2 - ramp * Sin(PI * u / ramp) / (2 * PI);
         static double Reflect(double p) => (1 - Radius - 1e-7) * (1 - Abs((p + 1) % 4 - 2));
-        double t = Clamp((Start + frame) / 30d - 5, 0, 25);
+        double t = Clamp(Start / 30d + frame / (double)Fps - 5, 0, 25);
         double phase = (t < ramp ? Ramp(t) : t > length ? length - Ramp(25 - t) : t - ramp / 2) / length;
         return new(Reflect(6 * phase), Reflect(4 * phase), Radius);
     }
@@ -132,7 +142,7 @@ internal sealed record Shot(string Id, string Name, string Kind, int Poster, str
 internal sealed partial class Renderer
 {
     private readonly Shot shot;
-    private readonly int width, height;
+    private readonly int width, height, initialPoints;
     private readonly int[] colors;
     private readonly ParallelOptions parallel = new();
     private readonly BilliardRecipe recipe;
@@ -164,7 +174,7 @@ internal sealed partial class Renderer
             }
             recipe = recipe with
             {
-                Frames = shot.Kind == "bounce" ? 900 : shot.Frames,
+                Frames = shot.Kind == "bounce" ? 30 * shot.Fps : shot.Frames,
                 Poster = shot.Poster,
                 Width = width,
                 Height = height
@@ -180,6 +190,7 @@ internal sealed partial class Renderer
             }
             if (shot.Grade != null) recipe.Plot.Palette = shot.Grade;
             if (shot.Points != null) recipe.Sampling.Points = shot.Points.Value;
+            initialPoints = recipe.Sampling.Points;
             if (shot.Kind != "cap") original = new BilliardPlan(recipe, Environment.ProcessorCount);
             return;
         }
@@ -202,7 +213,13 @@ internal sealed partial class Renderer
         {
             if (shot.Kind == "bounce")
                 recipe.Table.Obstacles[0] = shot.Circle(frame);
-            original.Draw(shot.Start + frame, pixels);
+            // Retain the same deterministic sample prefix while filling the widening field of view.
+            double u = Clamp((t - shot.RampFrom) / (shot.RampTo - shot.RampFrom), 0, 1);
+            u = u * u * (3 - 2 * u);
+            recipe.Sampling.Points = checked((int)Round(shot.SampleScale *
+                (initialPoints + ((shot.DeepPoints ?? initialPoints) - initialPoints) * u)));
+            if (recipe.Sampling.Points is < 1 or > 500_000_000) throw new ArgumentOutOfRangeException(nameof(shot));
+            original.Draw(shot.Start * shot.Fps / 30 + frame, pixels);
         }
         else if (shot.IsSection) Expose(frame, pixels);
         else if (shot.Kind is "cap" or "oval") Map(t, pixels);

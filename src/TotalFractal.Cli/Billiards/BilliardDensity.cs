@@ -14,6 +14,9 @@ internal static class BilliardPalette
             // Sequential luminance for density plots, even through the warm highlights.
             "opal" => "020512 071333 15245c 303e91 3363b1 288bbd 31aec5 5bcfcf 96e5d6 ccedcd ffeec5 ffffee",
             "copper" => "020611 05152a 092c47 104761 14657b 1c888e 52a99d 93c5a5 e2d393 ffdf94 fff0bc fffff0",
+            "prism" => "020413 0e1130 251c5c 3c348f 365cbd 238abf 22b6c8 68dbce b5e7bb ffe09b ffa05b ff7157 ffe7b3 fffff1",
+            "sunrise" => "040414 17112f 2b194d 462575 684094 9354a4 bc619a e77c87 fe9668 ffb956 ffdb87 fff2b8 fffff3",
+            "laguna" => "010610 031a2d 073653 085371 087689 17a6a4 53d4bc b7edc1 f4f2ac ffbb66 f97a52 ff9294 ffdcca fffff7",
             "moon" => "010614 041637 13255c 31388b 4a54af 3d9fc6 63dad8 bdeed5 fceba2 f97558 fff5d7",
             "bronze" => "01040c 061124 0a1f3a 14445b 148289 58c3b2 c3edde fbf0be fbb154 f9844b f9ac75 fff5c7",
             "ultra" => "040311 110e2a 2c1f60 4c3a9c 536ed4 50b8e4 86e9ea ecfde0 fcb475 fb6664 ffe9b6",

@@ -51,9 +51,9 @@ def trajectory(shot):
 
 
 class Scene:
-    def __init__(self, shot):
+    def __init__(self, shot, scale=1):
         self.shot = shot
-        self.s = Canvas()
+        self.s = Canvas(scale)
         self.a = shot['half']
         self.width = 2*(self.a+1)
         self.dim = shot['dimensions']
@@ -115,6 +115,32 @@ class Scene:
         self.hit = np.searchsorted(self.distance, self.dist, side='right')-1
         self.count = max(0, self.hit-self.last+1) if t >= self.point_time else 0
 
+    def trail(self, track, distance, dist, color, alpha):
+        s = self.s
+        # Only draw the last few flights, with constant-distance fading behind the ball.
+        pts = track[:, :2]
+        head = np.searchsorted(distance, dist, side='right')-1
+        fraction = (dist-distance[head]) / track[head+1, 3]
+        pos = mix(pts[head], pts[head+1], fraction)
+        ball = self.centre + pos*self.scale
+        reach = 1.65*self.width
+        start = int(np.searchsorted(distance, dist-reach, side="left"))
+        for i in range(max(start-1, 0), head+1):
+            end = dist if i == head else distance[i+1]
+            p = self.centre + pts[i]*self.scale
+            q = ball if i == head else self.centre + pts[i+1]*self.scale
+            for j in range(54):
+                weight = max(0, 1-(dist-mix(distance[i], end, (j+.5)/54))/reach)
+                s.line([mix(p, q, j/54), mix(p, q, (j+1)/54)], color, 2+2*weight,
+                       alpha*.78*weight**1.5)
+            if i < head:
+                weight = max(0, 1-(dist-end)/reach)
+                s.circle(q, 4.5, WHITE, weight*alpha)
+        return ball
+
+    def trails(self, alpha):
+        return self.trail(self.track, self.distance, self.dist, '#61cafa', alpha)
+
     def table(self):
         s, t, alpha = self.s, self.t, self.visibility
         if alpha <= .001:
@@ -124,25 +150,7 @@ class Scene:
         s.line(path, '#55c9ff', 11, .13*alpha)
         s.line(path, '#71dcd2', 4.5, alpha, fill='#081d2e')
         s.line(path, '#e3ffff', 1.4, .94*alpha)
-        # Only draw the last few flights, with constant-distance fading behind the ball.
-        pts = self.track[:, :2]
-        head = self.hit
-        fraction = (self.dist-self.distance[head]) / self.track[head+1, 3]
-        pos = mix(pts[head], pts[head+1], fraction)
-        self.head = self.centre + pos*self.scale
-        reach = 1.65*self.width
-        start = int(np.searchsorted(self.distance, self.dist-reach, side="left"))
-        for i in range(max(start-1, 0), head+1):
-            end = self.dist if i == head else self.distance[i+1]
-            p = self.centre + pts[i]*self.scale
-            q = self.head if i == head else self.centre + pts[i+1]*self.scale
-            for j in range(54):
-                weight = max(0, 1-(self.dist-mix(self.distance[i], end, (j+.5)/54))/reach)
-                s.line([mix(p, q, j/54), mix(p, q, (j+1)/54)], '#61cafa', 2+2*weight,
-                       alpha*.78*weight**1.5)
-            if i < head:
-                weight = max(0, 1-(self.dist-end)/reach)
-                s.circle(q, 4.5, WHITE, weight*alpha)
+        self.head = self.trails(alpha)
         if self.perimeter:
             origin = self.centre + vec(self.width/2*self.radius, 0)
             s.circle(origin, 6, WHITE, self.guide)

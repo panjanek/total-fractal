@@ -4,7 +4,9 @@ from collections import deque
 from math import cos, sin, hypot, radians, tau
 
 FPS = 30
-STEPS = 12
+STEPS = 60
+STRIDE = 5
+TRAIL = 36 * STEPS // STRIDE  # 1.2 seconds at 30 fps
 BALL = 4.8
 
 
@@ -49,8 +51,11 @@ def interpolate(a, b, t):
     return [u + (v-u)*t for u, v in zip(a, b, strict=True)]
 
 
-def trace(tables, seed):
+def trace(tables, seed, fps=FPS):
     """Substep the reflections as the walls move. Yield a rolling trail per video frame."""
+    if fps not in (30, 60):
+        raise ValueError("Unsupported inset frame rate")
+    steps = STEPS * FPS // fps
     wall, holes = tables[0]["Wall"], tables[0]["Obstacles"]
     rad = BALL / scale(wall[0])
     for i in range(120):
@@ -62,16 +67,16 @@ def trace(tables, seed):
         raise ValueError("No free launch point in the first table")
     angle = tau * (seed*.381966 % 1)
     vx, vy = cos(angle), sin(angle)
-    trail = deque([(x, y)], maxlen=84)
+    trail = deque([(x, y)], maxlen=TRAIL)
     previous = tables[0]
     for i, current in enumerate(tables):
-        for j in range(1, STEPS+1) if i else ():
-            t = j / STEPS
+        for j in range(1, steps+1) if i else ():
+            t = j / steps
             wall = interpolate(previous["Wall"], current["Wall"], t)
             holes = [interpolate(a, b, t) for a, b in zip(previous["Obstacles"], current["Obstacles"], strict=True)]
             # Keep the apparent speed similar across narrow and wide tables.
             px = scale(wall[0])
-            travel = 355 / (px * FPS * STEPS)
+            travel = 1775 / (px * fps * steps)
             rad = BALL / px
             x, y = x + vx*travel, y + vy*travel
             for _ in range(5):
@@ -82,7 +87,7 @@ def trace(tables, seed):
                 dot = vx*nx + vy*ny
                 if dot < 0:
                     vx, vy = vx-2*dot*nx, vy-2*dot*ny
-            if j % 3 == 0:
+            if j % STRIDE == 0:
                 trail.append((x, y))
         if space(x, y, wall, holes)[0] < rad - .005:
             raise ValueError(f"Pinched ball at frame {i}, choose a different seed")

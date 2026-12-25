@@ -1,5 +1,9 @@
 # From bounce to point
 
+The [scored edit](film.py) opens on two launches differing by 0.01°. It follows one into the measurements and hands off to the moving surface at 36 seconds. See [the film instructions](../BilliardFilm/README.md) to render this version and the native 4K trial.
+
+## Original alternatives
+
 Three standalone 1920 × 1080, 30 fps silent introductions for [Billiards in Motion](../BilliardFilm/README.md). Run from the repository root on Windows with Python 3.10+, Pillow, NumPy, Matplotlib, Segoe UI, Consolas, FFmpeg and FFprobe.
 
 ```powershell

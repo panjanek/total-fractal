@@ -1,4 +1,4 @@
-"""Edit the 32-second opening and 14 silent studies to the local soundtrack."""
+"""Edit the 40-second opening and 12 silent studies to the local soundtrack."""
 
 import argparse
 import json

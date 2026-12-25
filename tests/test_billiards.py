@@ -113,14 +113,14 @@ class Billiards(unittest.TestCase):
 
     def test_density_palettes(self):
         images = []
-        for palette in ('opal', 'copper'):
+        for palette in ('opal', 'copper', 'prism', 'sunrise', 'laguna'):
             self.cli('orchid', '--width', '240', '--height', '136', '--points', '80000',
                      '--frame', '127', '--palette', palette, '--out', 'cloud.png')
             with Image.open(self.work/'cloud.png') as im:
                 rgb = im.convert('RGB')
                 self.assertGreater(len(rgb.getcolors(32768)), 100)
                 images.append(rgb.tobytes())
-        self.assertNotEqual(*images)
+        self.assertEqual(len(set(images)), 5)
 
     def test_surface(self):
         args = ['--width', '240', '--height', '136', '--points', '50173', '--frames', '3']

@@ -139,9 +139,11 @@ parallel computation. Surface and portrait plots use bilinear deposits, separabl
 blur (`plot.blur` in [0,0.5]) and logarithmic brightness. The density renderer reuses
 a bounded number of float buffers and combines them in fixed order. Higher
 `--points` reduces grain. Maps use `--ss N` for N × N subpixels. Palettes are
-`ultra`, `moon`, `bronze`, `tulip`, `night`, `dusk`, `opal` and `copper`. For projected density,
+`ultra`, `moon`, `bronze`, `tulip`, `night`, `dusk`, `opal`, `copper`, `prism`, `sunrise` and `laguna`. For projected density,
 `opal` runs from blue to cream and `copper` from teal to gold. Both increase in
-brightness towards the densest areas. Animate exposure with `to.gain`.
+brightness towards the densest areas. For a wider range of hues try
+`prism` (violet to cyan and coral), `sunrise` (plum to rose and amber) or
+`laguna` (teal to yellow and coral). Animate exposure with `to.gain`.
 
 `--out FILE.png --frame N` draws a still. `--out DIR` writes resumable PNGs.
 `--video FILE.mp4` streams to FFmpeg and accepts `--codec`, `--crf` and `--ffmpeg`.

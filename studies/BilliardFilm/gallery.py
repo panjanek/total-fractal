@@ -12,7 +12,7 @@ from render import DRAFT, FILM, FPS, GALLERY, HERE, frames
 
 # Short descriptions for the viewer. Keep the edit order in cut.json only.
 NOTES = {
-    "opening": ("Opening · Bunimovich stadium", "Each point uses three flight lengths. At the next bounce, keep the last two and measure one more. Watch the stadium stretch during the final four seconds."),
+    "opening": ("Opening · Bunimovich stadium", "Two launches just 0.01° apart quickly diverge. Follow the cyan ball as three flight lengths become one point. At the next bounce, keep the last two and measure one more. Watch the stadium stretch during the final four seconds."),
     "lantern": ("Stadium", "Two impacts frame a third. The midpoint of the outer pair gives the position, and the middle impact gives the depth."),
     "three-flights": ("Stadium", "Each axis measures the length of one flight between walls. Three consecutive flights make a point."),
     "staircase": ("Stadium", "Follow three successive impacts around the boundary. Their three positions along the perimeter form a staircase."),
@@ -71,7 +71,7 @@ def sheet(data, name, selection, cols=3):
         if index is None:
             pen.text((x+22, y+94), "Billiards in Motion", font=ImageFont.truetype(str(fontdir / "seguisb.ttf"), 41),
                      fill="#f2f7ff")
-            pen.text((x+24, y+160), "15 SCENES    /    1080p    /    2:44", font=mono, fill="#7ce7cd")
+            pen.text((x+24, y+160), "13 SCENES    /    1080p    /    2:44", font=mono, fill="#7ce7cd")
             continue
         row = data[index]
         with Image.open(GALLERY / (row["id"]+".jpg")) as im:
@@ -88,7 +88,7 @@ def settled():
     panel = Image.new("RGB", (1488, 334), "#0c1017")
     pen = ImageDraw.Draw(panel)
     font = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 20)
-    for i, (name, time) in enumerate([("Pearl", 87.5), ("Citadel", 151.5), ("Glass Marble", 159.94)]):
+    for i, (name, time) in enumerate([("Pearl", 103.5), ("Citadel", 151.5), ("Glass Marble", 159.94)]):
         raw = sp.check_output(["ffmpeg", "-v", "error", "-ss", str(time),
                                "-i", GALLERY / DRAFT, "-frames:v", "1",
                                "-c:v", "png", "-f", "image2pipe", "-"])
@@ -104,8 +104,8 @@ def build():
     for shot in FILM:
         poster(shot)
     settled()
-    sheet(data, "all-studies.jpg", range(len(data)))
-    sheet(data, "highlights.jpg", [0, 1, 3, 4, 5, 14])
+    sheet(data, "all-studies.jpg", [None, *range(len(data))], cols=2)
+    sheet(data, "highlights.jpg", [0, 1, 2, 3, 4, 12])
     page = (HERE / "gallery.html").read_text(encoding="utf-8-sig")
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     (GALLERY / "index.html").write_text(page.replace("/* CUT */[]", payload), encoding="utf-8")

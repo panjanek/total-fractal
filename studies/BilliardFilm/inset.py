@@ -4,7 +4,7 @@ from math import cos, sin, pi
 
 from PIL import Image, ImageDraw, ImageFont
 
-from tracer import BALL, scale as pixels_per_unit
+from tracer import BALL, TRAIL, scale as pixels_per_unit
 
 SIZE = (338, 214)
 MARGIN = (50, 44)
@@ -14,10 +14,10 @@ ARC = (102, 243, 224, 255)
 BODY = (255, 195, 110, 255)
 
 
-def diagram(shot, outline, trail):
+def diagram(shot, outline, trail, resolution=1):
     table, holes = outline["Wall"], outline["Obstacles"]
     w, h = SIZE
-    k = SCALE
+    k = SCALE * resolution
     im = Image.new("RGBA", (w * k, h * k))
     pen = ImageDraw.Draw(im)
     # A translucent dark ground keeps the lines readable over full-bleed maps.
@@ -41,15 +41,21 @@ def diagram(shot, outline, trail):
 
     edges = path(*table)
     outline = sum(edges, [])
-    pen.polygon(outline, fill=(9, 23, 41, 238))
+    # Clip the older, longer trace to the current moving boundary.
+    inside = Image.new("RGBA", im.size, (9, 23, 41, 238))
+    mask = Image.new("1", im.size)
+    ImageDraw.Draw(mask).polygon(outline, fill=1)
+    tail = ImageDraw.Draw(inside)
     # Use the same physical coordinates for every trail vertex even as the scale changes.
     def screen(pt):
         return round(k*(w/2 + scale*pt[0])), round(k*(h/2 - scale*pt[1]))
 
     for j in range(1, len(trail)):
-        t = 1 - (len(trail)-1-j) / 84
-        color = (int(9 + 173*t*t), int(23 + 204*t), int(41 + 214*t), 250)
-        pen.line((screen(trail[j-1]), screen(trail[j])), fill=color, width=round((.7+1.9*t)*k))
+        t = 1 - (len(trail)-1-j) / TRAIL
+        v = .25*t**1.25 + .75*t**8
+        color = (int(9 + 173*v*v), int(23 + 204*v), int(41 + 214*v), 250)
+        tail.line((screen(trail[j-1]), screen(trail[j])), fill=color, width=round((.85+1.6*v)*k))
+    im.paste(inside, mask=mask)
     pen.line(outline + outline[:1], fill=WALL, width=2*k, joint="curve")
     for arc in edges:
         pen.line(arc, fill=ARC, width=2*k, joint="curve")
@@ -65,7 +71,7 @@ def diagram(shot, outline, trail):
     for radius, color in [(BALL+1, "#2298cb"), (BALL, "#efffff")]:
         d = radius*k
         pen.ellipse((u-d, v-d, u+d, v+d), fill=color)
-    return im.resize(SIZE, Image.Resampling.LANCZOS)
+    return im.resize((w*resolution, h*resolution), Image.Resampling.LANCZOS)
 
 
 def caption(text, filename):

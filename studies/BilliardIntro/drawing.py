@@ -58,21 +58,23 @@ def halo(size, color):
 
 
 class Canvas:
-    def __init__(self):
-        self.r = RendererAgg(1920, 1080, 72)
+    def __init__(self, scale=1):
+        self.scale = scale
+        w, h = 1920*scale, 1080*scale
+        self.r = RendererAgg(w, h, 72*scale)
         self.gc = self.r.new_gc()
         self.gc.set_capstyle("round")
         self.gc.set_joinstyle("round")
         self.gc.set_snap(False)
         self.frame = np.asarray(self.r.buffer_rgba())
-        self.xy = Affine2D().scale(1, -1).translate(0, 1080)
+        self.xy = Affine2D().scale(scale, -scale).translate(0, h)
         self.background = np.empty_like(self.frame)
-        y, x = np.ogrid[-1:1:1080j, -1:1:1920j]
+        y, x = np.ogrid[-1:1:h*1j, -1:1:w*1j]
         glow = np.exp(-1.6*x*x-1.6*y*y)
         for channel, (base, add) in enumerate(((2, 4), (5, 10), (15, 17))):
             self.background[:, :, channel] = base + glow*add
         self.background[:, :, 3] = 255
-        self.background[19::40, 19::40, :3] += np.array([7, 10, 14], dtype="uint8")
+        self.background[19*scale::40*scale, 19*scale::40*scale, :3] += np.array([7, 10, 14], dtype="uint8")
 
     def start(self):
         self.frame[:] = self.background
@@ -102,15 +104,15 @@ class Canvas:
         if alpha < .999:
             img = img.copy()
             img[:, :, 3] = (img[:, :, 3] * alpha).astype('uint8')
-        self.r.draw_image(self.gc, round(pos[0]-w/2), round(1080-pos[1]-h/2), img)
+        self.r.draw_image(self.gc, round(pos[0]*self.scale-w/2), round((1080-pos[1])*self.scale-h/2), img)
 
     def glow(self, pos, radius, color, alpha=1):
         if alpha > .001:
-            self.sprite(pos, halo(radius, color), alpha)
+            self.sprite(pos, halo(radius*self.scale, color), alpha)
 
     def text(self, pos, value, size=34, color=WHITE, alpha=1., face="seguisb"):
         if alpha > .001:
-            self.sprite(pos, label(str(value), size, face, color), alpha)
+            self.sprite(pos, label(str(value), size*self.scale, face, color), alpha)
 
     def ball(self, p, color, alpha=1, radius=10):
         self.glow(p, 46, color, .58*alpha)
@@ -130,9 +132,11 @@ class Canvas:
             for pt in zip(x, y):
                 self.circle(pt, radius, '#94f5ed', .94)
             return
+        x *= self.scale
+        y *= self.scale
         x0, y0 = int(x.min())-3, int(y.min())-3
         w, h = int(x.max())+5-x0, int(y.max())+5-y0
-        if x0 < 0 or y0 < 0 or x0+w > 1920 or y0+h > 1080:
+        if x0 < 0 or y0 < 0 or x0+w > self.frame.shape[1] or y0+h > self.frame.shape[0]:
             raise ValueError(f"Clipped cloud at {(x0, y0, w, h)}")
         x -= x0
         y -= y0
@@ -150,7 +154,7 @@ class Canvas:
             blurred[:, 1:] += .26*im[:, :-1]
             return blurred
         density = spread(spread(bins).T).T
-        level = np.log1p(density * 4.7 / ((n/1_600_000)**.75+.047))
+        level = np.log1p(density * (4.7*self.scale**2) / ((n/1_600_000)**.75+.047))
         idx = np.clip(level*147, 0, len(lut)-1).astype('i')
         layer = self.frame[y0:y0+h, x0:x0+w, :3]
         np.add(layer, np.minimum(255-layer, lut[idx]), out=layer)

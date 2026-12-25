@@ -1,28 +1,31 @@
-"""32-second Three Flights opener for the scored billiards edit."""
+"""40-second Three Flights opener for the scored billiards edit."""
 
-from math import cos, expm1, pi, radians, sin, tau
+from math import asin, cos, expm1, pi, radians, sin, tau
 import json
 import subprocess as sp
 
 import numpy as np
 from PIL import Image
 
+from orbit import orbit
 from drawing import AXES, WHITE, MUTED, GOLD, ease, mix
 from render import Scene, FPS, HERE, WORK, SHOTS, SKIP, START, SLOT, vec, norm
 
-CUT = HERE.parents[1] / "runs/billiard-film-03"
+CUT = HERE.parents[1] / "runs/billiard-film-04"
 STRETCH = json.loads((HERE.parent/"BilliardFilm/recipes/stretch.billiard.json").read_text(encoding="utf-8-sig"))
-FIRST_FLIGHT = 8.5
+LEAD = 8
+ANGLE = .01
+FIRST_FLIGHT = LEAD + 8.5
 SAMPLE = 2.75
 FIRST = FIRST_FLIGHT + 3*SAMPLE
-SHIFT = 17.98
-FOURTH = 18.77
-CONTACT = 19.58
-SECOND = 20.60
-RUN = 21.48
-HANDOFF = 28
+SHIFT = LEAD + 17.98
+FOURTH = LEAD + 18.77
+CONTACT = LEAD + 19.58
+SECOND = LEAD + 20.60
+RUN = LEAD + 21.48
+HANDOFF = LEAD + 28
 BLEND = .68
-END = 32
+END = LEAD + 32
 
 
 def color_mix(a, b, t):
@@ -31,17 +34,43 @@ def color_mix(a, b, t):
 
 
 class Opening(Scene):
-    def __init__(self):
+    def __init__(self, scale=1):
         shot = next(s for s in SHOTS if s["id"] == "three-flights")
-        super().__init__(dict(shot, seconds=END, points=2_400_000))
+        super().__init__(dict(shot, seconds=END, points=2_400_000), scale)
         if self.a != STRETCH["table"]["halfLength"] or STRETCH["frames"] != FPS*(END-HANDOFF):
             raise ValueError("Check handoff geometry and frame count")
         self.final_distance = self.distance[self.last+self.number-1]
 
+        # Reverse the existing ray through eleven impacts. The cyan launch
+        # then runs continuously into the very same measured flights.
+        back = orbit(self.a, shot["start"], -shot["tangent"], 12)
+        launch = np.vstack((back[:0:-1], self.track[:SKIP+1]))
+        launch[1:, 3] = np.linalg.norm(np.diff(launch[:, :2], axis=0), axis=1)
+        launch[0, 3] = 0
+        self.lead = launch
+        self.lead_distance = np.cumsum(launch[:, 3])
+        tangent = sin(asin(-back[-1, 4]) + radians(ANGLE))
+        self.other = orbit(self.a, back[-1, 2], tangent, 80)
+        self.other_distance = np.cumsum(self.other[:, 3])
+
+    def trails(self, alpha):
+        if self.time >= FIRST_FLIGHT:
+            return super().trails(alpha)
+        d = self.lead_distance[-1]*self.time/FIRST_FLIGHT
+        head = self.trail(self.lead, self.lead_distance, d, '#61cafa', alpha)
+        # Reveal the second path as the launch-angle caption arrives.
+        opacity = ease((self.time-3.1)/.8)*ease((14.95-self.time)/.95)
+        if opacity > .001:
+            other = self.trail(self.other, self.other_distance, d, GOLD, opacity)
+            self.s.glow(other, 50, GOLD, .66*opacity)
+            self.s.circle(other, 17, GOLD, opacity)
+            self.s.circle(other, 10.5, '#fff0cb', opacity)
+        return head
+
     def clock(self, t):
         now = self.time
         if now < FIRST_FLIGHT:
-            return self.distance[SKIP] * now / FIRST_FLIGHT
+            return max(0, self.distance[SKIP] - self.lead_distance[-1]*(1-now/FIRST_FLIGHT))
         if now < FIRST:
             return super().clock(t)
         if now < RUN:
@@ -61,7 +90,7 @@ class Opening(Scene):
         self.time = now
         # Keep the original demonstration's rail animation on a local clock.
         if now < FIRST_FLIGHT:
-            t = max(0, START + now - FIRST_FLIGHT)
+            t = max(0, START + 1.65*(now - FIRST_FLIGHT))
         elif now < FIRST:
             t = START + (now-FIRST_FLIGHT)*SLOT/SAMPLE
         else:
@@ -160,9 +189,12 @@ class Opening(Scene):
             opacity = ease((t-a)/.28)*ease((b-t)/.28)
             self.s.text((960,y), text, size, color, opacity)
 
-        title("This shape is called a Bunimovich stadium.", -.3, 7.60)
-        title("The ball bounces in a seemingly random pattern.", .15, 3.92, 982, 46)
-        title("This is deterministic chaos.", 3.92, 7.60, 982, 48, AXES[0])
+        title("This shape is called a Bunimovich stadium.", -.3, 15.60)
+        title("The ball bounces in a seemingly random pattern.", .05, 3.55, 982, 46)
+        title(f"Two balls. Launch angles just {ANGLE}° apart.", 3.55, 8.25, 982, 46, GOLD)
+        title("The same starting point. Two very different paths.", 8.25, 12.30, 982, 46)
+        title("This is deterministic chaos.", 12.30, 15.60, 982, 48, AXES[0])
+        t -= LEAD
         title("The first flight length sets x", 7.70, 11.22)
         title("The next flight length sets y", 11.22, 13.95)
         title("A third flight adds depth", 13.95, 16.41)
@@ -170,8 +202,8 @@ class Opening(Scene):
         title("Keep the last two lengths", 17.96, 19.64)
         title("One new flight gives the next point", 19.64, 21.72)
         title("Plot a point at every bounce", 21.72, 24.02)
-        if 22.95 < t < HANDOFF+.18:
-            opacity = ease((t-22.95)/.6)*ease((HANDOFF+.18-t)/.5)
+        if 22.95 < t < HANDOFF-LEAD+.18:
+            opacity = ease((t-22.95)/.6)*ease((HANDOFF-LEAD+.18-t)/.5)
             self.s.text((960,1006),f"{self.count:,} points",32,MUTED,opacity,"consola")
 
 
@@ -204,5 +236,34 @@ def render():
     out.replace(path)
 
 
+def native_trial():
+    """Benchmark two seconds of the divergence at native UHD and 60 distinct frames/s."""
+    import time
+    destination = CUT/"gallery/lab"
+    destination.mkdir(parents=True, exist_ok=True)
+    out = CUT/"intro-4k.tmp.mp4"
+    scene = Opening(scale=2)
+    command = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
+               "-s", "3840x2160", "-r", "60", "-i", "-", "-an", "-c:v", "libx264",
+               "-pix_fmt", "yuv420p", "-preset", "medium", "-threads", "6",
+               "-crf", "14", "-movflags", "+faststart", out]
+    start = time.perf_counter()
+    with sp.Popen(command, stdin=sp.PIPE) as job:
+        for i in range(120):
+            job.stdin.write(scene.draw(9+i/60))
+        job.stdin.close()
+        if job.wait():
+            raise RuntimeError("Failed to render opening test")
+    elapsed = time.perf_counter()-start
+    print(f"UHD opening, 120 frames in {elapsed:.2f} s ({elapsed/120:.3f} s per frame)")
+    out.replace(destination/"launch.mp4")
+
+
 if __name__ == "__main__":
-    render()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--native-trial", action="store_true", help="Render a short 4K60 opening test")
+    if parser.parse_args().native_trial:
+        native_trial()
+    else:
+        render()

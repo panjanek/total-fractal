@@ -1,30 +1,20 @@
 [
   {
-    "id": "nautilus",
-    "name": "Nautilus",
-    "kind": "stadium",
-    "source": "nautilus",
-    "poster": 149,
-    "seed": 25,
-    "caption": "One flight’s displacement and the tangential velocity one bounce later",
-    "grade": "opal",
-    "points": 13512000
-  },
-  {
     "id": "doublet",
     "name": "Doublet",
     "kind": "stadium",
     "source": "doublet",
-    "poster": 116,
+    "poster": 232,
     "seed": 33,
-    "caption": "Two horizontal positions and the tangential velocity between them"
+    "caption": "Two horizontal positions and the tangential velocity between them",
+    "seconds": 16
   },
   {
     "id": "orchid",
     "name": "Orchid",
     "kind": "stadium",
     "source": "orchid",
-    "poster": 228,
+    "poster": 393,
     "seed": 39,
     "caption": "Mean position and tangential velocity over three impacts",
     "grade": "opal",
@@ -342,7 +332,10 @@
         "targetZ": 0
       }
     ],
-    "endGain": 3.45
+    "endGain": 3.45,
+    "deepPoints": 24192000,
+    "rampFrom": 0.45,
+    "rampTo": 0.73
   },
   {
     "id": "crossing",
@@ -354,7 +347,24 @@
     "caption": "Angular momentum and the sum and difference of two flight lengths",
     "grade": "copper",
     "points": 14112000,
-    "seconds": 16
+    "seconds": 16,
+    "deepPoints": 28224000,
+    "rampFrom": 0.14,
+    "rampTo": 0.46
+  },
+  {
+    "id": "nautilus",
+    "name": "Nautilus",
+    "kind": "stadium",
+    "source": "nautilus",
+    "poster": 149,
+    "seed": 25,
+    "caption": "One flight’s displacement and the tangential velocity one bounce later",
+    "grade": "opal",
+    "points": 13512000,
+    "deepPoints": 27024000,
+    "rampFrom": 0.25,
+    "rampTo": 0.7
   },
   {
     "id": "pearl",
@@ -403,23 +413,6 @@
     "caption": "One flight’s displacement and the tangential velocity one bounce later"
   },
   {
-    "id": "box-bloom",
-    "name": "Box Bloom",
-    "kind": "inside",
-    "a": 0,
-    "b": 1,
-    "yaw": -38,
-    "turn": 61,
-    "pitch": 14,
-    "zoom": 0.823,
-    "gain": 1.16,
-    "palette": "moon",
-    "poster": 147,
-    "holdStart": 24,
-    "seed": 82,
-    "caption": "Mean position and tangential velocity over three impacts"
-  },
-  {
     "id": "turning-star",
     "name": "Turning Star",
     "kind": "tilt",
@@ -446,15 +439,6 @@
     "ss": 3,
     "seed": 72,
     "caption": "Colour shows angular momentum after seven bounces"
-  },
-  {
-    "id": "staircase",
-    "name": "Staircase",
-    "kind": "stadium",
-    "source": "staircase",
-    "poster": 120,
-    "seed": 18,
-    "caption": "Three successive positions along the wall give the three coordinates"
   },
   {
     "id": "citadel-return",

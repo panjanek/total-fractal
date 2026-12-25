@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orchid · Colour and point density</title>
+<style>
+*{box-sizing:border-box}body{background:#070b13;color:#eef6ff;font:16px/1.55 "Segoe UI",sans-serif;margin:auto;width:min(1240px,92%)}
+nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:24px 0;border-bottom:1px solid #263549}nav span,.tag{font:14px Consolas,monospace;letter-spacing:1px;color:#99b2ca}
+a{color:#8cead8;text-underline-offset:5px;text-decoration-thickness:1px}
+h1,h2,h3{font-weight:600;line-height:1.15;letter-spacing:-.03em}h1{font-size:clamp(36px,4vw,58px);margin:38px 0 16px}
+h2{font-size:clamp(26px,3vw,39px);margin:0 0 16px}h3{font-size:22px;margin:12px 0 6px}
+p{max-width:80ch;color:#b9c9dc;margin:0 0 22px}
+video,img{background:#0b111c;display:block;width:100%;height:auto;border-radius:10px}
+video{aspect-ratio:16/9}
+.grid,.trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}
+.trio{grid-template-columns:repeat(3,minmax(0,1fr));margin:28px 0 17px}
+section{margin:46px 0;padding-top:36px;border-top:1px solid #263549}
+.line{padding-top:14px}.line p{margin:0}.hero{max-width:1040px;margin:auto}footer{margin:32px 0 55px}
+@media(max-width:740px){.grid,.trio{grid-template-columns:1fr}}
+</style>
+<nav><a href="../index.html">← Billiards in Motion</a><span>STUDIES &nbsp; / &nbsp; DRAFT 04</span></nav>
+<main>
+<h1>Orchid in four colours</h1>
+<p>Four seconds of the same flight, from 1:06 to 1:10 in the film. The camera, point count and exposure follow the same curves in every panel. Play the grid for a synchronized comparison.</p>
+<div class="hero">
+<video src="grades.mp4" controls loop playsinline muted preload="metadata"></video>
+<div class="line"><p>Top row &nbsp; Opal · Prism &nbsp; &nbsp; Bottom row &nbsp; Sunrise · Laguna</p><a href="colour.jpg">Side by side ↗</a></div>
+</div>
+<section>
+<h2>Individual clips</h2>
+<p>Open any colour at full size to see how its highlights define the folds.</p>
+<div class="grid">
+<div><video controls loop playsinline muted preload="metadata" src="opal.mp4" poster="opal.jpg"></video>
+<div class="line"><h3>Opal</h3><a href="opal.mp4">1080p ↗</a></div><p>Film grade · blue, turquoise and cream</p></div>
+<div><video controls loop playsinline muted preload="metadata" src="prism.mp4" poster="prism.jpg"></video>
+<div class="line"><h3>Prism</h3><a href="prism.mp4">1080p ↗</a></div><p>Violet, cyan and a coral band</p></div>
+<div><video controls loop playsinline muted preload="metadata" src="sunrise.mp4" poster="sunrise.jpg"></video>
+<div class="line"><h3>Sunrise</h3><a href="sunrise.mp4">1080p ↗</a></div><p>Plum and rose into amber</p></div>
+<div><video controls loop playsinline muted preload="metadata" src="laguna.mp4" poster="laguna.jpg"></video>
+<div class="line"><h3>Laguna</h3><a href="laguna.mp4">1080p ↗</a></div><p>Deep teal, pale gold and coral</p></div>
+</div>
+</section>
+<section>
+<h2>How many points at 4K?</h2>
+<p>Two details from one frame of Orchid. Each column doubles the number of launches while keeping the exposure normalized. Open the image at actual size to compare the darker surfaces and bright edges.</p>
+<a href="density.png"><img src="density.png" alt="Matching 4K details with 24.2, 48.4 and 96.8 million points" loading="lazy"></a>
+<div class="trio">
+<div><video controls loop muted playsinline preload="none" src="orchid-1x.mp4" poster="orchid-1x.jpg"></video>
+<div class="line"><h3>24.2 M</h3><a href="orchid-1x.mp4">4K60 ↗</a></div></div>
+<div><video controls loop muted playsinline preload="none" src="orchid-2x.mp4" poster="orchid-2x.jpg"></video>
+<div class="line"><h3>48.4 M</h3><a href="orchid-2x.mp4">4K60 ↗</a></div></div>
+<div><video controls loop muted playsinline preload="none" src="orchid-4x.mp4" poster="orchid-4x.jpg"></video>
+<div class="line"><h3>96.8 M</h3><a href="orchid-4x.mp4">4K60 ↗</a></div></div>
+</div>
+<p>Each silent loop has 60 distinct rendered frames. The camera resets after one second. For a fair test of grain, view the files at 100% on a 4K display.</p>
+</section>
+<section class="grid">
+<div><h2>The corner guide at 60 fps</h2>
+<p>Orchid at 48.4 million points with the live billiard guide. The ball moves at the same apparent speed as in the draft and advances in smaller steps between frames.</p><a href="guide.mp4">4K60 inset test ↗</a></div>
+<video controls loop playsinline muted src="guide.mp4" preload="none" poster="guide.jpg"></video>
+</section>
+<section class="grid">
+<div><h2>The opening in 4K</h2>
+<p>Two seconds of the divergence. Watch the two paths separate at the wall. Both launches run at the same speed with an initial difference of 0.01°.</p><a href="launch.mp4">4K60 launch test ↗</a></div>
+<video controls loop playsinline muted src="launch.mp4" preload="none" poster="launch.jpg"></video>
+</section>
+</main>
+<footer><a href="../index.html">← Return to the film</a></footer>
+</html>
