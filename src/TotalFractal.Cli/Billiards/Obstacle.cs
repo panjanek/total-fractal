@@ -75,6 +75,8 @@ internal sealed class Obstacle
         return lengths == null ? t * Perimeter : At(lengths, t);
     }
 
+    public double Curvature(in Particle b) => -BilliardTable.EllipseCurvature(b, rx, ry);
+
     public double Intersection(in Particle b)
     {
         double dx = b.X - x, dy = (b.Y - y) * ratio, v = b.V * ratio;

@@ -86,6 +86,8 @@ internal static class BilliardCommand
 tfractal billiard FILE.billiard.json [options]
 
   Plot     surface: lantern, three-flights, staircase, nautilus, doublet, orchid, kite, crossing
+           map: position, angle, heading, momentum, length, sensitivity, timed-position,
+                exit, escape-time, survival (--ss N)
            --points N --workers N --palette NAME --gain G
   Motion   --frames N or --duration SECONDS --fps 30
   Output   --width 1280 --height 720 --out FILE.png [--frame N] or --out DIR and/or --video FILE.mp4

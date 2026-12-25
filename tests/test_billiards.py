@@ -51,6 +51,32 @@ class Billiards(unittest.TestCase):
         self.invalid({'sampling': {'boundary': 'obstacle'}})
         self.invalid({'to': {'table': {'obstacles': [{'radius': .4}]}}})
 
+    def test_map_charts(self):
+        for axes, study in [('s-p', 'position'), ('xy', 'timed-position'),
+                            ('y-angle', 'sensitivity'), ('xy', 'length')]:
+            data = dict(table=dict(halfLength=.65), width=96, height=54,
+                        plot=dict(type='map', study=study, palette='dusk'),
+                        map=dict(axes=axes, x=0, width=123 if axes == 'y-angle' else 1,
+                                 height=1.6, collisions=12, time=1.5))
+            (self.work / 'custom.json').write_text(json.dumps(data))
+            self.cli('custom.json', '--out', 'map.png')
+            with Image.open(self.work/'map.png') as im:
+                self.assertGreater(len(im.convert('RGB').getcolors(10000)), 10)
+        self.invalid({'map': {'axes': 'xy'}}, 'four-corners')
+        self.invalid({'map': {'ss': 0}}, 'pinwheel')
+
+    def test_known_exit(self):
+        # A narrow patch on the right, facing left, must escape in one hit.
+        gate = dict(wall='left', center=0, halfWidth=.15)
+        data = dict(width=24, height=12, plot=dict(type='map', study='exit'),
+                    map=dict(x=0, width=.001, height=.001, collisions=1, openings=[gate]))
+        for side, expected in [('left', True), ('right', False)]:
+            gate['wall'] = side
+            (self.work / 'gate.json').write_text(json.dumps(data))
+            self.cli('gate.json', '--out', 'gate.png')
+            with Image.open(self.work/'gate.png') as im:
+                self.assertEqual(bool(im.convert('RGB').getbbox()), expected)
+
     def test_surface(self):
         args = ['--width', '240', '--height', '136', '--points', '50173', '--frames', '3']
         self.cli('lantern', *args, '--save-recipe', 'take.json')

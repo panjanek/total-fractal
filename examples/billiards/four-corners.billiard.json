@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "Four Corners",
+  "table": {
+    "halfLength": 0.48
+  },
+  "plot": {
+    "type": "map",
+    "study": "survival",
+    "palette": "dusk",
+    "gain": 1.485
+  },
+  "motion": "ease",
+  "ease": 0.48,
+  "to": {
+    "map": {
+      "zoom": 65536
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 540,
+  "poster": 307,
+  "map": {
+    "axes": "s-p",
+    "x": 0.09574307223196002,
+    "y": 0.7071067811865476,
+    "width": 0.295,
+    "height": 0.575,
+    "collisions": 30,
+    "meanWeight": 0.304,
+    "phase": 0.018,
+    "ss": 2,
+    "openings": [
+      {
+        "wall": "left",
+        "center": -0.12,
+        "halfWidth": 0.18
+      },
+      {
+        "wall": "right",
+        "center": 0.32,
+        "halfWidth": 0.235
+      },
+      {
+        "wall": "top",
+        "center": 0.075,
+        "halfWidth": 0.105
+      }
+    ]
+  }
+}

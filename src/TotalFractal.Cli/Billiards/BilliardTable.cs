@@ -199,6 +199,19 @@ internal sealed class BilliardTable
         }) / perimeter;
     }
 
+    public static double EllipseCurvature(in Particle b, double x, double y)
+    {
+        double k = x * x * b.Nx * b.Nx + y * y * b.Ny * b.Ny;
+        return k * Sqrt(k) / (x * x * y * y);
+    }
+
+    public double Curvature(in Particle b) => b.Face switch
+    {
+        Face.Obstacle => obstacles[b.ObstacleIndex].Curvature(b),
+        Face.Left or Face.Right when !rectangle => EllipseCurvature(b, cap, r),
+        _ => 0
+    };
+
     public void Hit(ref Particle b)
     {
         // Every obstacle lies strictly inside the convex outer wall.

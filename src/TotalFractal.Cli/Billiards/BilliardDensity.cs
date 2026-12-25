@@ -8,6 +8,8 @@ internal static class BilliardPalette
     {
         string stops = name switch
         {
+            "dusk" => "010415 071834 11416a 21879c 6cdfca fbf6c4 eb8b65 b9415e 571f4f 210e37 010415",
+            "night" => "030612 071433 103f66 117c94 28bec1 92ecdc fff9cc fdb65e f1673b bf334f 681f54 28183f 030612",
             "tulip" => "060310 1d0d2a 472055 8d4382 e55876 ff8d74 ffc17f fffff2 8ee3de 4a8fda d2ffff",
             "moon" => "010614 041637 13255c 31388b 4a54af 3d9fc6 63dad8 bdeed5 fceba2 f97558 fff5d7",
             "bronze" => "01040c 061124 0a1f3a 14445b 148289 58c3b2 c3edde fbf0be fbb154 f9844b f9ac75 fff5c7",

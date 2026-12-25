@@ -5,6 +5,7 @@ internal enum Surface { Lantern, ThreeFlights, Staircase, Nautilus, Doublet, Orc
 internal sealed class BilliardPlan
 {
     private readonly BilliardRecipe recipe;
+    private readonly BilliardMap? map;
     private readonly Surface study;
     private readonly int boundary;
     private readonly int[] palette;
@@ -70,7 +71,15 @@ internal sealed class BilliardPlan
                     throw new CliException("Set camera.distance for perspective.");
             }
         }
-        if (r.Plot.Type != "surface") throw new CliException("Expected a surface plot.");
+        palette = BilliardPalette.Create(r.Plot.Palette);
+        parallel = new ParallelOptions { MaxDegreeOfParallelism = workers };
+        if (r.Plot.Type == "map")
+        {
+            map = new BilliardMap(r);
+            return;
+        }
+        if (r.Map != null || r.To.Map != null) throw new CliException("Map settings need plot.type map.");
+        if (r.Plot.Type != "surface") throw new CliException("Expected a map or surface plot.");
         study = r.Plot.Study switch
         {
             "lantern" => Surface.Lantern,
@@ -83,8 +92,6 @@ internal sealed class BilliardPlan
             "crossing" => Surface.Crossing,
             _ => throw new CliException($"Unknown billiard surface '{r.Plot.Study}'.")
         };
-        palette = BilliardPalette.Create(r.Plot.Palette);
-        parallel = new ParallelOptions { MaxDegreeOfParallelism = workers };
     }
 
     private TableSpec Geometry(double t)
@@ -127,6 +134,11 @@ internal sealed class BilliardPlan
         double t = Time(index);
         var table = new BilliardTable(Geometry(t));
         double gain = Mix(recipe.Plot.Gain, recipe.To.Gain, t);
+        if (map != null)
+        {
+            map.Draw(table, t, recipe, gain, palette, parallel, buffer);
+            return;
+        }
         density ??= new BilliardDensity(recipe, parallel, palette);
         var camera = new BilliardCamera(recipe, t);
         var sampling = recipe.Sampling;

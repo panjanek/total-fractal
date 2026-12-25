@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "Pinwheel",
+  "table": {
+    "halfLength": 0.28,
+    "capX": 1.188
+  },
+  "plot": {
+    "type": "map",
+    "study": "momentum",
+    "palette": "dusk",
+    "gain": 1.13
+  },
+  "motion": "ease",
+  "ease": 0.56,
+  "to": {
+    "table": {
+      "capX": 1.903
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 300,
+  "poster": 161,
+  "map": {
+    "axes": "s-p",
+    "x": 0.25,
+    "width": 0.507,
+    "height": 1.86,
+    "collisions": 7,
+    "ss": 2,
+    "phase": -0.055
+  }
+}

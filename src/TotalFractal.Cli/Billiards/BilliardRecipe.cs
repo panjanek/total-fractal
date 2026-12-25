@@ -26,6 +26,7 @@ internal sealed record TableChange(double? HalfLength = null, double? Radius = n
 
 internal sealed record BilliardTarget
 {
+    public MapChange? Map { get; init; }
     public TableChange? Table { get; init; }
     public CameraKey? Camera { get; init; }
     public double? Gain { get; init; }
@@ -35,6 +36,7 @@ internal sealed record BilliardRecipe
 {
     public int Version { get; init; } = 1;
     public string? Name { get; init; }
+    public MapView? Map { get; init; }
     public TableSpec Table { get; init; } = new();
     public SamplingSpec Sampling { get; init; } = new();
     public required PlotSpec Plot { get; init; }
@@ -90,6 +92,7 @@ internal sealed record BilliardRecipe
         Poster = a.Int("poster-frame", Poster ?? Frames / 2);
         Plot.Palette = a.Str("palette", Plot.Palette);
         Plot.Gain = a.Double("gain", Plot.Gain);
-        Sampling.Points = a.Int("points", Sampling.Points);
+        if (Map != null) Map.Ss = a.Int("ss", Map.Ss);
+        else Sampling.Points = a.Int("points", Sampling.Points);
     }
 }
