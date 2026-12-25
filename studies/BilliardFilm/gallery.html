@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billiards in Motion · Film and studies</title>
+<style>
+:root{color-scheme:dark;--bg:#090c12;--card:#111721;--line:#25313e;--text:#eef3fb;--mute:#a3b1c2;--a:#79e7ce}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 4vw 56px;max-width:1640px;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",sans-serif}
+button,a{color:inherit;text-decoration:none}
+button{border:0;border-radius:7px;cursor:pointer;background:transparent;font:inherit;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+a:hover,.jump:hover,.step:hover{color:var(--a)}
+.mono,time,.step,.jump,.label{font:14px/1.3 Consolas,monospace;font-variant-numeric:tabular-nums}
+header,.row,.links,.controls,.head,footer{display:flex;align-items:center;gap:18px}
+header,.row,.head,footer{justify-content:space-between}
+header{padding:24px 0}
+header .label{display:flex;align-items:center;gap:12px;color:var(--a);letter-spacing:.13em}
+nav,footer,.links{color:var(--mute);font-size:14px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,4.2vw,66px);letter-spacing:-.045em;line-height:1.12;font-weight:600}
+h2{font-size:clamp(25px,2.4vw,36px);line-height:1.14;letter-spacing:-.03em;font-weight:600}
+.head{margin:14px 0 24px;align-items:baseline;flex-wrap:wrap}
+.head span{color:var(--mute)}
+.stage{display:grid;grid-template-columns:minmax(0,2.65fr) minmax(312px,1fr);background:var(--card);border-radius:16px;overflow:hidden;scroll-margin-top:16px}
+.screen{background:black;display:flex;align-items:center}
+video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:79vh}
+aside{padding:clamp(19px,2.1vw,38px);display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+#where{display:flex;align-items:center;gap:8px;color:var(--a);letter-spacing:.05em}
+#where::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--a)}
+#current{margin:12px 0 6px}
+#topic{color:var(--a)}
+#detail{color:#c3cdda;margin-top:12px;line-height:1.55;max-width:48ch}
+.controls{gap:8px;flex-wrap:wrap}
+.controls button{padding:11px 15px;flex:auto;background:#202b39;font-size:15px;font-weight:600}
+.controls button[aria-pressed=true]{background:var(--a);color:var(--bg)}
+.controls button:hover{filter:brightness(1.13)}
+.steps{margin-bottom:20px;color:var(--mute)}
+.step{padding:6px 0}
+.legend{display:flex;gap:7px 21px;flex-wrap:wrap;color:var(--mute);font-size:14px;padding:14px 0}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:13px;border-top:3px solid #bdd8f2;border-radius:1px}
+.legend .arc{border-color:#66f3e0}
+.legend .body{height:10px;width:10px;border:1px solid #ffc36e;background:#734525;border-radius:50%}
+.legend .axis{border-top:2px dashed #ffc36e}
+section{margin-top:42px}
+section>p{margin:9px 0 20px;color:var(--mute);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));gap:22px 18px}
+article{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;transition:border-color .15s}
+article[aria-current=true]{border-color:var(--a)}
+article:hover{border-color:#638d9b}
+.art{display:block;position:relative;width:100%;border-radius:0;background:#000;overflow:hidden}
+.art:focus-visible{outline-offset:-3px}
+.art img{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.art span{position:absolute;top:12px;left:12px;padding:5px 9px;border-radius:5px;background:#060b13db;font:13px Consolas,monospace;color:#d4e4f6}
+.art:after{content:"▶";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#070c16db;padding:10px 14px 10px 17px;border-radius:50%;opacity:0}
+.art:hover:after,.art:focus-visible:after{opacity:1}
+.meta{padding:14px 17px 15px}
+.meta .row{gap:6px}
+h3{font-size:18px;font-weight:600;line-height:1.2}
+.meta p{margin:6px 0 13px;color:var(--mute);font-size:14px}
+.meta .links{gap:14px;font-size:13px}
+.jump{color:var(--a);margin-right:auto}
+.jump:hover{text-decoration:underline}
+.num{color:var(--mute);font:14px Consolas,monospace}
+footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);flex-wrap:wrap}
+@media(max-width:980px){
+ .stage{grid-template-columns:1fr}
+ aside{display:grid;grid-template-columns:1fr minmax(240px,36%)}
+ #detail{font-size:15px}
+}
+@media(max-width:670px){
+ aside{display:flex;gap:14px}
+ .head,header{gap:9px;flex-wrap:wrap}
+ .head{margin-top:0}
+ .head span{font-size:13px}
+ header{padding:15px 0}
+ header .label{font-size:12px}
+ section{margin-top:29px}
+ .links{gap:13px}
+}
+</style>
+</head>
+<body>
+<header id="top">
+<div class="label"><svg width="41" height="24" viewBox="0 0 41 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="39" height="22" rx="11"/><path d="M7 16 19 1 32 19"/><circle cx="7" cy="16" r="2" fill="currentColor"/></svg> TOTAL FRACTAL</div>
+<nav class="links"><a href="#studies">Studies</a><a href="timings.txt">Cue sheet</a><a href="billiards-draft-01.mp4">Film MP4 ↗</a></nav>
+</header>
+<div class="head"><h1>Billiards in Motion</h1><span class="mono">DRAFT 01 &nbsp; / &nbsp; 2:44 &nbsp; / &nbsp; 1080p &nbsp; 30 fps</span></div>
+<div class="stage" id="stage">
+<div class="screen"><video id="player" src="billiards-draft-01.mp4" controls playsinline preload="metadata" poster="lantern.jpg"></video></div>
+<aside>
+<div>
+<div id="where" class="mono">FILM</div>
+<h2 id="current">Lantern</h2>
+<div id="topic"></div>
+<p id="detail"></p>
+</div>
+<div>
+<div class="row steps"><button class="step" id="prev">← Prev</button><span class="mono" id="count"></span><button class="step" id="next">Next →</button></div>
+<div class="controls"><button id="film" aria-pressed="true">▶ Film</button><button id="solo" aria-pressed="false">↻ Loop clip</button></div>
+</div>
+</aside>
+</div>
+<div class="legend"><span>Table guide</span><span><i></i>Straight wall</span><span><i class="arc"></i>Curved wall</span><span><i class="body"></i>Obstacle</span><span><i class="axis"></i>Section line</span></div>
+<section id="studies">
+<div class="row"><h2>17 studies</h2><a class="mono" href="all-studies.jpg">Contact sheet ↗</a></div>
+<p>Choose a frame to loop the silent clip, or select its time to play from there with music.</p>
+<div class="grid" id="primary"></div>
+</section>
+<section>
+<h2>Reprises and ending</h2>
+<p>Two later passes of the moving circle, a continuation of Citadel and a final close view of Glass Marble.</p>
+<div class="grid" id="extra"></div>
+</section>
+<footer><span>Music &nbsp; · &nbsp; Interstellar Mood &nbsp; / &nbsp; Nico Staf</span><a href="#top">Back to top ↑</a></footer>
+<noscript>Enable JavaScript for individual clips, or use the film and contact sheet links above.</noscript>
+<script>
+const shots = /* CUT */[];
+const $ = id => document.getElementById(id);
+const player = $('player');
+const movie = player.getAttribute('src');
+const two = n => String(n).padStart(2,'0');
+let active = 0, solo = false;
+const cards = shots.map((shot, i) => {
+  const card = document.createElement('article');
+  card.id = shot.id;
+  card.innerHTML = `
+    <button class="art" type="button" aria-label="Loop ${shot.title}">
+      <img alt="" loading="lazy" src="${shot.id}-sm.jpg" width="560" height="315">
+      <span>↻ ${shot.duration} s</span>
+    </button>
+    <div class="meta">
+      <div class="row"><h3>${shot.title}</h3><span class="num">${two(i+1)}</span></div>
+      <p>${shot.kind}</p>
+      <div class="links">
+        <button class="jump" aria-label="Play ${shot.title} with music at ${shot.clock}">▶ ${shot.clock} in film</button>
+        <a href="${shot.id}.jpg">Still ↗</a><a href="${shot.id}.mp4">MP4 ↗</a>
+      </div>
+    </div>`;
+  card.querySelector('.art').onclick = () => select(i, true);
+  card.querySelector('.jump').onclick = () => select(i, false);
+  $(i < 17 ? 'primary' : 'extra').append(card);
+  return card;
+});
+function show(i) {
+  cards[active].removeAttribute('aria-current');
+  active = i;
+  cards[i].setAttribute('aria-current','true');
+  const s = shots[i];
+  $('current').textContent = s.title;
+  $('topic').textContent = s.kind;
+  $('detail').textContent = s.note;
+  $('count').textContent = two(i+1) + ' / ' + shots.length;
+  $('where').textContent = solo ? 'SILENT LOOP   /   '+s.duration+' s' : 'FILM   /   '+s.clock;
+  $('film').setAttribute('aria-pressed',String(!solo));
+  $('solo').setAttribute('aria-pressed',String(solo));
+}
+function select(i, loop) {
+  const s = shots[i];
+  solo = loop;
+  const src = solo ? s.id + '.mp4' : movie;
+  player.loop = solo;
+  player.poster = s.id + '.jpg';
+  if (player.getAttribute('src') !== src) player.src = src;
+  player.currentTime = solo ? 0 : s.start;
+  show(i);
+  $('stage').scrollIntoView({block:'start'});
+  player.play().catch(e => {
+    if (e.name !== 'AbortError') $('where').textContent = 'Use the video controls to play';
+  });
+}
+player.ontimeupdate = () => {
+  if (solo || player.readyState === 0) return;
+  const index = shots.findLastIndex(s => player.currentTime >= s.start);
+  if (index >= 0 && index !== active) show(index);
+};
+$('next').onclick = () => select((active+1)%shots.length,solo);
+$('prev').onclick = () => select((active+shots.length-1)%shots.length,solo);
+$('film').onclick = () => select(player.ended ? 0 : active,false);
+$('solo').onclick = () => select(active,true);
+show(0);
+</script>
+</body>
+</html>

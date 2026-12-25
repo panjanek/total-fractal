@@ -1,0 +1,97 @@
+"""Create an offline review page and frame-accurate stills from the composited clips."""
+
+import io
+import json
+import subprocess as sp
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from render import FPS, GALLERY, HERE, SHOTS, frames
+
+
+# Short descriptions for the viewer. Keep the edit order in cut.json only.
+NOTES = {
+    "lantern": ("Stadium", "Two impacts frame a third. The midpoint of the outer pair gives the position, and the middle impact gives the depth."),
+    "three-flights": ("Stadium", "Each axis measures the length of one flight between walls. Three consecutive flights make a point."),
+    "staircase": ("Stadium", "Follow three successive impacts around the boundary. Their three positions along the perimeter form a staircase."),
+    "nautilus": ("Stadium", "One flight draws a displacement vector. The tangential velocity at the following impact gives it depth."),
+    "doublet": ("Twin obstacles", "Two circles expand inside the stadium. The horizontal positions of two impacts flank the tangential velocity at the impact between them."),
+    "orchid": ("Stadium", "Each petal collects three successive impacts, averaged in position and tangential velocity."),
+    "kite": ("Stadium", "A flight length sits between two successive tangential velocities as the straight walls grow longer."),
+    "crossing": ("Stadium", "Two consecutive flights contribute their combined length and their difference. Angular momentum supplies the third coordinate."),
+    "square-orchid": ("Moving circle · 56%", "The circle spans 56% of the square and bounces between its walls. Each point averages three successive impacts."),
+    "square-nautilus": ("Moving circle · 56%", "A flight vector and a later tangential velocity form a shell. The circle bounces off the walls while the camera keeps a constant distance."),
+    "pinwheel": ("Elliptical caps", "Angular momentum after seven impacts. A turquoise ridge separates the blues. The finest bands fade into indigo as the caps stretch."),
+    "box-bloom": ("Rounded obstacle", "An inner square rounds into a circle. Each point averages the position and tangential velocity of three impacts."),
+    "glass-marble": ("Rounded walls", "The square table becomes circular. The displacement of one flight and the tangential velocity at the following impact trace a shell."),
+    "undertow": ("Rounded rectangle", "Each pixel records tangential velocity after six impacts. Coral and violet distinguish the two directions as the oval grows straight walls."),
+    "turning-star": ("Tilted obstacle", "The circle sharpens into a square tilted by 27°. The separation of two impacts and the tangential velocity between them draw a star."),
+    "pearl": ("Rounded rectangle", "Compare how a small change of aim grows over 22 impacts in either direction. The brightest regions are the least sensitive."),
+    "citadel": ("Central section", "Each crossing of the dashed centre line gives a position and horizontal velocity. A slow sweep and a nine-frame exposure bring out the islands."),
+    "square-orchid-return": ("Moving circle · 56%", "The circle returns from the opposite corner. A later camera angle reveals how the three-impact averages fold together."),
+    "square-nautilus-return": ("Moving circle · 56%", "A second pass follows the final rebounds as the obstacle travels back towards the centre."),
+    "citadel-return": ("Central section", "The table approaches an ellipse. The slow sweep resumes where the first Citadel left off, revealing the central islands."),
+    "glass-marble-end": ("Rounded walls", "A closer view of the last turn from square to circle. The film fades out here. The individual clip keeps its full brightness.")
+}
+
+
+def rows():
+    position = 0
+    for shot in SHOTS:
+        name = shot["id"]
+        kind, note = NOTES[name]
+        seconds = frames(shot) // FPS
+        yield dict(id=name, title=shot["name"], kind=kind, note=note, start=position,
+                   duration=seconds, clock=f"{position//60}:{position%60:02}")
+        position += seconds
+
+
+def poster(shot):
+    slug = shot["id"]
+    raw = sp.check_output(["ffmpeg", "-v", "error", "-ss", str(shot["poster"] / FPS),
+                           "-threads", "3", "-i", GALLERY / (slug + ".mp4"), "-frames:v", "1",
+                           "-c:v", "png", "-f", "image2pipe", "-"])
+    with Image.open(io.BytesIO(raw)) as im:
+        im.save(GALLERY / (slug + ".jpg"), quality=95, subsampling=0)
+        im.resize((560, 315), Image.Resampling.LANCZOS).save(GALLERY / (slug + "-sm.jpg"), quality=90)
+
+
+def sheet(data, name, selection, cols=3):
+    width, height, gap, label = 480, 270, 12, 45
+    lines = (len(selection) + cols - 1) // cols
+    sheet = Image.new("RGB", ((width + gap)*cols + gap, (height + label + gap)*lines + gap), "#0c1017")
+    pen = ImageDraw.Draw(sheet)
+    fontdir = Path("C:/Windows/Fonts")
+    face = ImageFont.truetype(str(fontdir / "seguisb.ttf"), 21)
+    mono = ImageFont.truetype(str(fontdir / "consola.ttf"), 19)
+    for i, index in enumerate(selection):
+        x, y = gap + (i % cols)*(width+gap), gap + (i // cols)*(height+label+gap)
+        if index is None:
+            pen.text((x+22, y+94), "Billiards in Motion", font=ImageFont.truetype(str(fontdir / "seguisb.ttf"), 41),
+                     fill="#f2f7ff")
+            pen.text((x+24, y+160), "17 STUDIES    /    1080p    /    2:44", font=mono, fill="#7ce7cd")
+            continue
+        row = data[index]
+        with Image.open(GALLERY / (row["id"]+".jpg")) as im:
+            sheet.paste(im.resize((width, height), Image.Resampling.LANCZOS), (x, y))
+        y += height + 5
+        pen.text((x+6, y+3), f"{index+1:02}", font=mono, fill="#7ce7cd")
+        pen.text((x+45, y), row["title"], font=face, fill="#f2f7ff")
+        pen.text((x+width-57, y+3), row["clock"], font=mono, fill="#a5b1c2")
+    sheet.save(GALLERY / name, quality=93, subsampling=0)
+
+
+def build():
+    data = list(rows())
+    for shot in SHOTS:
+        poster(shot)
+    sheet(data, "all-studies.jpg", [None, *range(17)])
+    sheet(data, "highlights.jpg", [0, 8, 14, 10, 13, 16])
+    page = (HERE / "gallery.html").read_text(encoding="utf-8-sig")
+    payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+    (GALLERY / "index.html").write_text(page.replace("/* CUT */[]", payload), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    build()

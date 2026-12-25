@@ -1,0 +1,184 @@
+using System.Globalization;
+using System.Text.Json;
+using TotalFractal.Cli.Billiards;
+using TotalFractal.Cli.Commands;
+using TotalFractal.Cli.Output;
+using TotalFractal.Infrastructure;
+using static System.Math;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+if (args.Length is < 3 or > 6)
+    throw new ArgumentException("Expected cut.json ID output.mp4 or cut.json ID still.png frame [width] [palette].");
+var shots = JsonSerializer.Deserialize<Shot[]>(File.ReadAllText(args[0]),
+    new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })!;
+if (args[1] == "--outlines")
+{
+    var tables = shots.ToDictionary(s => s.Id, s => s.Outlines());
+    File.WriteAllText(args[2], JsonSerializer.Serialize(tables));
+    return 0;
+}
+var shot = shots.Single(s => s.Id == args[1]);
+if (args.Length == 6) shot = shot with { Palette = args[5] };
+int width = args.Length > 4 ? int.Parse(args[4]) : 1920;
+int height = width * 9 / 16;
+if (width < 32 || width % 32 != 0 || shot.Ss < 1)
+    throw new ArgumentException("Use a positive multiple of 32 for width and at least one sample.");
+var renderer = new Renderer(shot, width, height);
+if (args.Length >= 4)
+{
+    byte[] image = new byte[width * height * 4];
+    int frame = int.Parse(args[3]);
+    if ((uint)frame >= shot.Frames) throw new ArgumentOutOfRangeException(nameof(frame));
+    renderer.Draw(frame, image);
+    ScreenshotWriter.Save(image, width, height, args[2]);
+    return 0;
+}
+var job = new FrameJob { Width = width, Height = height, Fps = 30, Crf = 12, Video = args[2] };
+return FrameOutput.Write(job, shot.Frames, 30, shot.Name, (index, pixels, _) => renderer.Draw(index, pixels));
+
+internal sealed record Shot(string Id, string Name, string Kind, int Poster, string? Source = null, int Seconds = 8,
+    int Start = 0, double A = 0, double B = 1, double Yaw = 0, double Turn = 0, double Pitch = 0,
+    double Zoom = 1, double Gain = 1, string Palette = "moon", int Ss = 1)
+{
+    public int Frames => Seconds * 30;
+    public bool IsSection => Id.StartsWith("citadel", StringComparison.Ordinal);
+
+    public static double Ease(double t, double amount) => t - amount * Sin(Tau * t) / Tau;
+
+    public double Fraction(double t) => A + (B - A) * (IsSection ? t : Ease(t, .74));
+
+    public Arena Table(double t)
+    {
+        double f = Fraction(t);
+        return Kind switch
+        {
+            "inside" => new Arena(1, 0, .56, f),
+            "tilt" => new Arena(1, 0, .56, f, 27),
+            "square" => new Arena(1, f),
+            "oval" => new Arena(1.48, f, stretch: 1.48),
+            _ => throw new InvalidOperationException(Kind)
+        };
+    }
+
+    private const double Radius = .56;
+
+    public BilliardRecipe SourceRecipe() =>
+        BilliardRecipe.Load($"examples/billiards/{Source}.billiard.json");
+
+    public static double Cap(BilliardRecipe r, double t) =>
+        BilliardPlan.Mix(r.Table.CapX ?? r.Table.Radius, r.To.Table!.CapX, Ease(t, r.Ease));
+
+    // Export the same frame clock and geometry to the Python compositor.
+    public IEnumerable<TableOutline> Outlines()
+    {
+        var source = Source == null ? null : SourceRecipe();
+        for (int i = 0; i < Frames; i++)
+        {
+            double t = (double)i / (Frames - 1);
+            if (Kind == "bounce")
+            {
+                var o = Circle(i);
+                yield return new([1, 1, 0, 0], [[o.X, o.Y, o.Radius, o.Radius, 0]]);
+            }
+            else if (source == null)
+                yield return Table(t).Outline;
+            else
+            {
+                var a = source.Table;
+                var b = source.To.Table!;
+                if (source.Motion != "ease" || b.Radius != null)
+                    throw new InvalidOperationException("Expected an eased stadium with fixed height.");
+                double time = Ease(t, source.Ease);
+                double half = BilliardPlan.Mix(a.HalfLength, b.HalfLength, time);
+                double cap = Cap(source, t);
+                var holes = a.Obstacles.Select((o, j) =>
+                {
+                    double r = BilliardPlan.Mix(o.Radius, b.Obstacles?[j].Radius, time);
+                    return new double[] { o.X, o.Y, r, r, 0 };
+                }).ToArray();
+                yield return new([half + cap, a.Radius, cap, a.Radius], holes);
+            }
+        }
+    }
+
+    // Same 30-second motion as the 56% previews, including the 0.8-second acceleration ramps.
+    public ObstacleSpec Circle(int frame)
+    {
+        const double ramp = .8, length = 25 - ramp;
+        static double Ramp(double u) => u / 2 - ramp * Sin(PI * u / ramp) / (2 * PI);
+        static double Reflect(double p) => (1 - Radius - 1e-7) * (1 - Abs((p + 1) % 4 - 2));
+        double t = Clamp((Start + frame) / 30d - 5, 0, 25);
+        double phase = (t < ramp ? Ramp(t) : t > length ? length - Ramp(25 - t) : t - ramp / 2) / length;
+        return new(Reflect(6 * phase), Reflect(4 * phase), Radius);
+    }
+}
+
+internal sealed partial class Renderer
+{
+    private readonly Shot shot;
+    private readonly int width, height;
+    private readonly int[] colors;
+    private readonly ParallelOptions parallel = new();
+    private readonly BilliardRecipe recipe;
+    private readonly BilliardPlan? original;
+    private readonly BilliardDensity? density;
+
+    public Renderer(Shot shot, int width, int height)
+    {
+        this.shot = shot;
+        this.width = width;
+        this.height = height;
+        colors = Palette.Create(shot.Palette);
+        if (shot.Source != null)
+        {
+            recipe = shot.SourceRecipe();
+            if (shot.Kind == "bounce")
+            {
+                bool orchid = shot.Source == "square-orchid";
+                const double distance = 9;
+                recipe = recipe with
+                {
+                    Motion = "cycle",
+                    Camera = new CameraKey(Yaw: -31, Pitch: 14, Zoom: orchid ? .745 : .726, Distance: distance, Lens: distance),
+                    To = new BilliardTarget { Camera = new CameraKey(Yaw: 329) },
+                    Plot = recipe.Plot with { Gain = orchid ? .5 : .68 },
+                    Sampling = recipe.Sampling with { Points = orchid ? 6_600_000 : 10_400_000 }
+                };
+                recipe.Table.Obstacles[0] = shot.Circle(0);
+            }
+            recipe = recipe with
+            {
+                Frames = shot.Kind == "bounce" ? 900 : shot.Frames,
+                Poster = shot.Poster,
+                Width = width,
+                Height = height
+            };
+            if (shot.Kind != "cap") original = new BilliardPlan(recipe, Environment.ProcessorCount);
+            return;
+        }
+        recipe = new BilliardRecipe
+        {
+            Width = width,
+            Height = height,
+            Plot = new PlotSpec { Study = shot.Id },
+            Camera = new CameraKey(Yaw: shot.Yaw, Pitch: shot.Pitch, Zoom: shot.Zoom),
+            To = new BilliardTarget { Camera = new CameraKey(Yaw: shot.Yaw + shot.Turn) }
+        };
+        if (shot.IsSection || shot.Kind != "oval")
+            density = new BilliardDensity(recipe, parallel, colors);
+    }
+
+    public void Draw(int frame, byte[] pixels)
+    {
+        double t = (double)frame / (shot.Frames - 1);
+        if (original != null)
+        {
+            if (shot.Kind == "bounce")
+                recipe.Table.Obstacles[0] = shot.Circle(frame);
+            original.Draw(shot.Start + frame, pixels);
+        }
+        else if (shot.IsSection) Expose(frame, pixels);
+        else if (shot.Kind is "cap" or "oval") Map(t, pixels);
+        else Surface(t, pixels);
+    }
+}

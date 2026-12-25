@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <CliRoot>../../src/TotalFractal.Cli</CliRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <ProjectReference Include="$(CliRoot)/TotalFractal.Cli.csproj" />
+    <!-- Reuse the internal CPU renderer without exposing new public APIs in the production CLI. -->
+    <Compile Include="$(CliRoot)/Billiards/*.cs" Link="Billiards/%(Filename)%(Extension)" />
+    <Compile Include="$(CliRoot)/Output/FrameOutput.cs" Link="Output/FrameOutput.cs" />
+  </ItemGroup>
+</Project>
