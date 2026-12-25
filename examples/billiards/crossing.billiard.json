@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "name": "Crossing",
+  "table": {
+    "halfLength": 0.385
+  },
+  "sampling": {
+    "points": 7056000
+  },
+  "plot": {
+    "type": "surface",
+    "study": "crossing",
+    "palette": "bronze",
+    "gain": 1.11,
+    "blur": 0.209
+  },
+  "camera": {
+    "distance": 2.81,
+    "lens": 1.732
+  },
+  "path": [
+    {
+      "at": 0,
+      "yaw": -72,
+      "pitch": 21,
+      "distance": 2.81,
+      "targetX": 0,
+      "targetY": 0
+    },
+    {
+      "at": 0.08333,
+      "yaw": -58.33333,
+      "pitch": 18.83333,
+      "distance": 2.39325,
+      "targetX": -0.00592,
+      "targetY": -0.00883
+    },
+    {
+      "at": 0.16667,
+      "yaw": -44.66667,
+      "pitch": 16.66667,
+      "distance": 1.98771,
+      "targetX": -0.01183,
+      "targetY": -0.01767
+    },
+    {
+      "at": 0.25,
+      "yaw": -31,
+      "pitch": 14.5,
+      "distance": 1.60428,
+      "targetX": -0.01775,
+      "targetY": -0.0265
+    },
+    {
+      "at": 0.33333,
+      "yaw": -17.33333,
+      "pitch": 12.33333,
+      "distance": 1.25328,
+      "targetX": -0.02367,
+      "targetY": -0.03533
+    },
+    {
+      "at": 0.41667,
+      "yaw": -3.66667,
+      "pitch": 10.16667,
+      "distance": 0.94413,
+      "targetX": -0.02958,
+      "targetY": -0.04417
+    },
+    {
+      "at": 0.5,
+      "yaw": 10,
+      "pitch": 8,
+      "distance": 0.68516,
+      "targetX": -0.0355,
+      "targetY": -0.053
+    },
+    {
+      "at": 0.58333,
+      "yaw": 23.66667,
+      "pitch": 5.83333,
+      "distance": 0.48332,
+      "targetX": -0.04142,
+      "targetY": -0.06183
+    },
+    {
+      "at": 0.66667,
+      "yaw": 37.33333,
+      "pitch": 3.66667,
+      "distance": 0.34405,
+      "targetX": -0.04733,
+      "targetY": -0.07067
+    },
+    {
+      "at": 0.75,
+      "yaw": 51,
+      "pitch": 1.5,
+      "distance": 0.27109,
+      "targetX": -0.05325,
+      "targetY": -0.0795
+    },
+    {
+      "at": 0.83333,
+      "yaw": 64.66667,
+      "pitch": -0.66667,
+      "distance": 0.2664,
+      "targetX": -0.05917,
+      "targetY": -0.08833
+    },
+    {
+      "at": 0.91667,
+      "yaw": 78.33333,
+      "pitch": -2.83333,
+      "distance": 0.33011,
+      "targetX": -0.06508,
+      "targetY": -0.09717
+    },
+    {
+      "at": 1,
+      "yaw": 92,
+      "pitch": -5,
+      "distance": 0.4605,
+      "targetX": -0.071,
+      "targetY": -0.106
+    }
+  ],
+  "motion": "ease",
+  "ease": 0.48,
+  "to": {
+    "table": {
+      "halfLength": 1.735
+    },
+    "gain": 2.42
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 540,
+  "poster": 363
+}

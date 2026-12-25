@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "name": "Square Nautilus",
+  "table": {
+    "shape": "rectangle",
+    "halfLength": 1,
+    "obstacles": [
+      {
+        "x": 0,
+        "y": 0,
+        "radius": 0.346,
+        "radiusY": 0.346
+      }
+    ]
+  },
+  "sampling": {
+    "points": 7404000,
+    "boundary": "all"
+  },
+  "plot": {
+    "type": "surface",
+    "study": "nautilus",
+    "palette": "moon",
+    "gain": 1.3
+  },
+  "camera": {
+    "yaw": -68,
+    "pitch": 22,
+    "zoom": 1,
+    "distance": 2.84,
+    "lens": 1.79
+  },
+  "motion": "ease",
+  "ease": 0.48,
+  "to": {
+    "table": {
+      "obstacles": [
+        {
+          "radius": 0.891
+        }
+      ]
+    },
+    "camera": {
+      "yaw": 36,
+      "pitch": -3,
+      "distance": 0.69
+    },
+    "gain": 3.21
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 360,
+  "poster": 234
+}

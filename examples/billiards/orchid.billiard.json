@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "name": "Orchid",
+  "table": {
+    "shape": "stadium",
+    "halfLength": 0.28
+  },
+  "sampling": {
+    "points": 6048000,
+    "boundary": "outer"
+  },
+  "plot": {
+    "type": "surface",
+    "study": "orchid",
+    "palette": "moon",
+    "gain": 1.27
+  },
+  "camera": {
+    "yaw": -109,
+    "pitch": 14,
+    "zoom": 0.777
+  },
+  "motion": "ease",
+  "ease": 0.48,
+  "to": {
+    "table": {
+      "halfLength": 1.9
+    },
+    "camera": {
+      "yaw": 30,
+      "pitch": 31
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 360,
+  "poster": 184
+}

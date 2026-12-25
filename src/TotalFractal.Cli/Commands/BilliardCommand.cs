@@ -85,7 +85,7 @@ internal static class BilliardCommand
     private const string Help = """
 tfractal billiard FILE.billiard.json [options]
 
-  Plot     surface: lantern, three-flights, staircase, nautilus
+  Plot     surface: lantern, three-flights, staircase, nautilus, doublet, orchid, kite, crossing
            --points N --workers N --palette NAME --gain G
   Motion   --frames N or --duration SECONDS --fps 30
   Output   --width 1280 --height 720 --out FILE.png [--frame N] or --out DIR and/or --video FILE.mp4

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "Square Orchid",
+  "table": {
+    "shape": "rectangle",
+    "halfLength": 1,
+    "obstacles": [
+      {
+        "x": 0,
+        "y": 0,
+        "radius": 0.28
+      }
+    ]
+  },
+  "sampling": {
+    "points": 6048000,
+    "boundary": "obstacle"
+  },
+  "plot": {
+    "type": "surface",
+    "study": "orchid",
+    "palette": "moon",
+    "gain": 0.89
+  },
+  "camera": {
+    "yaw": -70,
+    "pitch": 14,
+    "zoom": 0.757
+  },
+  "motion": "ease",
+  "ease": 0.48,
+  "to": {
+    "table": {
+      "obstacles": [
+        {
+          "radius": 0.85
+        }
+      ]
+    },
+    "camera": {
+      "yaw": 79,
+      "pitch": 36
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 300,
+  "poster": 155
+}

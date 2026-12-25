@@ -1,6 +1,6 @@
 namespace TotalFractal.Cli.Billiards;
 
-internal enum Surface { Lantern, ThreeFlights, Staircase, Nautilus }
+internal enum Surface { Lantern, ThreeFlights, Staircase, Nautilus, Doublet, Orchid, Kite, Crossing }
 
 internal sealed class BilliardPlan
 {
@@ -77,6 +77,10 @@ internal sealed class BilliardPlan
             "three-flights" => Surface.ThreeFlights,
             "staircase" => Surface.Staircase,
             "nautilus" => Surface.Nautilus,
+            "doublet" => Surface.Doublet,
+            "orchid" => Surface.Orchid,
+            "kite" => Surface.Kite,
+            "crossing" => Surface.Crossing,
             _ => throw new CliException($"Unknown billiard surface '{r.Plot.Study}'.")
         };
         palette = BilliardPalette.Create(r.Plot.Palette);
@@ -167,6 +171,11 @@ internal sealed class BilliardPlan
             Surface.ThreeFlights => Flights(table, a, b, c),
             Surface.Staircase => (2 * table.Position(a) - 1, 2 * table.Position(b) - 1, 2 * table.Position(c) - 1),
             Surface.Nautilus => ((b.X - a.X) / (2 * w), (b.Y - a.Y) / (2 * h), c.P),
+            Surface.Doublet => (a.X / w, b.P, c.X / w),
+            Surface.Orchid => ((a.X + b.X + c.X) / (3 * w), (a.Y + b.Y + c.Y) / (3 * h), (a.P + b.P + c.P) / 3),
+            Surface.Kite => (a.P, 2 * c.Length / table.Diameter - 1, b.P),
+            Surface.Crossing => (b.Momentum / w, (b.Length + c.Length) / table.Diameter - 1,
+                (b.Length - c.Length) / table.Diameter),
             _ => throw new InvalidOperationException()
         };
         camera.Deposit(density!, layer, x, y, z);

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "name": "Kite",
+  "table": {
+    "shape": "stadium",
+    "halfLength": 0.32
+  },
+  "sampling": {
+    "points": 6048000,
+    "boundary": "outer"
+  },
+  "plot": {
+    "type": "surface",
+    "study": "kite",
+    "palette": "tulip",
+    "gain": 1.17
+  },
+  "camera": {
+    "yaw": -25,
+    "pitch": 21,
+    "zoom": 0.669
+  },
+  "motion": "ease",
+  "ease": 0.48,
+  "to": {
+    "table": {
+      "halfLength": 1.99
+    },
+    "camera": {
+      "yaw": 103,
+      "pitch": 36
+    }
+  },
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "frames": 360,
+  "poster": 190
+}
