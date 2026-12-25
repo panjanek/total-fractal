@@ -17,7 +17,7 @@ internal sealed partial class Renderer
     {
         var g = shot.Table(t);
         var camera = new BilliardCamera(recipe, t);
-        int count = Max(150000, (int)(5_100_000d * width * height / (1920 * 1080)));
+        int count = Max(150000, (int)((double)(shot.Points ?? 5_100_000) * width * height / (1920 * 1080)));
         double jitter = .96 / Ceiling(Sqrt(count));
         density!.Accumulate((lane, stride, layer) =>
         {

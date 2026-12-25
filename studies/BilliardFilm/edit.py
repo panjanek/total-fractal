@@ -1,11 +1,11 @@
-"""Edit the 17 silent studies and four alternate takes to the user's local soundtrack."""
+"""Edit the 32-second opening and 14 silent studies to the local soundtrack."""
 
 import argparse
 import json
 from pathlib import Path
 import subprocess as sp
 
-from render import ENCODER, FPS, GALLERY, SHOTS, WORK, frames
+from render import DRAFT, ENCODER, FADE, FILM, FPS, GALLERY, WORK, frames
 from rhythm import measure
 
 
@@ -23,33 +23,39 @@ def check_video(path, n):
 
 def assemble(music):
     report = measure(music)
-    duration = sum(frames(s) for s in SHOTS) / FPS
+    duration = sum(map(frames, FILM)) / FPS + FADE
     if (abs(report["seconds"] - duration) > .01 or abs(report["pulse_hz"] - 1) > .01
             or report["group_seconds"] != 4):
         raise ValueError(f"Check the cut against this recording. Measured {report}")
     (WORK / "rhythm.json").write_text(json.dumps(report, indent=2))
     parts, markers = [], []
     start = 0
-    for shot in SHOTS:
+    for shot in FILM:
         n = frames(shot)
         path = GALLERY / (shot["id"] + ".mp4")
         check_video(path, n)
         seconds = start // FPS
         markers.append(f"{seconds//60}:{seconds%60:02} {shot['name']}")
         start += n
-        if shot is SHOTS[-1]:
-            # Let the sphere dissolve with the recording's natural reverb tail.
+        if shot is FILM[-1]:
+            # Fade the annotations before the last downbeat. Only the sphere remains
+            # during the four seconds of reverb following the final eight-second take.
             end = WORK / "end.mp4"
-            sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-an", "-vf",
-                    "fade=out:st=3.10:d=0.85", *ENCODER, "-crf", "13", end], check=True)
-            check_video(end, n)
+            bare = WORK / "raw" / path.name
+            stop = n/FPS
+            dissolve = (f"[0:v][1:v]blend=all_expr='A+(B-A)*clip((T-{stop-.75})/.70,0,1)',"
+                        f"tpad=stop_mode=clone:stop={FADE*FPS},fade=out:st={stop}:d={FADE-.1}")
+            sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-i", bare,
+                    "-an", "-filter_complex", dissolve, *ENCODER, "-crf", "13", end], check=True)
+            start += FADE*FPS
+            check_video(end, n+FADE*FPS)
             path = end
         parts.append("file '" + path.relative_to(WORK).as_posix() + "'")
     playlist = WORK / "cut.ffconcat"
     playlist.write_text("ffconcat version 1.0\n" + "\n".join(parts) + "\n", encoding="utf-8")
     (GALLERY / "timings.txt").write_text("\n".join(markers) + "\n", encoding="utf-8")
     # H.264 edits on keyframes keep the gallery quality through the final mux.
-    out = GALLERY / "billiards-draft-02.mp4"
+    out = GALLERY / DRAFT
     temp = WORK / "draft.tmp.mp4"
     sp.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "1", "-i", playlist,
             "-i", music, "-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "-1",

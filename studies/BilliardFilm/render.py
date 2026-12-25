@@ -3,6 +3,9 @@
 import argparse
 import json
 from pathlib import Path
+from math import sin, tau
+import shutil
+import sys
 import subprocess as sp
 
 from inset import SIZE, MARGIN, caption, diagram
@@ -13,9 +16,13 @@ REPO = HERE.parents[1]
 EXE = HERE / "bin/Release/net8.0-windows/BilliardFilm.exe"
 CUT = HERE / "recipes/cut.json"
 SHOTS = json.loads(CUT.read_text(encoding="utf-8-sig"))
-WORK = REPO / "runs/billiard-film-02"
+WORK = REPO / "runs/billiard-film-03"
 GALLERY = WORK / "gallery"
 FPS = 30
+OPENING = {"id":"opening", "name":"Three Flights", "seconds":32, "poster":514}
+FILM = [OPENING, *SHOTS]
+DRAFT = "billiards-draft-03.mp4"
+FADE = 4
 ENCODER = ["-c:v", "libx264", "-preset", "medium", "-threads", "6",
            "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 
@@ -32,7 +39,7 @@ def outlines():
 
 def source(shot, originals):
     # Only use previous renders for the unchanged takes. Render all new colours from physics.
-    if originals and shot["kind"] == "stadium":
+    if originals and shot["kind"] == "stadium" and not shot.get("points"):
         return originals / (shot["source"] + ".mp4"), 0
     if originals and shot["kind"] == "bounce":
         name = shot["source"]
@@ -70,18 +77,44 @@ def composite(shot, original, start, out, tables):
     tmp.replace(out)
 
 
+def stretch():
+    """Match the fixed-stadium explanation to the CLI's moving three-flight surface."""
+    spec = HERE / "recipes/stretch.billiard.json"
+    job = json.loads(spec.read_text(encoding="utf-8-sig"))
+    clip = WORK / "raw/stretch.mp4"
+    clip.parent.mkdir(exist_ok=True, parents=True)
+    cli = REPO / "src/TotalFractal.Cli/bin/Release/net8.0-windows/tfractal.exe"
+    sp.run([cli, "billiard", spec, "--video", clip, "--crf", "12", "--overwrite"], check=True)
+    tables = []
+    for i in range(job["frames"]):
+        u = i/(job["frames"]-1)
+        t = u - job["ease"] * sin(tau*u) / tau
+        half = (1-t)*job["table"]["halfLength"] + t*job["to"]["table"]["halfLength"]
+        tables.append({"Wall":[1+half, 1, 1, 1], "Obstacles":[]})
+    overlay = dict(id="stretch", caption="The pattern changes as the stadium stretches", seconds=4, seed=10)
+    composite(overlay, clip, 0, WORK / "stretch.mp4", tables)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--originals", type=Path, help="Optional original billiards-cli-1080p directory")
-    parser.add_argument("--only", nargs="+", choices=[s["id"] for s in SHOTS])
+    parser.add_argument("--only", nargs="+", choices=[s["id"] for s in FILM])
+    parser.add_argument("--draft2", type=Path, help="Reuse unchanged finished clips from the Draft 02 gallery")
     parser.add_argument("--keep", action="store_true", help="Resume a partial render with unchanged settings")
     args = parser.parse_args()
     GALLERY.mkdir(parents=True, exist_ok=True)
+    if (not args.only or "opening" in args.only) and not (args.keep and (GALLERY / "opening.mp4").exists()):
+        stretch()
+        sp.run([sys.executable, HERE.parent / "BilliardIntro/film.py"], check=True)
     tables = outlines()
     for shot in SHOTS:
         name = shot["id"]
         out = GALLERY / (name + ".mp4")
         if (args.only and name not in args.only) or (args.keep and out.exists()):
+            continue
+        if args.draft2 and name in {"doublet", "pearl", "undertow", "square-orchid", "square-nautilus",
+                                    "box-bloom", "turning-star", "pinwheel", "staircase", "citadel-return"}:
+            shutil.copyfile(args.draft2 / out.name, out)
             continue
         print("Rendering", name, flush=True)
         composite(shot, *source(shot, args.originals), out, tables[name])

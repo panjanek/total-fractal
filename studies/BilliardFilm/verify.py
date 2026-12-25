@@ -9,7 +9,7 @@ import numpy as np
 
 from edit import check_video, stream
 from gallery import rows
-from render import FPS, GALLERY, SHOTS, frames
+from render import DRAFT, FADE, FILM, FPS, GALLERY, OPENING, SHOTS, frames
 
 
 def audio(path):
@@ -48,8 +48,8 @@ def compare_citadel(previous):
 
 
 def verify(music):
-    film = GALLERY / "billiards-draft-02.mp4"
-    total = sum(map(frames, SHOTS))
+    film = GALLERY / DRAFT
+    total = sum(map(frames, FILM)) + FADE*FPS
     check_video(film, total)
     v, a = stream(film)
     for s in (v, a):
@@ -64,7 +64,7 @@ def verify(music):
     y = pictures(film)
     if len(y) != total or y[-1].max() > 5 or y[:-FPS].max((1, 2)).min() < 15:
         raise ValueError("Unexpected frame count, blank frames or missing fade")
-    for row, shot in zip(rows(), SHOTS, strict=True):
+    for row, shot in zip(rows(), FILM, strict=True):
         name = shot["id"]
         clip = GALLERY / (name + ".mp4")
         check_video(clip, frames(shot))
@@ -80,12 +80,21 @@ def verify(music):
         delta = np.abs(first.astype("f") - y[start:start+FPS]).mean((1, 2))
         if delta.max() > (1 if shot is SHOTS[-1] else 0):
             raise ValueError(f"Unexpected frames at {name}, worst difference {delta.max():.4f}")
+        if shot is OPENING:
+            if frames(shot) != 32*FPS or min(y[i*FPS, 6:20].max() for i in (2,6)) < 100:
+                raise ValueError("Check opening length and titles")
+            continue
+        if frames(shot) not in (8*FPS, 16*FPS) or start % (8*FPS):
+            raise ValueError(f"Off-grid study {name}")
         sample = y[start+shot["poster"], 103:129, 192:234]
         if y[start+shot["poster"], 121:128, 9:102].max() < 100:
             raise ValueError(f"Unreadable subtitle in {name}")
         if sample.max() < 42:
             raise ValueError(f"Missing lower-right diagram in {name}")
-    print(f"Checked {len(SHOTS)} cuts and {total} frames including diagrams and fade")
+    levels = y[-FADE*FPS:].mean((1,2))
+    if np.max(np.diff(levels)) > .2 or levels[-1] > .2:
+        raise ValueError("Unexpected change in final fade")
+    print(f"Checked {len(FILM)} cuts and {total} frames including diagrams and fade")
 
     original, scored = audio(music), audio(film)
     if len(original) != total * 12000 // FPS or abs(len(original) - len(scored)) >= 300:

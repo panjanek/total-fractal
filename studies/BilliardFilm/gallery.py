@@ -7,17 +7,18 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from render import FPS, GALLERY, HERE, SHOTS, frames
+from render import DRAFT, FILM, FPS, GALLERY, HERE, frames
 
 
 # Short descriptions for the viewer. Keep the edit order in cut.json only.
 NOTES = {
+    "opening": ("Opening · Bunimovich stadium", "Each point uses three flight lengths. At the next bounce, keep the last two and measure one more. Watch the stadium stretch during the final four seconds."),
     "lantern": ("Stadium", "Two impacts frame a third. The midpoint of the outer pair gives the position, and the middle impact gives the depth."),
     "three-flights": ("Stadium", "Each axis measures the length of one flight between walls. Three consecutive flights make a point."),
     "staircase": ("Stadium", "Follow three successive impacts around the boundary. Their three positions along the perimeter form a staircase."),
     "nautilus": ("Stadium", "One flight draws a displacement vector. The tangential velocity at the following impact gives it depth."),
     "doublet": ("Twin obstacles", "Two circles expand inside the stadium. The horizontal positions of two impacts flank the tangential velocity at the impact between them."),
-    "orchid": ("Stadium", "Each petal collects three successive impacts, averaged in position and tangential velocity."),
+    "orchid": ("Stadium", "Each petal averages the position and tangential velocity of three successive impacts. The second half takes the camera between the petals."),
     "kite": ("Stadium", "A flight length sits between two successive tangential velocities as the straight walls grow longer."),
     "crossing": ("Stadium", "Two consecutive flights contribute their combined length and their difference. Angular momentum supplies the third coordinate."),
     "square-orchid": ("Moving circle · 56%", "The circle spans 56% of the square and bounces between its walls. Each point averages three successive impacts."),
@@ -31,14 +32,14 @@ NOTES = {
     "citadel": ("Central section", "Each crossing of the dashed centre line gives a position and horizontal velocity. A slow sweep and a nine-frame exposure bring out the islands."),
     "square-orchid-return": ("Moving circle · 56%", "The circle returns from the opposite corner. A later camera angle reveals how the three-impact averages fold together."),
     "square-nautilus-return": ("Moving circle · 56%", "A second pass follows the final rebounds as the obstacle travels back towards the centre."),
-    "citadel-return": ("Central section", "The table becomes an ellipse. The slow sweep resumes where the first Citadel left off, revealing the central islands."),
-    "glass-marble-end": ("Rounded walls", "A closer view of the last turn from square to circle. The film fades out here. The individual clip keeps its full brightness.")
+    "citadel-return": ("Central section", "At every centre-line crossing, record position and horizontal velocity. The islands in this section become nested curves when the table reaches an ellipse."),
+    "glass-marble-end": ("Rounded walls", "One flight’s displacement and a later tangential velocity trace a sphere as the square becomes a circle. In the film the sphere fades with the four-second musical tail.")
 }
 
 
 def rows():
     position = 0
-    for shot in SHOTS:
+    for shot in FILM:
         name = shot["id"]
         kind, note = NOTES[name]
         seconds = frames(shot) // FPS
@@ -70,7 +71,7 @@ def sheet(data, name, selection, cols=3):
         if index is None:
             pen.text((x+22, y+94), "Billiards in Motion", font=ImageFont.truetype(str(fontdir / "seguisb.ttf"), 41),
                      fill="#f2f7ff")
-            pen.text((x+24, y+160), "17 STUDIES    /    1080p    /    2:44", font=mono, fill="#7ce7cd")
+            pen.text((x+24, y+160), "15 SCENES    /    1080p    /    2:44", font=mono, fill="#7ce7cd")
             continue
         row = data[index]
         with Image.open(GALLERY / (row["id"]+".jpg")) as im:
@@ -87,9 +88,9 @@ def settled():
     panel = Image.new("RGB", (1488, 334), "#0c1017")
     pen = ImageDraw.Draw(panel)
     font = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 20)
-    for i, (name, time) in enumerate([("Glass Marble", 103.5), ("Pearl", 127.5), ("Citadel", 159.5)]):
+    for i, (name, time) in enumerate([("Pearl", 87.5), ("Citadel", 151.5), ("Glass Marble", 159.94)]):
         raw = sp.check_output(["ffmpeg", "-v", "error", "-ss", str(time),
-                               "-i", GALLERY / "billiards-draft-02.mp4", "-frames:v", "1",
+                               "-i", GALLERY / DRAFT, "-frames:v", "1",
                                "-c:v", "png", "-f", "image2pipe", "-"])
         x = 12 + i*492
         with Image.open(io.BytesIO(raw)) as im:
@@ -100,11 +101,11 @@ def settled():
 
 def build():
     data = list(rows())
-    for shot in SHOTS:
+    for shot in FILM:
         poster(shot)
     settled()
-    sheet(data, "all-studies.jpg", [None, *range(17)])
-    sheet(data, "highlights.jpg", [0, 8, 14, 12, 15, 19])
+    sheet(data, "all-studies.jpg", range(len(data)))
+    sheet(data, "highlights.jpg", [0, 1, 3, 4, 5, 14])
     page = (HERE / "gallery.html").read_text(encoding="utf-8-sig")
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     (GALLERY / "index.html").write_text(page.replace("/* CUT */[]", payload), encoding="utf-8")

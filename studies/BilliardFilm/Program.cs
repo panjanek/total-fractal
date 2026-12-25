@@ -39,7 +39,8 @@ return FrameOutput.Write(job, shot.Frames, 30, shot.Name, (index, pixels, _) => 
 internal sealed record Shot(string Id, string Name, string Kind, int Poster, string? Source = null, int Seconds = 8,
     int Start = 0, double A = 0, double B = 1, double Yaw = 0, double Turn = 0, double Pitch = 0,
     double Zoom = 1, double Gain = 1, string Palette = "moon", int Ss = 1,
-    int HoldStart = 0, int HoldEnd = 0)
+    int HoldStart = 0, int HoldEnd = 0, int? Points = null, string? Grade = null,
+    CameraKey[]? Flight = null, double? EndGain = null)
 {
     public int Frames => Seconds * 30;
     public bool IsSection => Id.StartsWith("citadel", StringComparison.Ordinal);
@@ -168,6 +169,17 @@ internal sealed partial class Renderer
                 Width = width,
                 Height = height
             };
+            if (shot.Flight is { Length: > 1 } path)
+            {
+                recipe = recipe with
+                {
+                    Camera = path[0] with { At = null },
+                    Path = path,
+                    To = recipe.To with { Camera = null, Gain = shot.EndGain ?? recipe.To.Gain }
+                };
+            }
+            if (shot.Grade != null) recipe.Plot.Palette = shot.Grade;
+            if (shot.Points != null) recipe.Sampling.Points = shot.Points.Value;
             if (shot.Kind != "cap") original = new BilliardPlan(recipe, Environment.ProcessorCount);
             return;
         }
