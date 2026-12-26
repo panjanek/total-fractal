@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poincaré sections · Total Fractal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;background:#080b0f;color:#f0f7ff;font:16px/1.53 "Segoe UI",sans-serif;max-width:1390px;padding:0 4vw 10vh}
+a{color:#87e8da;text-underline-offset:4px}a:hover{color:white}
+nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid #293441;padding:24px 0}
+nav a{text-decoration:none}nav span{margin-right:auto;letter-spacing:2px;text-transform:uppercase;font-size:12px}
+h1,h2,h3{line-height:1.15;letter-spacing:-.03em}
+h1{font-size:clamp(46px,6.5vw,94px);margin:56px 0 16px}
+h2{font-size:clamp(28px,4vw,47px);margin:0 0 14px}
+h3{font-size:22px;margin:12px 0}
+p{color:#b3c2d0;max-width:76ch;margin:0 0 18px}
+header p{font-size:19px;max-width:65ch}
+section{margin-top:57px;border-top:1px solid #293441;padding-top:34px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:38px 23px;margin-top:24px}
+article{min-width:0}article p{margin-bottom:6px}
+.enlarge{display:block;cursor:zoom-in}
+article img,video{width:100%;display:block;background:black;object-fit:contain}
+article img{aspect-ratio:1.28}video{aspect-ratio:854/480}article img:hover{outline:1px solid #548f91}
+.data,small,#where{font:13px/1.4 Consolas,monospace;color:#8ce4de}
+.data{margin-top:15px}small{color:#8596aa}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{text-align:left;padding:7px 16px 3px 0}th,summary{color:#a7bacd}
+summary{cursor:pointer;font-size:14px}
+td:has(details){border-bottom:1px solid #25313d;padding:2px 0 10px 0}code{color:#e1cca0;white-space:normal;overflow-wrap:anywhere}
+dialog{background:#020303;color:white;border:1px solid #364554;padding:16px;width:min(1290px,97vw);max-height:97vh}
+dialog::backdrop{background:#03060bec}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+button{color:white;background:#1a2530;padding:7px 15px;border:0;border-radius:4px;cursor:pointer}
+#big{display:block;width:auto;max-width:100%;max-height:68vh;cursor:crosshair;margin:auto}
+#legend{margin:12px 0 0;max-width:100%}#heading{font-weight:bold;margin-right:auto}
+#where{margin-top:10px}
+</style></head>
+<body>
+<nav><span>Total Fractal &nbsp; / &nbsp; Gravity</span><a href="#films">Motion</a><a href="#planar">Planar</a><a href="#space">Spatial</a><a href="#triangle">Triangle</a><a href="#method">Numerics</a></nav>
+<header><h1>Poincaré sections</h1>
+<p>Each dot marks a crossing or a turning point. The black gaps show where the sampled trajectory did not go. Changing which events we keep reveals new structures in the same orbit.</p>
+<a href="sections.mp4">Watch all five clips · 34 seconds</a> &nbsp; · &nbsp; <a href="#planar">Explore 27 stills</a>
+</header>
+<section id="films"><h2>Moving the section</h2>
+<p>Two clips move the sampling plane, two rotate point clouds and one changes the energy across independent simulations. All five play at 30 frames per second.</p>
+<div class="grid">@@CLIPS@@</div></section>
+<p style="margin-top:42px">Click a still to enlarge it. Move the pointer across the image to read coordinates and use the arrow keys to browse. The horizontal axis comes first. All velocities are measured in the rotating frame. Brightness increases as dots overlap.</p>
+@@SHOTS@@
+<section id="method"><h2>What held the particle in?</h2>
+<p>The conserved quantity in the rotating frame is C = x² + y² + 2Σ mᵢ/rᵢ − |v|². Separations, total GM and rotation rate are one. Chosen values of C make every point on a closed cylinder of radius and half-height 1.2 forbidden. The particle would need negative squared speed to cross it.</p>
+<p>The integrator took shorter steps near each point mass. We discarded any trajectory that entered a conservative close-approach guard or exceeded the error limit. No bounces, velocity corrections or gravity softening were used. A correction could move an orbit into a different region of its section, especially near a passage that opens or closes with C.</p>
+<p>One planar run lasted about 63,662 revolutions. Its finite-time growth rate was 0.076 per unit time. A regular comparison gave 0.000092 over 120,000 units. The rates estimate sensitivity from a linearized perturbation. Small energy error alone cannot guarantee pointwise agreement on a chaotic orbit.</p>
+<p>Halving the step factor gave 86.7% overlap in the planar velocity histogram at x = 0 over 120,000 units and 90.6% in the triangle’s position histogram at z = 0 over 42,000 units. Both use a 64 × 64 grid and sum the smaller normalized fraction in each cell. The percentage depends on the binning.</p>
+<p>The energy sweep goes from C = 3.47 to 4.26. Each frame samples 40 time units from its own ensemble. @@SURVIVED@@ of 231,680 launches completed. Thinning of the cloud can reflect that selection. <a href="energy/summary.json">Frame diagnostics</a></p>
+<h3>Integration records</h3><p>The distance column is a conservative lower bound. The error column is the largest measured absolute change from the target C. The last column gives the growth rate where measured. Expand inputs for parameters and starting coordinates in x, y, z, dx, dy, dz order.</p>
+<div style="overflow:auto"><table><thead><tr><th>Run</th><th>C</th><th>Time</th><th>Completed</th><th>Distance</th><th>Peak |ΔC|</th><th>Growth / time</th></tr></thead><tbody>@@ROWS@@</tbody></table></div></section>
+<dialog id="viewer"><div class="tools"><span id="heading"></span><a id="raw" href="#">Open PNG</a><button id="back" aria-label="Previous">←</button><button id="forward" aria-label="Next">→</button><button id="close">Close</button></div><img id="big" alt=""><div id="where"></div><p id="legend"></p></dialog>
+<script>
+const plots=@@PLATES@@, byId=id=>document.getElementById(id)
+const viewer=byId('viewer'), big=byId('big')
+let index=0
+function show(i){
+  index=(i+plots.length)%plots.length
+  const p=plots[index], [x,y]=p.axes,[l,r,b,t]=p.box
+  byId('heading').textContent=(index+1)+' / '+plots.length+'   '+p.title
+  byId('raw').href=big.src=p.key+'.png'
+  big.alt=p.title
+  byId('legend').textContent=p.caption
+  const axes=x+'  ['+l+', '+r+']       '+y+'  ['+b+', '+t+']'
+  big.onmouseleave=()=>byId('where').textContent=axes
+  big.onmouseleave()
+  big.onpointermove=e=>{
+    const a=big.getBoundingClientRect()
+    const u=l+(r-l)*((e.clientX-a.left)*big.naturalWidth/a.width-.5)/(big.naturalWidth-2)
+    const v=t-(t-b)*((e.clientY-a.top)*big.naturalHeight/a.height-.5)/(big.naturalHeight-2)
+    byId('where').textContent=x+' = '+u.toFixed(4)+'     ·     '+y+' = '+v.toFixed(4)
+  }
+  if(!viewer.open)viewer.showModal()
+}
+document.querySelectorAll('.enlarge').forEach(el=>el.onclick=e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey)return
+  e.preventDefault()
+  show(plots.findIndex(p=>p.key===el.dataset.key))
+})
+byId('close').onclick=()=>viewer.close()
+byId('back').onclick=()=>show(index-1)
+byId('forward').onclick=()=>show(index+1)
+viewer.onkeydown=e=>{
+  if(e.key==='ArrowLeft')show(index-1)
+  if(e.key==='ArrowRight')show(index+1)
+}
+</script></body></html>
