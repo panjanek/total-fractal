@@ -37,7 +37,8 @@ internal struct Ray
     }
 }
 
-internal readonly struct RoundBox
+// The rounded-table experiments link this file and add boundary diagnostics.
+internal readonly partial struct RoundBox
 {
     // a,b are the offsets of the arc centres. E scales the arc horizontally.
     // The boundary coordinate uses the angle of the unstretched quarter circle.
@@ -204,7 +205,7 @@ internal readonly struct RoundBox
     }
 }
 
-internal readonly struct Arena
+internal readonly partial struct Arena
 {
     private readonly RoundBox A, B;
     private readonly bool hole;

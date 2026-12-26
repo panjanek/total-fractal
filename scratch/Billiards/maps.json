@@ -1,0 +1,57 @@
+[
+  {
+    "name": "undertow",
+    "table": "oval",
+    "mode": "angle",
+    "a": 1,
+    "b": 0.754,
+    "steps": 6,
+    "gain": 1,
+    "palette": "night",
+    "span": 0.456,
+    "height": 1.94,
+    "ss": 2,
+    "frames": 360
+  },
+  {
+    "name": "pearl",
+    "table": "oval",
+    "mode": "mandala",
+    "a": 0.728,
+    "b": 0.996,
+    "steps": 22,
+    "gain": 0.79,
+    "palette": "ultra",
+    "span": 0.5,
+    "height": 1.94,
+    "frames": 360
+  },
+  {
+    "name": "ripple",
+    "table": "inside",
+    "mode": "echo",
+    "a": 0.87,
+    "b": 0.15,
+    "steps": 16,
+    "gain": 0.78,
+    "palette": "ultra",
+    "span": 0.25,
+    "height": 1.67,
+    "ss": 2,
+    "frames": 300
+  },
+  {
+    "name": "loom",
+    "table": "wide",
+    "mode": "echo",
+    "a": 0.394,
+    "b": 0.068,
+    "steps": 16,
+    "gain": 0.831,
+    "palette": "bronze",
+    "span": 0.34,
+    "height": 1.91,
+    "ss": 2,
+    "frames": 300
+  }
+]
