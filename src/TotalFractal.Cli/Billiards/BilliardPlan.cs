@@ -211,6 +211,8 @@ internal sealed class BilliardPlan
 
     private static (double, double, double) Flights(BilliardTable table, in Particle a, in Particle b, in Particle c)
     {
+        // The launch at a has no recorded incoming leg. Reverse it to recover
+        // that distance, then pair it with the flights a → b and b → c.
         var previous = a.Reverse();
         table.Hit(ref previous);
         double scale = 2 / table.Diameter;

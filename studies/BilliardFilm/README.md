@@ -1,13 +1,19 @@
-# Billiards in Motion · draft 09
+# Billiards in Motion · draft 09 and 4K60 master
 
 The cut runs for 164 seconds. The 40-second Three Flights opening leads into 12 studies. Doublet, Orchid and Crossing Interior each run for 16 seconds and the other studies run for eight seconds. Glass Marble fades over four more seconds. [The cut list](recipes/cut.json) fixes the order, camera paths, shape changes, captions and sample counts. Draft 09 starts both balls together and includes a four-way launch comparison in the 1080p gallery. Draft 05 is preserved in commit `fb12307`.
 
+The final 4K60 render uses [high sampling](#higher-sampling-for-draft-09). The
+[portrait Short](../BilliardShort/README.md) reuses the clean clips from this render.
+For a quick look without music or video encoding, [draw a gallery frame](#gallery-frames).
+The [original experiments](../../scratch/Billiards/README.md) include the 30-second
+disk tracks, more rounded tables and numerical checks of the shared collision solver.
+
 ## Render from the repository root
 
-Use Windows, the .NET 8 desktop runtime and SDK, Python 3.10+ with NumPy, Pillow and Matplotlib, Segoe UI and Consolas, and FFmpeg with libx264 and FFprobe on PATH. The soundtrack is supplied locally. No media goes into Git.
+Use Windows, the .NET 8 desktop runtime and SDK, Python 3.10+ with NumPy, Pillow and Matplotlib, Segoe UI and Consolas, and FFmpeg with libx264 and FFprobe on PATH. Set `$music` to your local recording of *Interstellar Mood* by Nico Staf. Videos, music and intermediate frames stay outside Git.
 
 ```powershell
-$music = 'D:\tmp\free-music\youtube-audio-library\8-Interstellar Mood - Nico Staf.mp3'
+$music = 'D:/music/8-Interstellar Mood - Nico Staf.mp3'
 dotnet build studies/BilliardFilm -c Release
 python tests/test_billiards.py
 python studies/BilliardFilm/make.py --music $music
@@ -16,7 +22,7 @@ python studies/BilliardFilm/make.py --music $music
 Open `runs/billiard-film-09/gallery/index.html`. This offline gallery contains the 1920 × 1080 film at 30 fps (4,920 frames), silent loops, full-size stills and a cue sheet. A thumbnail loops its clip and its time button starts the film with music.
 
 - Add `--previous runs/billiard-film-05/gallery/doublet.mp4` for a six-second native-pixel comparison around 0:51.
-- Resume unchanged outputs with `--keep --reuse-raw`. Omit these flags when the source settings have changed.
+- Resume unchanged outputs with `--keep --reuse-raw`. Both switches check file existence only. After an overlay change, use just `--reuse-raw`. After changing camera or sampling settings, omit both.
 - For a specific draft shot, run `python studies/BilliardFilm/render.py --only orchid`, then run the build with `--keep`. Use the same command with `opening` to regenerate the handoff.
 - Run the [Doublet sampling comparison](sampling.py) independently with `python studies/BilliardFilm/sampling.py`. The [colour experiments](lab.py) are optional and have separate outputs. For the complete lab page, run `python studies/BilliardIntro/film.py --native-trial` and then `python studies/BilliardFilm/lab.py` from the default draft profile.
 
@@ -68,7 +74,11 @@ On the Core Ultra 7 265H, the draft 09 probes gave the following results. Each v
 | Orchid | 5.14 | 2.21 |
 | Crossing Interior | 3.84 | 1.45 |
 
-Short timed ranges from the 12 studies suggest about 5.1 hours for high-sampling clean masters. A 72-frame overlay trial took 11.3 seconds, implying about 19 minutes of compositing across the studies. Allow roughly 6–7 hours total including the opening, edit and checks. Sustained CPU speed and other jobs can change this estimate.
+The complete high-sampling run at revision `50a9a1c` took 4 hours and 4 minutes, including the opening, edit and verification of all 9,840 frames. Sustained CPU speed and other jobs can change this time.
+
+```powershell
+python studies/BilliardFilm/make.py --uhd --high --music $music
+```
 
 ## Sampling and camera
 
@@ -76,7 +86,7 @@ The C# study links the CLI's CPU billiard, camera, density and video code. It re
 
 The [opening](../BilliardIntro/film.py) compares two rays with identical velocity. Both start on the lower straight wall at time zero. Their starting points differ by 0.01% of the stadium width. The [four-way comparison](../BilliardIntro/starting_gaps.py) uses the same cyan launch and changes only the initial horizontal gap. Their separation stays constant until the first curved impact. The different wall normals give them different reflected directions. The gap can narrow before it grows. Reversing the original launch through eleven impacts gives the cyan path a continuous lead-in to the measurements. After 16 seconds, three consecutive flight lengths become a point. Shift the last two to the first two axes and add a new length to obtain the next point. After 2.4 million observations the view meets [the CLI recipe](recipes/stretch.billiard.json) at 36 seconds. The next four seconds stretch the stadium.
 
-The cloud renderer accumulates bilinear deposits, applies a unit-sum Gaussian to the density and then maps brightness to colour. A separable filter gives the same footprint to every sample without drawing a large kernel per launch. The last four seconds of the opening retain the 30-million-point setting and 1.2-pixel Gaussian from draft 05.
+The cloud renderer accumulates bilinear deposits, applies a unit-sum Gaussian to the density and then maps brightness to colour. A separable filter gives the same footprint to every sample without drawing a large kernel per launch. In the last four seconds of the opening, the draft uses 30 million points per frame and standard 4K uses 60 million, both with a 1.2-pixel Gaussian. High sampling uses 120 million stratified launches and a 1.35-pixel Gaussian.
 
 ### Surface launch sampling
 
@@ -104,20 +114,47 @@ At 0:51 the comparison measures standard deviation in three 64 × 48 blue patche
 
 Orchid begins at 0:56 and flies into the Prism-coloured petals from 1:04. Square Nautilus starts at 2:00. Its camera reaches the centre 69.5% into the shot and keeps rotating for another 2.44 seconds. Glass Marble starts inside at 2:32. The projection returns smoothly to the original orthographic camera at 2:36. The table then becomes circular, and the final sphere fades to black.
 
-For one still or a clean excerpt, give the recipe, shot ID, output and frame arguments. The range takes width, frame rate, zero-based start and frame count, followed optionally by a sampling multiplier and a palette.
+## Gallery frames
+
+These are the six [README stills](../../README.md#gallery). Build the film project from the
+repository root. Each frame number starts at zero within its shot on the 30 fps clock.
+The still renderer uses the base [cut list](recipes/cut.json) without the guide or captions.
+
+| Study | Shot ID | Frame | What to look for |
+|---|---|---:|---|
+| Orchid | `orchid` | 393 | The camera moves through the centroids of three consecutive impacts. Mean tangential speed supplies depth. |
+| Square Nautilus | `square-nautilus` | 102 | The displacement of one flight and the tangential speed one bounce later form a spiral that changes as the disk moves. |
+| Turning Star | `turning-star` | 106 | A tilted insert changes from a circle to a square. Two flights give a displacement and the middle bounce supplies tangential speed. |
+| Undertow | `undertow` | 145 | Each pixel starts at a boundary position and tangential speed. Colour records that speed six bounces later. |
+| Citadel | `citadel-return` | 80 | Long orbits record horizontal position and velocity at crossings of y = 0. The image includes both symmetry reflections. |
+| Glass Marble | `glass-marble-end` | 147 | The Nautilus measurement approaches a spherical shape as the square's corners round off. |
 
 ```powershell
+dotnet build studies/BilliardFilm -c Release
 $film = 'studies/BilliardFilm/bin/Release/net8.0-windows/BilliardFilm.exe'
 $cut = 'studies/BilliardFilm/recipes/cut.json'
-& $film $cut pinwheel pinwheel.png 128 960 deep
-& $film $cut orchid test.mp4 --range 1920 30 300 60 1 prism
+New-Item -ItemType Directory -Force runs/stills | Out-Null
+& $film $cut orchid runs/stills/orchid.png 393 1280
 ```
+
+Replace the shot ID, filename and frame number to try another row. Width must be a multiple
+of 32. For a clean excerpt, `--range` takes width, frame rate, zero-based start and frame
+count, followed optionally by a sampling multiplier and a palette. Both frame arguments
+use the requested output rate. This example starts ten seconds into Orchid.
+
+```powershell
+& $film $cut orchid runs/stills/orchid.mp4 --range 1920 30 300 60 1 prism
+```
+
+For four 1920 × 1080 cover layouts, run `python studies/BilliardFilm/thumbnail.py`.
+The [script](thumbnail.py) draws the orbit, point cloud and text directly into
+`runs/billiard-film-09-thumbnails/` using the opening's Python dependencies, Impact and FFmpeg.
 
 ## Edit and checks
 
 [The guide](inset.py) uses the same outline clock as the simulation. The white ball follows its own [substepped trajectory](tracer.py) at 1,775 design pixels per second. Old trail segments are clipped to the current table. In 16-second studies, subtitles fade between 5.00 and 5.65 seconds. During five close camera flights the guide dims to 62% brightness. Glass Marble starts with a dim guide, then restores it during the retreat. Its caption fades from 4.00 to 4.65 seconds and the guide fades from 6.10 to 6.90 seconds, just before the table becomes a circle.
 
-Pinwheel uses nine samples per pixel and Undertow uses four. Citadel follows 360 starts for 30,000 impacts each at 1080p and quadruples that count at 4K. A centred nine-frame exposure calms its fine islands.
+At 1080p and standard 4K, Pinwheel uses nine samples per pixel, Undertow four and Pearl one. At high sampling these counts rise to sixteen, nine and four respectively. Citadel follows 360 orbits for 30,000 impacts each at 1080p and 120,000 each at 4K. Its centred nine-frame exposure spans nine output frames at either rate.
 
 [The rhythm analysis](rhythm.py) measures changes in four frequency bands of the supplied recording. The near-one-second pulse has strong four- and eight-second repetitions. The recording plays once at original speed, reduced by 3 dB for AAC headroom. The draft uses stereo AAC at 48 kHz. Only the coda receives a second video encode during assembly.
 

@@ -4,7 +4,8 @@ A **Poincaré section** records a trajectory when it crosses a chosen surface. F
 every upward crossing of y = 0, plot x against dx. The same renderer can also record extrema
 or plot measurements from successive events. Each dot comes from an event on one trajectory.
 For first-contact basins and scattering maps with a different launch at every pixel, see
-[`tfractal flow`](../flows/README.md).
+[`tfractal flow`](../flows/README.md). To inspect individual crossings and integration
+errors from the original numerical experiments, see the [gravity prototype](../../scratch/Sections/README.md).
 
 | Collection | What changes | How to render |
 |---|---|---|

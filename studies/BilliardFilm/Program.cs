@@ -45,6 +45,8 @@ if (start < 0 || end <= start || end > shot.Frames) throw new ArgumentOutOfRange
 var job = new FrameJob { Width = width, Height = height, Fps = shot.Fps, Start = start, End = end, Crf = 12, Video = args[2] };
 return FrameOutput.Write(job, shot.Frames, shot.Fps, shot.Name, (index, pixels, _) => renderer.Draw(index, pixels));
 
+// Poster, Start and the two holds use 30 fps reference frames in cut.json.
+// A --range start and count use the requested output fps, relative to this shot.
 internal sealed record Shot(string Id, string Name, string Kind, int Poster, string? Source = null, int Seconds = 8,
     int Start = 0, double A = 0, double B = 1, double Yaw = 0, double Turn = 0, double Pitch = 0,
     double Zoom = 1, double Gain = 1, string Palette = "moon", int Ss = 1,
@@ -129,7 +131,8 @@ internal sealed record Shot(string Id, string Name, string Kind, int Poster, str
         }
     }
 
-    // Same 30-second motion as the 56% previews, including the 0.8-second acceleration ramps.
+    // Sample the 30-second track once per frame. The disk stays centred for 5 s,
+    // then moves with 0.8 s ramps. Its centre is fixed throughout each collision sequence.
     public ObstacleSpec Circle(int frame)
     {
         const double ramp = .8, length = 25 - ramp;

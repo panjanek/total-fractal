@@ -32,7 +32,8 @@ internal static class Program
                 return 0;
             }
 
-            // One hidden GL 4.5 context for the whole run; every command renders offscreen into FBOs/buffers.
+            // Polynomial commands share one offscreen GL context. The CPU renderers return
+            // above, and flow creates its own context only when it needs to render.
             using var gl = new OffscreenContext(64, 64);
             return args.Command switch
             {
@@ -63,7 +64,13 @@ internal static class Help
     public const string Text = """
 tfractal - headless renderer, parameter search and trajectory builder for TotalFractal
 
-Workflow for a video:
+Start with a simulation recipe. Use --check to validate or --video FILE.mp4 to animate.
+  tfractal billiard examples/billiards/lantern.billiard.json --frame 414 --out runs/lantern.png
+  tfractal section examples/sections/03-swallowtail.section.json --frame 55 --out runs/swallowtail.png
+  tfractal flow examples/flows/scattering.flow.json --out runs/flyby.png
+  Billiards and gravitational sections run on the CPU. Flow rendering uses OpenGL 4.5.
+
+Workflow for a polynomial escape video:
   1. tfractal search --prior sprott --n 20000 --out runs/s1      (look at runs/s1/sheet.png)
   2. tfractal path --candidates runs/s1/candidates.csv --keys sprott-1-124,nearz2-1-77,... --out runs/p1/path.json
   3. tfractal frames --path runs/p1/path.json --width 1920 --height 1080 --ss 3 --out runs/p1/frames
@@ -74,7 +81,7 @@ Workflow for an orbit-view (strange attractor) video:
   2. tfractal path --mode walk --candidates runs/a1/attractors.csv --key att-1-161672 --duration 20 --out runs/w1/path.json
   3. tfractal frames --path runs/w1/path.json --width 1920 --height 1080 --video runs/w1/video.mp4
 
-Workflow with recipes (one *.take.json per camera take; see examples/takes and README):
+Polynomial take and reel recipes (see examples/takes and README)
   tfractal recipe check x.take.json       validate, rate the keys, print the timeline
   tfractal take x.take.json --profile preview    bake if the recipe changed, then render x_preview.mp4
   (or: tfractal path ... --save-recipe x.take.json to turn a command-line experiment into a recipe)
@@ -90,7 +97,7 @@ or a preset: "z2" (z^2 + c with c = 0), "z3" (z^3 + c with c = 0), "identity".
 One family per take or path; a recipe's "family": "cubic" (path --family cubic) lifts quadratic keys.
 
 Commands:
-  billiard Collision maps and return surfaces (tfractal billiard --help).
+  billiard Collision maps, return surfaces and phase portraits (tfractal billiard --help).
            tfractal billiard examples/billiards/lantern.billiard.json --video runs/lantern.mp4
 
   section  Poincare sections of long gravitational orbits (tfractal section --help).

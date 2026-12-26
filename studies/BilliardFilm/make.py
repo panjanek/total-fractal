@@ -42,7 +42,7 @@ def main():
     parser.add_argument("--music", type=Path, help="Local 164-second Interstellar Mood recording")
     parser.add_argument("--previous", type=Path, help="Draft 05 doublet.mp4 for a 1080p comparison")
     parser.add_argument("--keep", action="store_true", help="Keep already composited clips with unchanged inputs")
-    parser.add_argument("--reuse-raw", action="store_true", help="Reuse matching clean masters")
+    parser.add_argument("--reuse-raw", action="store_true", help="Reuse existing files in raw/ without checking for recipe changes")
     args = parser.parse_args()
     # Initialise the shared format before any render or edit modules are imported.
     os.environ["BILLIARD_PROFILE"] = "smoke" if args.test_uhd else "uhd" if args.uhd else "draft"

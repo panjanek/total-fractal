@@ -4,11 +4,13 @@ Total Fractal renders **discrete maps and continuous dynamical systems** as stil
 The Windows command-line tool `tfractal` iterates polynomial maps, traces billiard collisions,
 integrates fields of initial conditions and records crossings and extrema of gravitational orbits.
 
-[Quick start](#quick-start) · [Billiards](#billiards) · [Flows](#continuous-systems) · [Poincaré sections](#gravitational-poincaré-sections) · [Polynomial maps](#polynomial-maps) · [Take recipes](#recipes-one-file-per-camera-take) · [Reels](#reels-takes-cut-to-music) · [Section film](studies/SectionFilm/README.md)
+[Quick start](#quick-start) · [Billiards](#billiards) · [Flows](#continuous-systems) · [Poincaré sections](#gravitational-poincaré-sections) · [Polynomial maps](#polynomial-maps) · [Take recipes](#recipes-one-file-per-camera-take) · [Reels](#reels-takes-cut-to-music) · [Shorts and thumbnails](#shorts-and-thumbnails)
+
+**Film projects** · [Order From Chaos](studies/SectionFilm/README.md) · [Billiards in Motion](studies/BilliardFilm/README.md) · [Three Flights](studies/BilliardShort/README.md)
 
 ## Gallery
 
-Each caption links to the recipe for that view.
+The first two tables link directly to CLI recipes. The film frames below use a separate renderer.
 
 | Polynomial maps | Continuous flows | Gravitational sections |
 |:---:|:---:|:---:|
@@ -20,6 +22,16 @@ Each caption links to the recipe for that view.
 | Billiard escape map | Billiard return surface | Billiard phase portrait |
 |:---:|:---:|:---:|
 | ![Interlaced bands near a four-hit orbit](examples/images/billiard-four-corners.jpg)<br>[Four Corners](examples/billiards/four-corners.billiard.json) | ![Translucent folds around the centre of a lantern](examples/images/billiard-lantern.jpg)<br>[Lantern](examples/billiards/lantern.billiard.json) | ![Four islands of nested curves](examples/images/billiard-archipelago.jpg)<br>[Archipelago](examples/billiards/archipelago.billiard.json) |
+
+**Billiards in Motion** · [Render these six frames](studies/BilliardFilm/README.md#gallery-frames) · [Film recipe](studies/BilliardFilm/recipes/cut.json)
+
+| Stadium | Square with a moving disk | Tilted rounded obstacle |
+|:---:|:---:|:---:|
+| ![Close view of translucent turquoise petals with orange ridges](examples/images/film-orchid.jpg)<br>Orchid | ![Blue sheets spiralling into a luminous centre](examples/images/film-square-nautilus.jpg)<br>Square Nautilus | ![Teal folds meeting in an orange star](examples/images/film-turning-star.jpg)<br>Turning Star |
+
+| Tangential velocity after six bounces | Crossings of the centre line | Square rounding into a circle |
+|:---:|:---:|:---:|
+| ![Orange and violet bands winding around a central diamond](examples/images/film-undertow.jpg)<br>Undertow | ![Nested turquoise islands around a rectangular core](examples/images/film-citadel-return.jpg)<br>Citadel | ![Cyan arcs wrapping a nearly spherical violet shell](examples/images/film-glass-marble-end.jpg)<br>Glass Marble |
 
 <details>
 <summary>Four more polynomial views</summary>
@@ -35,7 +47,7 @@ The polynomial stills come from the [Vortex reel](#reels-takes-cut-to-music). Th
 frame 0 at 1280 × 720. For the sections use `--frame 55` for Swallowtail, `348` for Glass Orrery,
 `202` for Silk Curtain and `616` for Rose Window. Frame numbers start at zero. Silk Curtain uses the
 camera and launch-height sweep from [Order From Chaos](studies/SectionFilm/README.md).
-The billiard stills are posters from the recipes retimed with `--duration 8`.
+Four Corners, Lantern and Archipelago are posters from the recipes retimed with `--duration 8`.
 
 ## Quick start
 
@@ -90,6 +102,19 @@ tfractal billiard examples/billiards/pinwheel.billiard.json --check
 tfractal billiard examples/billiards/square-nautilus.billiard.json --duration 8 --video runs/dive.mp4 --poster runs/dive.png
 tfractal billiard examples/billiards/archipelago.billiard.json --frame 267 --out runs/islands.png
 ```
+
+### From bounces to a film
+
+The [Three Flights opening](studies/BilliardIntro/README.md) traces one orbit. Three consecutive
+distances between bounces give one point in a cube. At each bounce a new distance replaces the
+oldest. The [CLI surface](studies/BilliardFilm/recipes/stretch.billiard.json) samples the same
+three quantities from independent launches as the stadium stretches.
+
+[Billiards in Motion](studies/BilliardFilm/README.md) uses the CLI collision engine and adds
+rounded rectangles, a tilted obstacle and a disk that changes position between frames. Each
+trajectory sees a fixed table. The small inset traces an independent ball.
+The [rounded-table experiments](scratch/Billiards/README.md) include eleven original
+recipes, orbit diagnostics and a comparison of three disk sizes.
 
 ## Continuous systems
 
@@ -163,8 +188,9 @@ native 4K60. The [reel command](#reels-takes-cut-to-music) works with polynomial
 | [`common/`](examples/common) | Shared title drawing for shorts and thumbnails |
 | [`images/`](examples/images) | Stills in the [gallery](#gallery) |
 
-The [experimental gallery](scratch/Flows/README.md) uses a separate renderer. It also covers
-[systems outside the CLI](scratch/Flows/STUDIES.md), including Rössler, ABC flow and coupled oscillators.
+The [flow experiments](scratch/Flows/README.md) cover [systems outside the CLI](scratch/Flows/STUDIES.md),
+including Rössler, ABC flow and coupled oscillators. The [gravity prototype](scratch/Sections/README.md)
+exposes raw crossing records, orbit diagnostics and the original energy sweeps.
 
 Keep generated frames and caches under `runs/`, which Git ignores. The polynomial take and reel
 commands can also write beside their input files. Check the output path before rendering. The
@@ -203,6 +229,9 @@ After a Release build, run `python tests/test_sections.py -v`, `python tests/tes
 and `python tests/test_billiards.py -v`. Run the numerical collision checks with
 `dotnet run --project tests/BilliardPhysics -c Release`.
 The full flow suite uses the GPU. Use `python tests/test_flows.py Recipes -v` for its recipe tests alone.
+Run `python tests/check_section_film.py` with NumPy, Pillow and Matplotlib to compare camera
+and parameter timing at 30 and 60 fps across the 22 section shots. It generates recipes
+without rendering video.
 
 ## Polynomial maps
 
@@ -1051,7 +1080,12 @@ repo). Its bars are 8 beats (5.75 s):
 
 ## Shorts and thumbnails
 
-Two Python tools work from a reel's work folder:
+For billiards, [Three Flights](studies/BilliardShort/README.md) builds a 1080 × 1920, 60 fps Short
+from the clean 4K studies. Its [edit list](studies/BilliardShort/cuts.json) stores source frames,
+framing, bar counts and titles. The [portrait covers](studies/BilliardShort/covers.py) and
+[landscape thumbnails](studies/BilliardFilm/thumbnail.py) draw directly from the simulation.
+
+For polynomial maps, two Python tools work from a reel's work folder.
 - `examples/short/make_short.py` cuts 9:16 shorts (1080x1920, about 29 s) from the reel's clips: whole frames
   turned a quarter, cuts on the beat, a stretch of the song, an optional title over the opening, and a last
   shot that leads into the first so the loop has no seam. It works from the `fhd30` or the `4k60` clips. See

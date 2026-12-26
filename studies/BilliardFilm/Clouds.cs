@@ -66,6 +66,8 @@ internal sealed partial class Renderer
         density.Finish(pixels, shot.Gain * width * height / (orbits * steps));
     }
 
+    // Citadel averages nine rendered frames at the output rate, including for a
+    // single still. Clamp at the shot ends so an excerpt has the same exposure.
     private static readonly int[] Weights = [1, 4, 9, 14, 18, 14, 9, 4, 1];
     private readonly (int Index, byte[]? Pixels)[] ring = new (int, byte[]?)[Weights.Length];
 

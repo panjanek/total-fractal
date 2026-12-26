@@ -197,7 +197,7 @@ def render(only=None, keep=False, reuse_raw=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", nargs="+", choices=[s["id"] for s in FILM])
-    parser.add_argument("--reuse-raw", action="store_true", help="Reuse matching clean masters in raw/")
+    parser.add_argument("--reuse-raw", action="store_true", help="Reuse existing files in raw/ without checking for recipe changes")
     parser.add_argument("--keep", action="store_true", help="Resume a partial render with unchanged settings")
     args = parser.parse_args()
     render(args.only, args.keep, args.reuse_raw)

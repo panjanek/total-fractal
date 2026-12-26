@@ -94,6 +94,8 @@ tfractal billiard FILE.billiard.json [options]
   Output   --width 1280 --height 720 --out FILE.png [--frame N] or --out DIR and/or --video FILE.mp4
            --poster FILE.png [--poster-frame N] --start N --end N --every N --overwrite --crf 16
            --ffmpeg PATH --codec libx264 --check --save-recipe FILE.billiard.json --profile
-See examples/billiards for the table geometry, sampling and camera conventions.
+  Recipe   sampling.pattern for surfaces: r2 (default), stratified, random
+           plot.splatSigma for surfaces and portraits: Gaussian width in pixels (0.25 to 3)
+See examples/billiards/README.md for the table geometry, sampling and camera conventions.
 """;
 }

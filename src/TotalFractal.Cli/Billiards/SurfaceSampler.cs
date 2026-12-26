@@ -1,6 +1,8 @@
 namespace TotalFractal.Cli.Billiards;
 
-/// <summary>Reproducible launches in wall arclength and tangential speed.</summary>
+/// <summary>Reproducible launches in boundary coordinate and signed tangential speed.
+/// The table maps the coordinate to its wall chart. Stretched stadium caps retain
+/// their circular angle parameter, so equal chart steps can span unequal arcs.</summary>
 internal readonly struct SurfaceSampler
 {
     private enum Pattern { R2, Random, Stratified }

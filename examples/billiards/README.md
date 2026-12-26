@@ -41,6 +41,12 @@ the poster index. For a thirty-second 4K60 render use
 | [Pinwheel](pinwheel.billiard.json) | Angular momentum after seven collisions | Cap stretching twists the spiral |
 | [Four Corners](four-corners.billiard.json) | Escape through three gates in both time directions | A 65,536× zoom about a four-hit orbit |
 
+For the [film versions](../../studies/BilliardFilm/README.md#gallery-frames), use the separate
+`BilliardFilm` executable. It shares the CLI's surface measurements and adds rounded tables,
+a tilted rounded obstacle and a moving disk. In particular, the CLI Square Nautilus recipe
+changes the disk's aspect ratio at a fixed centre. The film moves a circular disk whose
+diameter stays at 56% of the square's side.
+
 ## Table and motion
 
 Use a version 1 JSON recipe. Unknown JSON fields and CLI flags fail validation. The
@@ -75,8 +81,8 @@ the launch. Coordinates are normalized to the table dimensions before projection
 `sampling.points` sets the point budget and `sampling.seed` changes the deterministic
 sampling pattern. For surfaces, `sampling.pattern` selects how wall position
 and tangential speed are paired. The default `r2` uses the original jittered
-low-discrepancy sequence. Use `stratified` for smooth surfaces with visible
-crosshatching. It assigns one independently jittered launch to each equal-area
+low-discrepancy sequence. Use `stratified` to break up crosshatching on smooth
+surfaces. It assigns one independently jittered launch to each equal-area
 cell, including when the count has no convenient factors. `random` uses independent
 uniform launches and can show more grain. All three are repeatable across frames
 and worker counts. Maps and portraits retain their own sampling methods.
@@ -91,7 +97,8 @@ arc length is tabulated separately.
 
 `camera` supports `yaw`, `pitch` and `roll` in degrees, `zoom` and
 `targetX`, `targetY`, `targetZ` in normalized plot coordinates. Set `distance`
-for perspective and `lens` for the focal scale. Parameters in `to.camera` change
+on the base camera for perspective and `lens` for the focal scale. Omit
+`distance` throughout for an orthographic view. Parameters in `to.camera` change
 over time. Alternatively use a top-level `path` of camera poses with strictly
 increasing `at` values from 0 to 1. Each segment interpolates linearly in the
 motion parameter. Missing fields inherit the base camera.

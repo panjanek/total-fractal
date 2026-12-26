@@ -2,7 +2,8 @@ using static System.Math;
 
 namespace TotalFractal.Cli.Billiards;
 
-// Sparse keys inherit unspecified values from the base pose. A null distance means orthographic.
+// The base camera selects the projection. A missing distance on a path or end key
+// inherits the base distance, even when the previous key specified a different one.
 internal sealed record CameraKey(double? At = null, double? Yaw = null, double? Pitch = null,
     double? Roll = null, double? Zoom = null, double? Distance = null, double? Lens = null,
     double? TargetX = null, double? TargetY = null, double? TargetZ = null)
