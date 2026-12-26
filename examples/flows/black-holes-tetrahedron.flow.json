@@ -1,0 +1,13 @@
+{
+  "system": "black-holes",
+  "plot": "lens",
+  "layout": "tetrahedron",
+  "parameters": { "mass": 0.45, "radius": 2, "spin": 0, "distance": 14, "yaw": 38, "pitch": 24 },
+  "to": { "spin": 180 },
+  "motion": "cycle",
+  "duration": 8,
+  "fps": 30,
+  "view": [0, 0, 0.5],
+  "ss": 3,
+  "colormap": "magma"
+}

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TotalFractal.Rendering;
 
 namespace TotalFractal.Cli.Flows;
 
@@ -20,6 +21,9 @@ internal sealed class FlowRecipe
     public string? Axes { get; set; }
     public float[]? U { get; set; }
     public float[]? V { get; set; }
+    public string? Layout { get; set; }
+    public int? Holes { get; set; }
+    public string? Sky { get; set; }
 
     public int? Frames { get; set; }
     public double? Duration { get; set; }
@@ -83,12 +87,13 @@ internal sealed class FlowRecipe
             "binary" or "cr3bp" or "restricted-three-body" or "three-body" => "three-body",
             "scattering" or "gravitational-scattering" => "scattering",
             "duffing" => "duffing",
-            _ => throw new CliException($"Unknown flow system '{System}'. Use double-gyre, three-body, scattering or duffing.")
+            "black-holes" or "holes" => "black-holes",
+            _ => throw new CliException($"Unknown flow system '{System}'. Use double-gyre, three-body, scattering, duffing or black-holes.")
         };
         string? previousPlot = Plot?.ToLowerInvariant();
         Plot = (a.Str("plot") ?? previousPlot ?? (System switch
         {
-            "double-gyre" => "ftle", "three-body" => "contact", "scattering" => "combined", _ => "section"
+            "double-gyre" => "ftle", "three-body" => "contact", "scattering" => "combined", "black-holes" => "capture", _ => "section"
         })).ToLowerInvariant();
 
         if (System == "scattering")
@@ -116,6 +121,9 @@ internal sealed class FlowRecipe
                                                  ["x"] = 0, ["y"] = 0, ["vx"] = 0, ["vy"] = 0 },
             ("scattering", "combined" or "deflection" or "delay") => new()
                 { ["mu"] = .31f, ["softening"] = .05f, ["exitRadius"] = 4, [FixedLaunchParameter] = ScanSpeed ? -.19f : .84f },
+            ("black-holes", "capture" or "lens") => new()
+                { ["mass"] = .32f, ["radius"] = 2, ["spin"] = 0, ["distance"] = 14, ["yaw"] = 35, ["pitch"] = 30, ["roll"] = 0,
+                  ["exitRadius"] = 100 },
             ("duffing", "section") => new() { ["amplitude"] = .39f, ["omega"] = 1.2f, ["damping"] = .15f, ["phase"] = 0 },
             ("duffing", "bifurcation") => new() { ["halfRange"] = .19f, ["omega"] = 1.2f, ["damping"] = .2f, ["phase"] = 0 },
             ("duffing", "stability") => new() { ["damping"] = .2f, ["x"] = 1, ["velocity"] = 0, ["discard"] = .4f },
@@ -136,6 +144,7 @@ internal sealed class FlowRecipe
         {
             "ftle" => [1, .5f, .5f], "contact" => [0, 0, 1.2f], "section" => [0, 0, 1.4f],
             "bifurcation" => [.371f, 0, 1.73f], "stability" => [1.15f, .428f, .352f],
+            "capture" or "lens" => [0, 0, .45f],
             _ => ScanSpeed ? [1.05f, 1.09f, .86f] : [-.36f, -.24f, 1.38f]
         });
         ToView = a.Floats("to-view", 3) ?? ToView;
@@ -152,11 +161,11 @@ internal sealed class FlowRecipe
         Width = a.Int("width", Width ?? (Plot == "ftle" ? 2 * Height : 2 * (int)Math.Round(Height * 8.0 / 9)));
         Dt = a.Float("dt", Dt ?? (System switch
         {
-            "double-gyre" => .08f, "three-body" => .012f, "scattering" => .023f, _ => Plot == "stability" ? .06f : .05f
+            "double-gyre" => .08f, "three-body" => .012f, "scattering" => .023f, "black-holes" => .1f, _ => Plot == "stability" ? .06f : .05f
         }));
         Colormap = a.Str("colormap") ?? Colormap ?? (Plot switch
         {
-            "contact" or "delay" => "ember", "combined" or "deflection" => "cyclic", "section" => "magma", _ => "ice"
+            "contact" or "delay" => "ember", "combined" or "deflection" or "capture" or "lens" => "cyclic", "section" => "magma", _ => "ice"
         });
 
         if (Plot is "section" or "bifurcation")
@@ -173,14 +182,28 @@ internal sealed class FlowRecipe
             Ss = a.Int("ss", Ss ?? 2);
             Time = a.Float("time", Time ?? (System switch
             {
-                "double-gyre" => 17, "three-body" => 10, "scattering" => 26, _ => 360
+                "double-gyre" => 17, "three-body" => 10, "scattering" => 26, "black-holes" => 180, _ => 360
             }));
             if (a.Has("to-time")) ToTime = a.Float("to-time", 0);
-            if (Plot is not ("combined" or "deflection"))
-                Secondary = a.Str("secondary") ?? Secondary ?? (Plot is "contact" or "delay" ? "ice" : "ember");
+            if (Plot is not ("combined" or "deflection" or "lens"))
+                Secondary = a.Str("secondary") ?? Secondary ?? (Plot switch
+                {
+                    "contact" or "delay" => "ice", "capture" => "spectral", _ => "ember"
+                });
         }
         if (Plot == "ftle")
             Direction = a.Str("direction") ?? Direction ?? "both";
+        if (System == "black-holes")
+        {
+            string? layout = a.Str("layout");
+            // A new arrangement brings its own number of holes.
+            if (layout != null && layout != Layout) Holes = null;
+            Layout = layout ?? Layout ?? "ring";
+            if (a.Has("holes")) Holes = a.Int("holes", 0);
+            Holes ??= BlackHoleFrame.FixedCount(FlowPlan.ParseLayout(Layout)) ?? 5;
+            Sky = a.Str("sky") ?? Sky ?? "camera";
+            if (Plot == "lens" && previousPlot is not (null or "lens")) Secondary = null;
+        }
         if (Plot == "contact")
         {
             ExitMap = a.Str("exit-map") ?? ExitMap ?? "neon";

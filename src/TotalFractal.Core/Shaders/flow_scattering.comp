@@ -1,6 +1,7 @@
 #version 450 core
 #include "flow_field.glsl"
 #include "flow_binary.glsl"
+#include "flow_cyclic.glsl"
 
 uniform float softening, fixedLaunch;
 uniform bool scanSpeed;
@@ -14,13 +15,7 @@ vec3 angleColour(float deflection) {
         if (primaryMap == 4) return c;
         return mix(c,paletteRamp(0.,primaryMap),smoothstep(.85,1.,phase));
     }
-    // Cyclic ramp used by the original scattering study.
-    vec3 sea = vec3(.008,.045,.12);
-    vec3 c = mix(sea, vec3(.064,.55,.69), smoothstep(0.,.20,phase));
-    c = mix(c,vec3(.99,.97,.68),smoothstep(.20,.40,phase));
-    c = mix(c,vec3(.97,.28,.085),smoothstep(.40,.58,phase));
-    c = mix(c,vec3(.35,.028,.23),smoothstep(.58,.78,phase));
-    return mix(c,sea,smoothstep(.78,1.,phase));
+    return cyclicRamp(phase);
 }
 
 vec3 onExit(vec4 s, float t, float heading, float freeTime) {

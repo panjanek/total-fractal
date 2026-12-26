@@ -1,0 +1,16 @@
+{
+  "system": "black-holes",
+  "plot": "capture",
+  "layout": "ring",
+  "holes": 5,
+  "parameters": { "mass": 0.32, "radius": 2, "distance": 14, "yaw": 0, "pitch": 30 },
+  "to": { "yaw": 360 },
+  "motion": "cycle",
+  "duration": 16,
+  "fps": 30,
+  "view": [0, 0, 0.45],
+  "sky": "camera",
+  "ss": 3,
+  "colormap": "cyclic",
+  "secondary": "spectral"
+}

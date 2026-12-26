@@ -25,11 +25,15 @@ tfractal flow examples/flows/duffing.flow.json --video runs/section.mp4
 | [Restricted three-body problem](three-body.flow.json) | First contact or exit from an initial position | Mass fraction and vertical launch velocity, 6 s |
 | [Launch plane](launch.flow.json) | First contact or exit from the origin | Initial velocities across the image |
 | [Gravitational scattering](scattering.flow.json) | Outgoing deflection and time delay | Binary mass fraction and entry speed, 7 s |
+| [Black-hole orbit](black-holes.flow.json) | Which of five black holes swallows each line of sight | Camera circles once, 16 s |
+| [Black-hole dive](black-holes-dive.flow.json) | The same for a ring of six | Camera flies up to the ring and back, 12 s |
+| [Tetrahedron](black-holes-tetrahedron.flow.json) | Shadows of four holes on a stretched sky | Half a turn that ends where it began, 8 s |
+| [Pair](black-holes-pair.flow.json) | Shadows of two holes on a stretched sky | The holes close in until their shadows merge, then part, 10 s |
 | [Duffing section](duffing.flow.json) | Position against velocity once per drive period | Sampling phase through one period, 6 s |
 | [Duffing bifurcation](duffing-bifurcation.flow.json) | Repeated positions against drive amplitude | Drive amplitude across columns |
 | [Duffing stability](duffing-stability.flow.json) | Tangent growth in a parameter plane | Angular frequency across columns, amplitude up the image |
 
-To reproduce the four [gallery stills](../../README.md#gallery), use frame zero of `double-gyre`,
+To reproduce the four flow [gallery stills](../../README.md#gallery), use frame zero of `double-gyre`,
 `three-body`, `scattering` or `duffing` at 1280 × 720. For example, render the scattering map with
 `tfractal flow examples/flows/scattering.flow.json --width 1280 --height 720 --frame 0 --out runs/flyby.png`.
 
@@ -165,6 +169,49 @@ uses (distance² + softening²) to the power −3/2 as its inverse-cube factor. 
 flybys through the softened potential. Steps shorten near each primary. Use 0 < μ < 1,
 softening ≥ 0.02, exit radius > 1 and dt ≤ 0.04. Animate these parameters with `--to-mu`,
 `--to-softening`, `--to-exit-radius` and the fixed coordinate with `--to-speed` or `--to-impact`.
+
+## Black holes
+
+![Five coloured shadows with repeated crescents on a stretched, spotted sky](../images/black-holes.jpg)
+
+```powershell
+tfractal flow black-holes --out runs/holes.png
+tfractal flow black-holes --plot lens --layout cube --mass .28 --colormap magma --out runs/cube.png
+tfractal flow black-holes --distance 0 --view 0,0,1.2 --out runs/inside.png
+tfractal flow examples/flows/black-holes.flow.json --height 720 --width 1280 --video runs/orbit.mp4
+```
+
+Each pixel is a line of sight, traced from the camera past up to eight black holes. The holes carry
+the largest charge a black hole can have, so their electric repulsion cancels gravity and any
+arrangement stays at rest (the Majumdar–Papapetrou solution). With U = 1 + Σ m/r, light moves as it
+would through flat space with refractive index U². Between the large shadows sit crescents, which are
+further images of the same holes. More copies follow at every scale near the edges.
+
+| Plot | Colour |
+|---|---|
+| `capture` (default) | `--secondary spectral` tells which hole the ray falls into, darker for longer rays. Other rays show the sky in `--colormap cyclic`. |
+| `lens` | All holes are black. Only the sky palette applies. |
+
+* `--layout ring` (default) and `line` take `--holes 1` to `8` (default 5). `tetrahedron`,
+  `octahedron` and `cube` have 4, 6 and 8 holes. One hole sits at the centre. The recipe fields are
+  `layout` and `holes`. `--radius 2` is the distance of the outermost holes from the centre and
+  `--mass .32` the mass of each hole. `--spin 0` turns the group about the axis of the ring.
+* The camera looks at the centre from `--distance 14`, turned by `--yaw 35`, `--pitch 30` and
+  `--roll 0`. All angles are in degrees. A distance of zero puts it at the centre and a negative one
+  behind it, looking away. `--view cx,cy,halfHeight` is in tangents of the angle from the optical
+  axis, so the default `0,0,.45` spans about 48 degrees vertically.
+* The sky has a dark chequer every 7.5 degrees. With `--sky camera` it follows the camera and only
+  the holes appear to turn. With `--sky world` it stays fixed in space.
+* `--dt .1` is the step as a fraction of the distance to the nearest hole. `--time 180` is the
+  longest ray and must exceed `--exit-radius 100` plus the camera distance. Beyond the exit radius a
+  ray counts as straight.
+
+The layout, number of holes, sky and step stay fixed during a take. Animate the rest with `--to-yaw`,
+`--to-distance`, `--to-spin` and so on.
+
+A single hole of mass m must have a shadow of impact parameter 4m, and the renderer meets that within
+a pixel. In the default view 99.6 % of pixels agree with an independent double-precision tracer to
+within 2 of 255 levels, and 99.9 % at `--dt .05`.
 
 ## Driven Duffing oscillator
 

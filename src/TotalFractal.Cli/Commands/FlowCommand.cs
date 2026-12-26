@@ -112,6 +112,11 @@ tfractal flow SYSTEM|FILE.flow.json [options]
       --exposure 145 (section) or 28 (bifurcation)
       stability           --damping .2 --x 1 --velocity 0 --discard .4 --time 360 --dt .06
 
+  black-holes (holes)     --plot capture|lens   --layout ring|line|tetrahedron|octahedron|cube --holes 5
+      --mass .32 --radius 2 --spin 0 --distance 14 --yaw 35 --pitch 30 --roll 0 (degrees)
+      --sky camera|world --exit-radius 100 --time 180 (ray length) --dt .1 (step / distance to a hole)
+      capture colours each hole with --secondary NAME. lens leaves them black.
+
   View      --view cx,cy,halfHeight --width W --height H --colormap NAME
             Fields use --ss 2. Two-palette plots take --secondary NAME. Three-body takes --exit-map NAME.
   Motion    --frames N or --duration SECONDS, --fps 30. Prefix a physical parameter with

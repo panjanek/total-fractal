@@ -83,6 +83,62 @@ public sealed record DuffingStabilityFrame(Vector3 View, float Time, float Dampi
     }
 }
 
+public enum HoleLayout { Ring, Line, Tetrahedron, Octahedron, Cube }
+
+/// <summary>Light rays traced back from a camera past static, extremal charged black holes of equal mass.
+/// View is in tangents of the angle from the optical axis. Time limits the length of a ray, and the
+/// step is a fraction of the distance to the nearest hole. Angles are in degrees.</summary>
+public sealed record BlackHoleFrame(Vector3 View, float Time, HoleLayout Layout, int Holes, float Mass, float Radius,
+                                   float Spin, float Distance, float Yaw, float Pitch, float Roll, float ExitRadius,
+                                   bool WorldSky, bool ShowCapture) : FieldFrame(View, Time)
+{
+    public const int MaxHoles = 8;
+    internal override string Shader => "flow_black_holes.comp";
+
+    /// <summary>Number of holes in a solid, or null if the layout takes any number.</summary>
+    public static int? FixedCount(HoleLayout layout) => layout switch
+    {
+        HoleLayout.Tetrahedron => 4, HoleLayout.Octahedron => 6, HoleLayout.Cube => 8, _ => null
+    };
+
+    // Unit circumradius. Spin turns the group about z, the axis of a ring.
+    private Vector3 Site(int i)
+    {
+        if (Holes == 1) return Vector3.Zero;
+        static float Sign(int i, int bit) => (i & bit) == 0 ? 1 : -1;
+        Vector3 p = Layout switch
+        {
+            HoleLayout.Line => new(2f * i / (Holes - 1) - 1, 0, 0),
+            HoleLayout.Tetrahedron => new Vector3(Sign(i, 2), Sign(i, 1), Sign(i, 2) * Sign(i, 1)) / MathF.Sqrt(3),
+            HoleLayout.Octahedron => Sign(i, 1) * (i / 2 == 0 ? Vector3.UnitX : i / 2 == 1 ? Vector3.UnitY : Vector3.UnitZ),
+            HoleLayout.Cube => new Vector3(Sign(i, 1), Sign(i, 2), Sign(i, 4)) / MathF.Sqrt(3),
+            _ => new(MathF.Cos(MathF.Tau * i / Holes + MathF.PI / 2), MathF.Sin(MathF.Tau * i / Holes + MathF.PI / 2), 0)
+        };
+        var (s, c) = MathF.SinCos(MathHelper.DegreesToRadians(Spin % 360));
+        return new(c * p.X - s * p.Y, s * p.X + c * p.Y, p.Z);
+    }
+
+    internal override void Bind(ComputeProgram program)
+    {
+        for (int i = 0; i < Holes; i++)
+            GL.Uniform4(program.GetUniformLocation($"bodies[{i}]"), new Vector4(Radius * Site(i), Mass));
+        program.SetInt("holes", Holes);
+
+        var (sy, cy) = MathF.SinCos(MathHelper.DegreesToRadians(Yaw % 360));
+        var (sp, cp) = MathF.SinCos(MathHelper.DegreesToRadians(Pitch % 360));
+        var (sr, cr) = MathF.SinCos(MathHelper.DegreesToRadians(Roll % 360));
+        var forward = new Vector3(sy * cp, -sp, cy * cp);
+        Vector3 x = new(cy, 0, -sy), y = new(sy * sp, cp, cy * sp);
+        GL.Uniform3(program.GetUniformLocation("eye"), -Distance * forward);
+        GL.Uniform3(program.GetUniformLocation("right"), cr * x + sr * y);
+        GL.Uniform3(program.GetUniformLocation("up"), cr * y - sr * x);
+        GL.Uniform3(program.GetUniformLocation("forward"), forward);
+        program.SetFloat("exitRadius", ExitRadius);
+        program.SetInt("worldSky", WorldSky ? 1 : 0);
+        program.SetInt("showCapture", ShowCapture ? 1 : 0);
+    }
+}
+
 public interface IFlowRenderer : IDisposable
 {
     void Render(FlowFrame frame, byte[] bgra);
@@ -139,8 +195,9 @@ public sealed class FlowFieldRenderer : IFlowRenderer
         GL.NamedBufferSubData(_pixels.Handle, IntPtr.Zero, sizeof(uint), _failures);
 
         // Tile long runs to keep individual dispatches below the GPU watchdog. The restricted
-        // three-body solver can take many substeps per nominal step near the two primaries.
-        double budget = f is ThreeBodyFrame or ScatteringFrame ? 80_000_000 : 320_000_000;
+        // three-body solver can take many substeps per nominal step near the two primaries, and light
+        // circles a black hole in steps much shorter than its distance from the camera.
+        double budget = f is ThreeBodyFrame or ScatteringFrame or BlackHoleFrame ? 80_000_000 : 320_000_000;
         int tile = Math.Max(8, (int)Math.Sqrt(budget / (steps * _ss * _ss)) / 8 * 8);
         for (int y = 0; y < _height; y += tile)
             for (int x = 0; x < _width; x += tile)

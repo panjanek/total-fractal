@@ -1,0 +1,14 @@
+{
+  "system": "black-holes",
+  "plot": "lens",
+  "layout": "line",
+  "holes": 2,
+  "parameters": { "mass": 0.6, "radius": 3.2, "distance": 16, "yaw": 0, "pitch": 0 },
+  "to": { "radius": 0.25, "yaw": 40 },
+  "motion": "loop",
+  "duration": 10,
+  "fps": 30,
+  "view": [0, 0, 0.5],
+  "ss": 3,
+  "colormap": "spectral"
+}

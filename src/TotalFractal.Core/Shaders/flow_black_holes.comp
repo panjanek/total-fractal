@@ -1,0 +1,70 @@
+#version 450 core
+#include "flow_field.glsl"
+#include "flow_cyclic.glsl"
+
+// Light around extremal charged black holes at rest (Majumdar-Papapetrou). Gravity and electric
+// repulsion balance, so any arrangement is an exact static solution. Rays follow straight-line
+// optics in flat space with the refractive index U*U, where U = 1 + sum m/r.
+uniform vec4 bodies[8]; // position, mass
+uniform int holes;
+uniform vec3 eye, right, up, forward;
+uniform float exitRadius;
+uniform bool worldSky, showCapture;
+
+vec3 ramp(float f, int map) { return map < 0 ? cyclicRamp(f) : paletteRamp(f, map); }
+
+// Half the gradient of the squared index: 2 U^3 grad U.
+vec3 bend(vec3 x) {
+    float U = 1.;
+    vec3 g = vec3(0);
+    for (int i=0; i<holes; ++i) {
+        vec3 d = x-bodies[i].xyz;
+        float q = 1./dot(d,d), w = bodies[i].w*sqrt(q);
+        U += w;
+        g -= w*q*d;
+    }
+    return 2.*U*U*U*g;
+}
+
+// A tinted sky with a chequer of dark spots, every 7.5 degrees, to show how it is stretched.
+vec3 sky(vec3 v) {
+    vec3 u = normalize(worldSky ? v : vec3(dot(v,right),dot(v,up),dot(v,forward)));
+    float lon = atan(u.x,u.z), lat = asin(clamp(u.y,-1.,1.));
+    vec3 c = ramp(.15+.75*(.5+.5*sin(2.*lat+lon)), primaryMap);
+    vec2 cell = abs(fract(vec2(lon,lat)*12./pi)-.5)-.25;
+    return c*(1.-.66*smoothstep(0.,.02,cell.x*cell.y));
+}
+
+vec3 field(vec2 q) {
+    vec3 x = eye, v = normalize(forward+q.x*right+q.y*up);
+    float path = 0., start = length(eye);
+    for (int i=0; i<steps*100; ++i) {
+        float U = 1., nearest = 1e9;
+        int body = 0;
+        for (int k=0; k<holes; ++k) {
+            float r = distance(x,bodies[k].xyz);
+            U += bodies[k].w/r;
+            if (r < nearest) { nearest = r; body = k; }
+        }
+        // Far inside the photon sphere, no ray turns back.
+        if (nearest < .1*bodies[body].w) {
+            if (!showCapture) return vec3(0);
+            float shade = .35+.65*exp(-.02*max(0.,path-start));
+            return shade*ramp(.12+.76*(float(body)+.5)/float(holes), secondaryMap);
+        }
+        if (dot(x,x) > exitRadius*exitRadius && dot(x,v) > 0.) return sky(v);
+        if (path >= duration) return vec3(.009,.013,.028);
+
+        // The speed in this parametrisation is the index. Restoring it removes slow drift.
+        v *= U*U/length(v);
+        float ds = min(stepSize*nearest,duration-path), h = ds/(U*U);
+        vec3 a = bend(x);
+        vec3 vb = v+.5*h*a, b = bend(x+.5*h*v);
+        vec3 vc = v+.5*h*b, c = bend(x+.5*h*vb);
+        vec3 vd = v+h*c, d = bend(x+h*vc);
+        x += h*(v+2.*(vb+vc)+vd)/6.;
+        v += h*(a+2.*(b+c)+d)/6.;
+        path += ds;
+    }
+    return failedSample();
+}

@@ -10,6 +10,7 @@ internal sealed class FlowPlan
     private readonly Vector4 _u, _v;
     private readonly int _primary, _secondary, _exitMap, _direction;
     private readonly SectionSampling? _sampling;
+    private readonly HoleLayout _layout;
     public int Count { get; }
     public int Width { get; }
     public int Height => _r.Height;
@@ -39,9 +40,20 @@ internal sealed class FlowPlan
         if (!(dt > 0 && float.IsFinite(dt)) || !r.Parameters.Values.Concat(r.To.Values).All(float.IsFinite))
             throw new CliException("Flow parameters must be finite and dt must be positive.");
 
-        bool angleColours = r.Plot is "combined" or "deflection";
-        _primary = angleColours && string.Equals(r.Colormap, "cyclic", StringComparison.OrdinalIgnoreCase)
-            ? ScatteringFrame.CyclicPalette : Palette(r.Colormap!);
+        bool angleColours = r.Plot is "combined" or "deflection", holes = r.System == "black-holes";
+        int Ramp(string name) => (angleColours || holes) && string.Equals(name, "cyclic", StringComparison.OrdinalIgnoreCase)
+            ? ScatteringFrame.CyclicPalette : Palette(name);
+        _primary = Ramp(r.Colormap!);
+        if (holes)
+        {
+            _layout = ParseLayout(r.Layout!);
+            if (r.Holes is < 1 or > BlackHoleFrame.MaxHoles || r.Holes != (BlackHoleFrame.FixedCount(_layout) ?? r.Holes))
+                throw new CliException("Use 1 to 8 holes in a ring or line. A tetrahedron has 4, an octahedron 6 and a cube 8.");
+            if (r.Sky is not ("camera" or "world"))
+                throw new CliException("Sky must be camera or world.");
+        }
+        else if (r.Layout != null || r.Holes != null || r.Sky != null)
+            throw new CliException("Only black-holes takes layout, holes or sky.");
         if (r.Plot == "contact")
         {
             _exitMap = Palette(r.ExitMap!);
@@ -77,9 +89,10 @@ internal sealed class FlowPlan
         {
             if (r.Orbits != null || r.Hits != null || r.Warmup != null || r.Exposure != null || r.Gamma != null || r.Knee != null)
                 throw new CliException("Only Duffing density plots take orbits, hits, warmup, exposure, gamma or knee.");
-            if (angleColours && r.Secondary != null)
-                throw new CliException("Only the delay plot uses a secondary scattering palette.");
-            if (!angleColours) _secondary = Palette(r.Secondary!);
+            bool single = angleColours || r.Plot == "lens";
+            if (single && r.Secondary != null)
+                throw new CliException("This plot has one palette. The delay and capture plots take a secondary one.");
+            if (!single) _secondary = Ramp(r.Secondary!);
             if (r.Ss is < 1 or > 8) throw new CliException("Use ss between 1 and 8.");
         }
 
@@ -109,6 +122,14 @@ internal sealed class FlowPlan
                 if (!s.ScanSpeed && s.FixedLaunch <= 0)
                     throw new CliException("Entry speed must be positive.");
                 break;
+            case BlackHoleFrame h:
+                if (h.Mass is < .001f or > 10 || h.Radius is <= 0 or > 100 || dt is < .005f or > .25f)
+                    throw new CliException("Use mass .001..10, a positive radius up to 100 and dt .005..0.25.");
+                if (h.ExitRadius <= Math.Max(Math.Abs(h.Distance), 2 * h.Radius))
+                    throw new CliException("Use an exitRadius greater than the camera distance and twice the group radius.");
+                if (h.Time <= h.ExitRadius + Math.Abs(h.Distance))
+                    throw new CliException("Use a time (ray length) greater than exitRadius + distance, or no ray reaches the sky.");
+                break;
             case DuffingStabilityFrame d when d.Damping <= 0 || d.Discard is < 0 or >= 1:
                 throw new CliException("Use positive damping and a discard fraction in [0,1).");
             case DuffingSectionFrame s:
@@ -123,6 +144,13 @@ internal sealed class FlowPlan
 
     private static int Palette(string value) => Palettes.TryParse(value, out int id) ? id
         : throw new CliException($"Unknown palette '{value}'. Choose from {string.Join(", ", Palettes.All.Select(p => p.Name))}.");
+
+    public static HoleLayout ParseLayout(string value) => value switch
+    {
+        "ring" => HoleLayout.Ring, "line" => HoleLayout.Line, "tetrahedron" => HoleLayout.Tetrahedron,
+        "octahedron" => HoleLayout.Octahedron, "cube" => HoleLayout.Cube,
+        _ => throw new CliException($"Unknown layout '{value}'. Choose ring, line, tetrahedron, octahedron or cube.")
+    };
 
     private static (Vector4, Vector4) Plane(FlowRecipe r)
     {
@@ -179,6 +207,8 @@ internal sealed class FlowPlan
                 {
                     "delay" => ScatteringPlot.Delay, "deflection" => ScatteringPlot.Deflection, _ => ScatteringPlot.Combined
                 }),
+            "capture" or "lens" => new BlackHoleFrame(view, time, _layout, _r.Holes!.Value, P("mass"), P("radius"), P("spin"),
+                P("distance"), P("yaw"), P("pitch"), P("roll"), P("exitRadius"), _r.Sky == "world", _r.Plot == "capture"),
             "stability" => new DuffingStabilityFrame(view, time, P("damping"), P("x"), P("velocity"), P("discard")),
             "section" or "bifurcation" => new DuffingSectionFrame(view,
                 P(_r.Plot == "section" ? "amplitude" : "halfRange"), P("omega"), P("damping"), P("phase"), _r.Plot == "bifurcation"),

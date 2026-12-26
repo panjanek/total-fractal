@@ -88,6 +88,19 @@ class Recipes(CliTest):
         self.assertEqual((delay["colormap"], delay["secondary"]), ("ember", "ice"))
         self.cli("flow", "delay.json", "--plot", "deflection", "--colormap", "classic", "--check")
 
+    def test_black_hole_recipe(self):
+        self.cli("flow", "holes", "--layout", "cube", "--to-yaw", "360", "--cycle", "--frames", "8",
+                 "--save-recipe", "cube.json")
+        data = json.loads((self.work / "cube.json").read_text())
+        self.assertEqual((data["system"], data["plot"], data["layout"], data["holes"], data["sky"]),
+                         ("black-holes", "capture", "cube", 8, "camera"))
+        self.assertEqual(data["to"], {"yaw": 360})
+        # A new layout replaces the number of holes, and the lens plot drops the second palette.
+        self.cli("flow", "cube.json", "--layout", "line", "--plot", "lens", "--save-recipe", "line.json")
+        line = json.loads((self.work / "line.json").read_text())
+        self.assertEqual((line["layout"], line["holes"]), ("line", 5))
+        self.assertNotIn("secondary", line)
+
     def test_invalid_recipe(self):
         for bad in [{"version": 2}, {"timee": 2}, {"parameters": {"mu": .4}}, {"view": [1, 2]},
                     {"to": {"period": -1}, "frames": 2}, {"axes": "x,y"}]:
@@ -107,6 +120,11 @@ class Recipes(CliTest):
             "scattering --to-speed -.1 --frames 3", "scattering --secondary ice",
             "duffing --hits 1000", "duffing --dt 10", "duffing --ss 2",
             "duffing --plot stability --discard 1", "duffing --plot stability --warmup 1",
+            "black-holes --holes 9", "black-holes --holes 0", "black-holes --layout cube --holes 5",
+            "black-holes --layout star", "black-holes --sky dark", "black-holes --mass 0",
+            "black-holes --dt .5", "black-holes --distance 100", "black-holes --time 110",
+            "black-holes --to-distance 150 --frames 3", "black-holes --plot lens --secondary ice",
+            "gyre --layout ring", "gyre --holes 3",
             "gyre --width 31 --video clip.mp4", "gyre --frames 3 --start 2 --end 1",
         ]:
             with self.subTest(options=options):
@@ -172,6 +190,44 @@ class Gpu(CliTest):
         mask = self.still("scattering --axes angle,speed --view 0,0,1 --time .01 --height 48 --ss 1")
         self.assertEqual(mask.getpixel((20, 40)), (0, 0, 0))
         self.assertEqual(mask.getpixel((20, 10)), (2, 3, 7))
+
+    def test_single_black_hole(self):
+        # An extremal hole captures every ray with impact parameter below 4m. For a static
+        # observer at isotropic radius D the shadow edge is at sin(angle) = 4m / (D (1+m/D)^2).
+        for mass, distance in [(.32, 14), (1, 20)]:
+            with self.subTest(mass=mass):
+                im = self.still(f"black-holes --plot lens --holes 1 --mass {mass} --distance {distance} "
+                                "--view 0,0,.3 --width 601 --height 601 --ss 1")
+                area = sum(n for n, c in im.getcolors(601 * 601) if c == (0, 0, 0))
+                edge = math.tan(math.asin(4 * mass / (distance * (1 + mass / distance)**2)))
+                self.assertAlmostEqual(math.sqrt(area / math.pi) * .6 / 601, edge, delta=.6 / 601)
+
+    def test_black_hole_rays(self):
+        # Five holes, checked against a separate double-precision tracer with steps five times
+        # shorter. The red channel of the monochrome ramp is linear in its input.
+        im = self.still("black-holes --colormap monochrome --secondary monochrome --width 81 --height 45 --ss 1")
+        captured = {(36, 35): 126.7, (30, 21): 88.7, (50, 30): 162.5, (54, 17): 202.3}
+        sky = {(2, 10): 138.9, (4, 8): 137.3, (77, 31): 123.7, (76, 33): 126.2}
+        for pixel, red in {**captured, **sky}.items():
+            self.assertAlmostEqual(im.getpixel(pixel)[0], red, delta=1.5, msg=pixel)
+        lens = self.still("black-holes --plot lens --colormap monochrome --width 81 --height 45 --ss 1")
+        for pixel in captured:
+            self.assertEqual(lens.getpixel(pixel), (0, 0, 0))
+        for pixel in sky:
+            self.assertEqual(lens.getpixel(pixel), im.getpixel(pixel))
+
+    def test_black_hole_motion(self):
+        base = "black-holes --plot lens --height 48 --ss 1 "
+        still = self.still(base)
+        # One fifth of a turn maps a ring of five equal holes onto itself.
+        turned = self.still(base + "--spin 72")
+        points = [(x, y) for y in range(still.height) for x in range(still.width)]
+        same = sum(still.getpixel(p) == turned.getpixel(p) for p in points)
+        self.assertGreater(same, .97 * len(points))
+        self.assertNotEqual(still, self.still(base + "--spin 36"))
+        self.assertNotEqual(still, self.still(base + "--sky world"))
+        self.cli("flow", *base.split(), "--to-yaw", "395", "--cycle", "--frames", "4", "--out", "orbit")
+        self.assertEqual(self.image("orbit/frame_00002.png"), self.still(base + "--yaw 215"))
 
     def test_duffing(self):
         base = "duffing --height 64 --orbits 4096 --hits 24 "

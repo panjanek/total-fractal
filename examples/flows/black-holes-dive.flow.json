@@ -1,0 +1,15 @@
+{
+  "system": "black-holes",
+  "plot": "capture",
+  "layout": "ring",
+  "holes": 6,
+  "parameters": { "mass": 0.3, "radius": 2.6, "spin": 0, "distance": 16, "yaw": 0, "pitch": 0 },
+  "to": { "distance": 2.2, "spin": 60, "yaw": 25 },
+  "motion": "loop",
+  "duration": 12,
+  "fps": 30,
+  "view": [0, 0, 0.6],
+  "ss": 3,
+  "colormap": "cyclic",
+  "secondary": "ice"
+}

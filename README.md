@@ -63,7 +63,7 @@ tfractal help
 | To render | Start with | Requirements |
 |---|---|---|
 | A quadratic or cubic map | `render` for one image, `take` for a `.take.json` animation | OpenGL 4.5 |
-| Stretching, contact, scattering or Duffing plots | `flow` with a system name or `.flow.json` | OpenGL 4.5 |
+| Stretching, contact, scattering, black-hole or Duffing plots | `flow` with a system name or `.flow.json` | OpenGL 4.5 |
 | Crossings, extrema, return maps or flights through point clouds | `section` with options or `.section.json` | CPU, double precision |
 | Billiard maps, return surfaces and phase portraits | `billiard` with a `.billiard.json` | CPU, double precision |
 
@@ -129,17 +129,19 @@ own simulation settings, so you can preview any point in a sweep with `--frame`.
 | [Double gyre](examples/flows/README.md#double-gyre) | How fast nearby starting points separate, forward and backward in time |
 | [Circular restricted three-body problem](examples/flows/README.md#circular-restricted-three-body-problem) | Which absorbing disc a tracer reaches first, or whether it exits the region |
 | [Gravitational scattering](examples/flows/README.md#gravitational-scattering) | Deflection and flight time relative to a straight flyby |
+| [Black holes](examples/flows/README.md#black-holes) | Which black hole each line of sight falls into, or how the sky behind is bent |
 | [Driven Duffing oscillator](examples/flows/README.md#driven-duffing-oscillator) | A stroboscopic section, a bifurcation diagram or a stability map |
 
 ```powershell
 tfractal flow double-gyre --phase .12 --out runs/gyre.png
 tfractal flow three-body --axes vx,vy --mu .35 --view 0,0,1.42 --out runs/launch.png
 tfractal flow scattering --plot delay --out runs/delay.png
+tfractal flow black-holes --out runs/holes.png
 tfractal flow examples/flows/three-body.flow.json --frame 60 --out runs/preview.png
 tfractal flow examples/flows/three-body.flow.json --out runs/frames --video runs/binary.mp4
 ```
 
-See the [flow guide](examples/flows/README.md) for all seven recipes and the meaning of each axis.
+See the [flow guide](examples/flows/README.md) for all eleven recipes and the meaning of each axis.
 Run `tfractal flow --help` for command-line options.
 
 ### Gravitational Poincaré sections
@@ -177,7 +179,7 @@ native 4K60. The [reel command](#reels-takes-cut-to-music) works with polynomial
 | Folder | What it holds |
 |---|---|
 | [`billiards/`](examples/billiards/README.md) | thirteen CPU recipes for maps, collision surfaces and phase portraits |
-| [`flows/`](examples/flows/README.md) | seven continuous-system recipes for `tfractal flow`, including four animations |
+| [`flows/`](examples/flows/README.md) | eleven continuous-system recipes for `tfractal flow`, including eight animations |
 | [`sections/`](examples/sections/README.md) | 48 original views, 48 physical sweeps, three density studies, 26 [extended films](examples/sections/extended/README.md) and 18 perspective flights |
 | [`takes/`](examples/takes) | 40 short recipes, one or two features each ([list](#recipes-one-file-per-camera-take)), with `profiles.json` and the JSON schemas that `tfractal recipe schema` writes |
 | [`takes-v2/`](examples/takes-v2) | the 28-take showcase that the reel is cut from |
@@ -186,7 +188,7 @@ native 4K60. The [reel command](#reels-takes-cut-to-music) works with polynomial
 | [`short/`](examples/short/README.md) | 9:16 shorts cut from a reel’s clips in Python |
 | [`thumbnail/`](examples/thumbnail/README.md) | Video thumbnails and covers rendered from a reel’s bakes in Python |
 | [`common/`](examples/common) | Shared title drawing for shorts and thumbnails |
-| [`images/`](examples/images) | Stills in the [gallery](#gallery) |
+| [`images/`](examples/images) | Stills in the [gallery](#gallery) and the flow guide |
 
 The [flow experiments](scratch/Flows/README.md) cover [systems outside the CLI](scratch/Flows/STUDIES.md),
 including Rössler, ABC flow and coupled oscillators. The [gravity prototype](scratch/Sections/README.md)
