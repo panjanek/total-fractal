@@ -98,7 +98,7 @@ def verify_movie(track):
         return min(np.corrcoef(a[::19,i],b[::19,i])[0,1] for i in [0,1])
     first=correlation(src,dst[:len(src)])
     end=(RESTART-FIRST)*step+len(src)
-    assert 0<=total*step-end<step
+    assert 0<=total*step-end<step*SCALE
     second=correlation(src[FIRST*step:],dst[RESTART*step:end])
     # AAC's overlapped transform can spread a little energy backwards from
     # the pickup. Exclude one AAC frame at either edge of the quiet gap.

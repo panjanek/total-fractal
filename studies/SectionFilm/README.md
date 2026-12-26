@@ -2,11 +2,14 @@
 
 A 1920 × 1080, 30 fps edit of [The Gate](../SectionIntro/README.md) and 22 perspective flights. The film lasts 10,039 frames (5:34.63). The shot numbers in the table are chronological. The filenames in [recipes](recipes) keep the original study numbers.
 
-**Draft 8 is the selected edit for the native 4K60 master.** The reference commit is
+**Draft 8 is the reference edit for the native 4K60 master.** The preview commit is
 `26124a6f99a824dac97d73dff19e4a7c04f79eb0`. It includes the 22 [film recipes](recipes),
 the [launch studies](launch-studies), the [camera paths](flights.py) and the [edit schedule](plan.py).
 Keep the opening, chapter order, parameter ranges, camera paths and music cues from that revision.
 The [4K60 instructions](#density-and-native-4k60) generate a separate set of render inputs.
+Use the current scripts for the frame alignment fix. Run `python tests/check_section_film.py`
+to check the camera paths, chapter boundaries and live readings for both profiles without
+rendering video or changing the committed recipes.
 
 ## Timing
 
@@ -113,7 +116,16 @@ python "$film/verify.py" --music $music --review --titles
 ```
 
 The master goes to `runs/movie8-4k60/review/order-from-chaos-4k60.mp4`, with a local `index.html` in the same folder.
-The 60 fps profile generates 20,077 distinct frame times, with the same cuts, camera paths and audio timing. The CLI interpolates the camera and selects the physical samples at each new time. Changing only the FPS field on an existing recipe would halve its duration. The film scripts also scale the overlay, render the digits at the new times and use 72-frame dissolves.
+For the same AAC packets as the approved preview, replace the `edit.py --music` step above with
+`python "$film/edit.py" --preview-audio runs/movie8/review/order-from-chaos-draft-08.mp4`.
+Keep the original MP3 for the rhythm and verification steps.
+
+The master has **20,078 frames**. Each preview shot has N samples including both endpoints.
+The 60 fps recipe splits each of the N − 1 intervals in two, yielding 2N − 1 samples.
+Preview frame i and master frame 2i therefore use the same camera pose and parameter value.
+The editor holds the last sample for one extra frame under the outgoing dissolve or final
+black. The opening runs on its own 60 fps clock. Dissolves last 72 frames, and the final
+silence fills the same fractional preview frame at both rates.
 
 The CLI scales splat radius with image height. At 4K the five closest flights (Spiral Shell, Ribbons, Northern Lights, Glass Orrery and Twin Halos) double the number of physical intervals in the 1080p preview and use a point size of 1.02. For a preview with N samples and window radius R the master uses 2(N − 1) + 1 samples and radius 2(R + 1) − 1. This keeps the same smoothing width in parameter space. Other shots retain the preview grid and use a point size of 1.15. The two profiles share physical samples wherever the integration inputs match. Set `$env:SECTION_FILM_PROFILE = "1080p30"` to resume work on the preview.
 

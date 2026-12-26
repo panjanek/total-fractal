@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess as sp
-from plan import WORK, PLANS, RECIPES, FPS, FADE, FIRST, RESTART, FADE_OUT, cuts, SCALE, PICKUP, PROFILE
+from plan import WORK, PLANS, RECIPES, FPS, FADE, FIRST, RESTART, FADE_OUT, cuts, SCALE, PICKUP, PROFILE, HOLD
 from render import RAWS, frames
 
 KEYS=[0,*PLANS]
@@ -27,15 +27,17 @@ def length(key):
 def start(key):
     return (cuts()[KEYS.index(key)-1]-FADE//2) if key else 0
 def span(key):
-    return length(key)-(0 if key==KEYS[-1] else FADE)
+    # The opening is timed in seconds and already includes every output frame.
+    return length(key)+(HOLD if key else 0)-(0 if key==KEYS[-1] else FADE)
 def run(*cmd):
     sp.run(['ffmpeg','-hide_banner','-v','error','-y','-filter_complex_threads','3',*map(str,cmd)],check=True)
 def source(key):
     # The CLI encoder uses the swscale default RGB->YUV matrix. Convert once
     # so that the intro, titles and all study frames are delivered in BT.709.
     standard='bt601' if key else 'bt709'
+    pad=f',tpad=stop_mode=clone:stop={HOLD}' if key and HOLD else ''
     return (f'settb=1/{FPS},setpts=N,scale=in_color_matrix='+standard+':out_color_matrix=bt709:'
-            'flags=bicubic+accurate_rnd,format=yuv444p')
+            'flags=bicubic+accurate_rnd,format=yuv444p'+pad)
 def assemble(key,redo=False):
     target=part(key)
     tmp=target.with_suffix('.tmp.mp4')
@@ -52,11 +54,11 @@ def assemble(key,redo=False):
         deps.extend([take(prev),title])
         if target.exists() and not redo and target.stat().st_mtime>max(x.stat().st_mtime for x in deps):return
         # Each part starts with the complete dissolve. The outgoing shot has
-        # exactly FADE unused frames left over from the previous encode.
+        # FADE frames left, including the endpoint hold at 60 fps.
         if frames(title)!=n: raise ValueError(f'Rebuild captions for {label(key)}')
         tail=FADE_OUT if key==KEYS[-1] else 0
         caption_out=(n-tail)/FPS-1.1
-        fade=f',fade=t=out:start_frame={n-tail}:nb_frames={tail-1}' if tail else ''
+        fade=f',fade=t=out:start_frame={n-tail}:nb_frames={tail-SCALE}' if tail else ''
         filters=(
             f'[0:v]{source(prev)}[old];[1:v]{source(key)}[new];'
             f'[old][new]xfade=transition=fade:duration={FADE/FPS}:offset=0[world];'
@@ -85,7 +87,7 @@ def score():
             f'afade=t=in:ns={pickup*step//2}:curve=hsin[b];'
             f'[a][b]concat=n=2:v=0:a=1,apad=whole_len={end},atrim=end_sample={end}')
 
-def mux(track):
+def mux(track,copy_audio=False):
     listing=PARTS/'segments.txt'
     listing.write_text(''.join(f"file '{part(key).name}'\n" for key in KEYS),encoding='utf-8')
     chapters=PARTS/'chapters.txt'
@@ -100,10 +102,10 @@ def mux(track):
     dest=WORK/'review'
     dest.mkdir(exist_ok=True)
     assert sum(map(span,KEYS))==ends[-1]
+    audio=['-c:a','copy'] if copy_audio else ['-af',score(),'-c:a','aac','-b:a','320k']
     run('-f','concat','-safe',1,'-i',listing,'-i',track,'-f','ffmetadata','-i',chapters,
         '-map','0:v:0','-c:v','copy','-map','1:a:0','-map_metadata',2,'-map_chapters',2,
-        '-af',score(),
-        '-c:a','aac','-b:a','320k','-movflags','+faststart',dest/MOVIE)
+        *audio,'-movflags','+faststart',dest/MOVIE)
     if frames(dest/MOVIE)!=ends[-1]:raise ValueError('Wrong number of frames in assembled movie')
     print(dest/MOVIE)
 
@@ -112,10 +114,15 @@ if __name__=='__main__':
     parser.add_argument('ids',type=int,nargs='*')
     parser.add_argument('--ready',action='store_true',help='Only cut the pairs already rendered')
     parser.add_argument('--redo',action='store_true')
-    parser.add_argument('--music',type=Path,help='Mux the complete film with the original recording and its reprise')
+    audio=parser.add_mutually_exclusive_group()
+    audio.add_argument('--music',type=Path,help='Mux the complete film with the original recording and its reprise')
+    audio.add_argument('--preview-audio',type=Path,help='Copy the already edited AAC track from the draft 08 preview')
     args=parser.parse_args()
+    if args.preview_audio and (SCALE!=2 or frames(args.preview_audio)*SCALE!=cuts()[-1]):
+        parser.error('--preview-audio requires the draft 08 preview and the 4k60 profile')
     PARTS.mkdir(parents=True,exist_ok=True)
     for k in args.ids or KEYS:
         if args.ready and (not take(k).is_file() or k and not take(KEYS[KEYS.index(k)-1]).is_file()):continue
         assemble(k,args.redo)
     if args.music: mux(args.music)
+    if args.preview_audio: mux(args.preview_audio,copy_audio=True)

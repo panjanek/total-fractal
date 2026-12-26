@@ -18,9 +18,12 @@ BAR = 4*BEAT
 FADE = 2*BEAT
 FIRST = 18*BAR
 RESTART = 315*BEAT
-# 8,326,656 decoded samples at 44.1 kHz. Cover the last fractional frame.
+# Round the audio tail once on the approved 30 fps grid, including its silence.
 TRACK_SAMPLES = 8326656
-END = RESTART-FIRST+(TRACK_SAMPLES*FPS+44099)//44100
+END = RESTART-FIRST+SCALE*((TRACK_SAMPLES*30+44099)//44100)
+# N endpoint-inclusive samples span N-1 intervals. Split those intervals
+# at 60 fps and hold the final sample for the last half of its preview frame.
+HOLD = SCALE-1
 FINALE = (20,36,26,18)
 DOUBLE = {10,40,14,33,42,*FINALE}
 THREE_BARS = {17,23,24,31}
@@ -130,7 +133,9 @@ def build():
             r['size']=round(r['size']*(.90 if r['system']=='square' else .94),2)
         else:
             r['size']=1.02 if n==4 else 1.15
-        r.update(width=WIDTH,height=HEIGHT,frames=count,fps=FPS,poster=round(.69*count),gain=gain,zoom=zoom)
+        # Keep the poster on the old slot clock, excluding the final silent pad.
+        poster=round(.69*(count-HOLD if ident==FINALE[-1] else count))
+        r.update(width=WIDTH,height=HEIGHT,frames=count-HOLD,fps=FPS,poster=poster,gain=gain,zoom=zoom)
         cam=r.setdefault('flight',{})
         cam.update(fov=fov,fade=fade)
         r['to'].pop('zoom',None)

@@ -66,7 +66,8 @@ def parameter(r):
 def reading(r,frame):
     k=parameter(r)
     start=sweep_start(r,k)
-    value=start+(r['to'][k]-start)*(frame/(r['frames']-1))
+    # The last 60 fps frame may hold the endpoint under the final fade.
+    value=start+(r['to'][k]-start)*(min(frame,r['frames']-1)/(r['frames']-1))
     digits=SYMBOLS[k][2]
     suffix='°' if k=='launchPitch' else ''
     return f'{value:.{digits}f}'.replace('-','−')+suffix
