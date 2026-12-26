@@ -40,6 +40,8 @@ def trajectory(shot):
     key = [shot[k] for k in ("half", "start", "tangent", "points")]
     f = WORK / ("track-" + "-".join(map(str, key)) + ".npy")
     if not f.exists():
+        # Cover and Short renderers also use the orbit without running the intro first.
+        WORK.mkdir(parents=True, exist_ok=True)
         a, start, p, n = key
         path = orbit(a, start, p, n+SKIP+4)
         distance = np.hypot(np.diff(path[:, 0]), np.diff(path[:, 1]))

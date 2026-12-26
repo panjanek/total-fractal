@@ -1,0 +1,276 @@
+{
+  "bpm": 116,
+  "start": 33.058,
+  "ballSpeed": 3.5,
+  "titles": [
+    [
+      "Measure the distance",
+      "between bounces."
+    ],
+    [
+      "Plot three distances",
+      "as one point in 3D."
+    ]
+  ],
+  "cuts": {
+    "A": {
+      "name": "A-Three-Flights",
+      "introBars": 3,
+      "fadeOut": 0.42,
+      "shots": [
+        {
+          "source": "stretch",
+          "bars": 1,
+          "inFrame": 0,
+          "endFrame": 240,
+          "view": "gate"
+        },
+        {
+          "source": "doublet",
+          "bars": 1,
+          "inFrame": 228,
+          "endFrame": 600,
+          "view": "whole"
+        },
+        {
+          "source": "orchid",
+          "bars": 2,
+          "inFrame": 198,
+          "endFrame": 942,
+          "view": "cw"
+        },
+        {
+          "source": "crossing",
+          "bars": 1,
+          "inFrame": 555,
+          "endFrame": 803,
+          "view": "close"
+        },
+        {
+          "source": "nautilus",
+          "bars": 1,
+          "inFrame": 78,
+          "endFrame": 326,
+          "view": "ccw"
+        },
+        {
+          "source": "pearl",
+          "bars": 1,
+          "inFrame": 99,
+          "endFrame": 347,
+          "view": "cw"
+        },
+        {
+          "source": "undertow",
+          "bars": 1,
+          "inFrame": 45,
+          "endFrame": 417,
+          "view": "cw"
+        },
+        {
+          "source": "pinwheel",
+          "bars": 1,
+          "inFrame": 21,
+          "endFrame": 393,
+          "view": "ccw"
+        },
+        {
+          "source": "square-nautilus",
+          "bars": 1,
+          "inFrame": 68,
+          "endFrame": 316,
+          "view": "close"
+        },
+        {
+          "source": "turning-star",
+          "bars": 1,
+          "inFrame": 72,
+          "endFrame": 444,
+          "view": "cw"
+        },
+        {
+          "source": "glass-marble-end",
+          "bars": 2,
+          "inFrame": 5,
+          "endFrame": 480,
+          "view": "marble"
+        }
+      ]
+    },
+    "B": {
+      "name": "B-One-Point",
+      "introBars": 4,
+      "fadeOut": 1.12,
+      "shots": [
+        {
+          "source": "stretch",
+          "bars": 1,
+          "inFrame": 0,
+          "endFrame": 240,
+          "view": "gate"
+        },
+        {
+          "source": "doublet",
+          "bars": 1,
+          "inFrame": 228,
+          "endFrame": 600,
+          "view": "whole"
+        },
+        {
+          "source": "orchid",
+          "bars": 2,
+          "inFrame": 198,
+          "endFrame": 942,
+          "view": "cw"
+        },
+        {
+          "source": "crossing",
+          "bars": 2,
+          "inFrame": 151,
+          "endFrame": 895,
+          "view": "ccw"
+        },
+        {
+          "source": "nautilus",
+          "bars": 2,
+          "inFrame": 148,
+          "endFrame": 396,
+          "view": "close"
+        },
+        {
+          "source": "undertow",
+          "bars": 1,
+          "inFrame": 45,
+          "endFrame": 417,
+          "view": "cw"
+        },
+        {
+          "source": "pinwheel",
+          "bars": 1,
+          "inFrame": 21,
+          "endFrame": 393,
+          "view": "ccw"
+        },
+        {
+          "source": "square-nautilus",
+          "bars": 1,
+          "inFrame": 68,
+          "endFrame": 316,
+          "view": "close"
+        },
+        {
+          "source": "turning-star",
+          "bars": 1,
+          "inFrame": 72,
+          "endFrame": 444,
+          "view": "cw"
+        },
+        {
+          "source": "glass-marble-end",
+          "bars": 2,
+          "inFrame": 5,
+          "endFrame": 480,
+          "view": "quiet"
+        }
+      ]
+    },
+    "C": {
+      "name": "C-Through-the-Folds",
+      "introBars": 2,
+      "fadeOut": 0.08,
+      "shots": [
+        {
+          "source": "stretch",
+          "bars": 1,
+          "inFrame": 0,
+          "endFrame": 240,
+          "view": "gate"
+        },
+        {
+          "source": "doublet",
+          "bars": 1,
+          "inFrame": 259,
+          "endFrame": 508,
+          "view": "tight"
+        },
+        {
+          "source": "orchid",
+          "bars": 2,
+          "inFrame": 460,
+          "endFrame": 956,
+          "view": "close"
+        },
+        {
+          "source": "crossing",
+          "bars": 1,
+          "inFrame": 510,
+          "endFrame": 758,
+          "view": "prism"
+        },
+        {
+          "source": "square-nautilus",
+          "bars": 1,
+          "inFrame": 197,
+          "endFrame": 445,
+          "view": "close"
+        },
+        {
+          "source": "undertow",
+          "bars": 1,
+          "inFrame": 45,
+          "endFrame": 417,
+          "view": "cw"
+        },
+        {
+          "source": "pinwheel",
+          "bars": 1,
+          "inFrame": 21,
+          "endFrame": 393,
+          "view": "ccw"
+        },
+        {
+          "source": "pearl",
+          "bars": 1,
+          "inFrame": 84,
+          "endFrame": 332,
+          "view": "close"
+        },
+        {
+          "source": "citadel-return",
+          "bars": 1,
+          "inFrame": 84,
+          "endFrame": 456,
+          "view": "cw"
+        },
+        {
+          "source": "square-orchid",
+          "bars": 1,
+          "inFrame": 39,
+          "endFrame": 411,
+          "view": "tight"
+        },
+        {
+          "source": "nautilus",
+          "bars": 1,
+          "inFrame": 206,
+          "endFrame": 455,
+          "view": "prism"
+        },
+        {
+          "source": "turning-star",
+          "bars": 1,
+          "inFrame": 72,
+          "endFrame": 444,
+          "view": "cw"
+        },
+        {
+          "source": "glass-marble-end",
+          "bars": 1,
+          "inFrame": 232,
+          "endFrame": 480,
+          "view": "snap"
+        }
+      ]
+    }
+  }
+}

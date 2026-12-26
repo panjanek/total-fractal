@@ -1,4 +1,4 @@
-"""Lightweight antialiased vector drawing in 1920 × 1080 design coordinates."""
+"""Antialiased drawing in 1920 × 1080 design units, transposed for the portrait canvas."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -137,7 +137,8 @@ class Canvas:
         if alpha < .999:
             img = img.copy()
             img[:, :, 3] = (img[:, :, 3] * alpha).astype('uint8')
-        self.r.draw_image(self.gc, round(pos[0]*self.scale-w/2), round((1080-pos[1])*self.scale-h/2), img)
+        # Agg counts up from the bottom. The Short uses a taller canvas.
+        self.r.draw_image(self.gc, round(pos[0]*self.scale-w/2), round(self.frame.shape[0]-pos[1]*self.scale-h/2), img)
 
     def glow(self, pos, radius, color, alpha=1):
         if alpha > .001:
