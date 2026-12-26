@@ -1,0 +1,76 @@
+#version 450 core
+// ATOMS is defined by the renderer, so the compiler knows the length of the loops over the chain.
+#include "flow_field.glsl"
+#include "flow_cyclic.glsl"
+
+// A line of equal atoms with Lennard-Jones bonds between neighbours (mass, sigma and epsilon one).
+// The left end is fixed and the right end is pulled at constant speed until a bond breaks.
+uniform float mode, mixing, damping, breakLength, gain;
+uniform bool showStretch;
+
+const int BONDS = ATOMS-1;
+const float rest = 1.122462048; // 2^(1/6)
+
+// Repulsion of one bond at length d.
+float push(float d) {
+    float r = 1./d, k = r*r, k3 = k*k*k;
+    return 24.*k3*(2.*k3-1.)*r;
+}
+
+vec3 field(vec2 q) {
+    // Bond lengths instead of positions keep the precision along a long chain.
+    float d[BONDS], v[ATOMS], speed = exp2(q.x);
+    for (int i=0; i<ATOMS; ++i) {
+        float w = pi*float(i)/float(BONDS);
+        v[i] = i==0 || i==BONDS ? 0. : q.y*(sin(mode*w)+mixing*sin((mode+1.)*w));
+    }
+    // Half a step of friction in advance centres the full decay after each step below.
+    float centre = exp(-.5*damping*stepSize);
+    for (int i=1; i<BONDS; ++i) v[i] *= centre;
+    v[BONDS] = speed;
+    for (int i=0; i<BONDS; ++i) d[i] = rest;
+
+    // Optimised fourth-order symplectic composition (Omelyan, Mryglod and Folk 2002, "PEFRL"),
+    // then friction as an exact decay.
+    const float drift[5] = float[5](.1786178958,-.0662645827,.7752933737,-.0662645827,.1786178958);
+    const float kick[4] = float[4](.7123418311,-.2123418311,-.2123418311,.7123418311);
+    float t = 0.;
+    for (int s=0; s<steps; ++s) {
+        float h = dt(s);
+        for (int k=0; k<5; ++k) {
+            for (int i=0; i<BONDS; ++i) d[i] += drift[k]*h*(v[i+1]-v[i]);
+            if (k == 4) break;
+            float left = push(d[0]);
+            for (int i=1; i<BONDS; ++i) {
+                float right = push(d[i]);
+                v[i] += kick[k]*h*(left-right);
+                left = right;
+            }
+        }
+        float decay = exp(-damping*h);
+        for (int i=1; i<BONDS; ++i) v[i] *= decay;
+        t += h;
+
+        float longest = 0., shortest = rest;
+        int broken = 0;
+        for (int i=0; i<BONDS; ++i) {
+            if (d[i] > longest) { longest = d[i]; broken = i; }
+            shortest = min(shortest,d[i]);
+        }
+        // Atoms cannot pass through each other. If they do, the step is too long.
+        if (!(shortest > 0.) || isnan(longest)) return failedSample();
+        if (longest > breakLength) {
+            if (!showStretch) {
+                float f = (float(broken)+.5)/float(BONDS);
+                // The two ends of the cyclic ramp look alike.
+                return primaryMap < 0 ? cyclicRamp(.8*f) : paletteRamp(f,primaryMap);
+            }
+            // Go back to the moment of breaking within the step.
+            t -= min(h,(longest-breakLength)/max(.001,v[broken+1]-v[broken]));
+            float stretch = gain*speed*t/(rest*float(BONDS));
+            stretch = 1.-exp(-stretch*stretch);
+            return primaryMap < 0 ? cyclicRamp(stretch) : paletteRamp(stretch,primaryMap);
+        }
+    }
+    return vec3(.009,.013,.028); // still in one piece
+}

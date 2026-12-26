@@ -116,6 +116,10 @@ tfractal flow SYSTEM|FILE.flow.json [options]
       --mass .32 --radius 2 --spin 0 --distance 14 --yaw 35 --pitch 30 --roll 0 (degrees)
       --sky camera|world --exit-radius 100 --time 180 (ray length) --dt .1 (step / distance to a hole)
       capture colours each hole with --secondary NAME. lens leaves them black.
+  chain                   --plot snap|stretch   --atoms 10 --mode 3 --mixing 0 --damping .1 --break-length 2.6
+      A row of atoms pulled apart from one end. Across: base-2 log of the pulling speed.
+      Up: strength of the shake at the start. --time 160 --dt .02
+      snap colours the bond that breaks first. stretch shows how far the chain got, with --gain 4.
 
   View      --view cx,cy,halfHeight --width W --height H --colormap NAME
             Fields use --ss 2. Two-palette plots take --secondary NAME. Three-body takes --exit-map NAME.

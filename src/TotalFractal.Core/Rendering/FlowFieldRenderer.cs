@@ -10,6 +10,8 @@ public abstract record FlowFrame(Vector3 View);
 public abstract record FieldFrame(Vector3 View, float Time) : FlowFrame(View)
 {
     internal abstract string Shader { get; }
+    /// <summary>Compile-time constants, fixed for a take.</summary>
+    internal virtual string Defines => "";
     internal abstract void Bind(ComputeProgram program);
 }
 
@@ -139,6 +141,27 @@ public sealed record BlackHoleFrame(Vector3 View, float Time, HoleLayout Layout,
     }
 }
 
+/// <summary>A line of atoms with Lennard-Jones bonds, pulled apart from one end. The horizontal axis is the
+/// base-2 logarithm of the pulling speed, the vertical axis the strength of an initial standing wave.
+/// Mode is its number of half waves and Mixing the share of the next one.</summary>
+public sealed record ChainFrame(Vector3 View, float Time, int Atoms, float Mode, float Mixing, float Damping,
+                               float BreakLength, float Gain, bool ShowStretch) : FieldFrame(View, Time)
+{
+    public const int MaxAtoms = 24;
+    internal override string Shader => "flow_chain.comp";
+    internal override string Defines => $"#define ATOMS {Atoms}\n";
+
+    internal override void Bind(ComputeProgram program)
+    {
+        program.SetFloat("mode", Mode);
+        program.SetFloat("mixing", Mixing);
+        program.SetFloat("damping", Damping);
+        program.SetFloat("breakLength", BreakLength);
+        program.SetFloat("gain", Gain);
+        program.SetInt("showStretch", ShowStretch ? 1 : 0);
+    }
+}
+
 public interface IFlowRenderer : IDisposable
 {
     void Render(FlowFrame frame, byte[] bgra);
@@ -149,7 +172,7 @@ public sealed class FlowFieldRenderer : IFlowRenderer
 {
     private readonly int _width, _height, _ss;
     private readonly float _dt;
-    private readonly string _shader;
+    private readonly string _shader, _defines;
     private readonly ComputeProgram _program;
     private readonly ShaderStorageBuffer _pixels = new();
     private readonly uint[] _failures = new uint[1];
@@ -161,7 +184,9 @@ public sealed class FlowFieldRenderer : IFlowRenderer
         _ss = ss;
         _dt = dt;
         _shader = first.Shader;
-        _program = new ComputeProgram(EmbeddedShaderSource.Load(_shader), _shader);
+        _defines = first.Defines;
+        string source = EmbeddedShaderSource.Load(_shader);
+        _program = new ComputeProgram(source.Insert(source.IndexOf('\n') + 1, _defines), _shader);
         _program.Use();
         _program.SetIVec2("res", width, height);
         _program.SetInt("ss", ss);
@@ -178,7 +203,7 @@ public sealed class FlowFieldRenderer : IFlowRenderer
 
     public void Render(FlowFrame frame, byte[] bgra)
     {
-        if (frame is not FieldFrame f || f.Shader != _shader || bgra.Length != _width * _height * 4)
+        if (frame is not FieldFrame f || f.Shader != _shader || f.Defines != _defines || bgra.Length != _width * _height * 4)
             throw new ArgumentException("Incompatible field frame or buffer.");
 
         _program.Use();
@@ -197,7 +222,13 @@ public sealed class FlowFieldRenderer : IFlowRenderer
         // Tile long runs to keep individual dispatches below the GPU watchdog. The restricted
         // three-body solver can take many substeps per nominal step near the two primaries, and light
         // circles a black hole in steps much shorter than its distance from the camera.
-        double budget = f is ThreeBodyFrame or ScatteringFrame or BlackHoleFrame ? 80_000_000 : 320_000_000;
+        // Most chains break long before the last step, and their cost grows with the number of bonds.
+        double budget = f switch
+        {
+            ThreeBodyFrame or ScatteringFrame or BlackHoleFrame => 80_000_000,
+            ChainFrame c => 4_000_000_000.0 / (c.Atoms - 1),
+            _ => 320_000_000
+        };
         int tile = Math.Max(8, (int)Math.Sqrt(budget / (steps * _ss * _ss)) / 8 * 8);
         for (int y = 0; y < _height; y += tile)
             for (int x = 0; x < _width; x += tile)

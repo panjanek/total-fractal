@@ -22,7 +22,7 @@ and an end state in `--to` (parameters) or `--toview`; `--motion ease|loop|cycle
 
 | Field | What a pixel means | Motion it offers |
 |---|---|---|
-| `snap` | A chain of 10 Lennard-Jones atoms is pulled apart. x: pulling speed, y: initial shake. Colour: which bond breaks | shake shape, zoom |
+| `snap` | A chain of 10 Lennard-Jones atoms is pulled apart. x: pulling speed, y: initial shake. Colour: which bond breaks | shake shape, zoom. **Now in the CLI:** `tfractal flow chain` |
 | `holes` | A line of sight past 3-8 charged black holes at rest (Majumdar-Papapetrou). Colour: hole hit, or the sky seen | orbiting camera. **Now in the CLI:** `tfractal flow black-holes` |
 | `twodisk` | Point of a circle puzzle: overlapping discs turn by 1/n in turn. Colour: rounds until it is home | disc radius |
 | `vortexpairs` | Two vortex pairs collide. x: offset, y: width of one pair. Colour: exit direction | strength ratio |

@@ -1,0 +1,14 @@
+{
+  "system": "chain",
+  "plot": "stretch",
+  "atoms": 10,
+  "parameters": { "mode": 2.6, "damping": 0.1, "breakLength": 2.6, "gain": 4 },
+  "to": { "mode": 3.4 },
+  "motion": "loop",
+  "duration": 12,
+  "fps": 30,
+  "view": [-1.5, 0.95, 0.75],
+  "time": 160,
+  "ss": 3,
+  "colormap": "ice"
+}

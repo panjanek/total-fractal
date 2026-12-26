@@ -1,6 +1,7 @@
 # Continuous systems with `tfractal flow`
 
-The command integrates trajectories with fourth-order Runge–Kutta on the GPU. Use a system name
+The command integrates trajectories on the GPU with fourth-order Runge–Kutta, or with a symplectic
+method of the same order for the atom chain. Use a system name
 for exploration and a `.flow.json` file to repeat a render. Build the [CLI](../../README.md#projects-src)
 in Release mode. Rendering needs OpenGL 4.5 on Windows. Video output also needs FFmpeg.
 
@@ -29,6 +30,9 @@ tfractal flow examples/flows/duffing.flow.json --video runs/section.mp4
 | [Black-hole dive](black-holes-dive.flow.json) | The same for a ring of six | Camera flies up to the ring and back, 12 s |
 | [Tetrahedron](black-holes-tetrahedron.flow.json) | Shadows of four holes on a stretched sky | Half a turn that ends where it began, 8 s |
 | [Pair](black-holes-pair.flow.json) | Shadows of two holes on a stretched sky | The holes close in until their shadows merge, then part, 10 s |
+| [Breaking chain](chain.flow.json) | Which bond of a pulled row of ten atoms breaks first | Shape of the initial shake, 16 s |
+| [Chain stretch](chain-stretch.flow.json) | How far the same chain stretches before it breaks | Shape of the shake, closer view, 12 s |
+| [Chain friction](chain-damping.flow.json) | Which bond breaks first | Friction from almost none to strong and back, 12 s |
 | [Duffing section](duffing.flow.json) | Position against velocity once per drive period | Sampling phase through one period, 6 s |
 | [Duffing bifurcation](duffing-bifurcation.flow.json) | Repeated positions against drive amplitude | Drive amplitude across columns |
 | [Duffing stability](duffing-stability.flow.json) | Tangent growth in a parameter plane | Angular frequency across columns, amplitude up the image |
@@ -212,6 +216,50 @@ The layout, number of holes, sky and step stay fixed during a take. Animate the 
 A single hole of mass m must have a shadow of impact parameter 4m, and the renderer meets that within
 a pixel. In the default view 99.6 % of pixels agree with an independent double-precision tracer to
 within 2 of 255 levels, and 99.9 % at `--dt .05`.
+
+## Breaking chain
+
+![Rounded cells in purple, orange and cream that crowd together towards the slow side](../images/chain.jpg)
+
+```powershell
+tfractal flow chain --out runs/chain.png
+tfractal flow chain --plot stretch --colormap magma --out runs/stretch.png
+tfractal flow chain --atoms 5 --mode 2 --damping .02 --view=-2.5,1.2,1.2 --colormap ember --out runs/five.png
+tfractal flow examples/flows/chain.flow.json --height 720 --width 1280 --video runs/chain.mp4
+```
+
+A row of equal atoms is held at the left end and pulled at constant speed at the right end until a
+bond breaks. Neighbours are joined by Lennard-Jones forces, in units where the atom mass, the depth
+of the bond energy and the distance of zero energy are one. The bonds start at rest length and the
+atoms get a shake along the row, a standing wave whose strength is the vertical axis. The horizontal
+axis is the base-2 logarithm of the pulling speed, so one unit doubles the speed.
+
+| Plot | Colour |
+|---|---|
+| `snap` (default) | The bond that breaks, from the held end to the pulled end. `cyclic` by default. |
+| `stretch` | How much longer the chain was when it broke, `ice` by default. `--gain 4` sets the contrast. |
+
+![Bright web of ridges on dark blue](../images/chain-stretch.jpg)
+
+Fast pulls break the bond next to the pulled end before the rest of the row notices. Slower pulls
+leave time for waves to run back and forth, and the cells get smaller and more tangled. The bright
+ridges of the `stretch` plot follow the borders between cells. There two bonds share the strain
+almost equally and the chain holds out longer. Chains still in one piece after `--time 160` are dark.
+
+* `--atoms 10` accepts 3 to 24 atoms and stays fixed during a take. More atoms take longer to render.
+* `--mode 3` is the number of half waves in the shake. Fractions are allowed, which makes it a good
+  parameter to animate. `--mixing 0` adds a share of the next mode. A shake with a negative
+  strength starts in the opposite direction, so a view centred on zero shows both.
+* `--damping .1` is friction against a resting background. Below about .03 much of the slow side
+  turns to grain, because there the result depends on tiny differences in the start.
+* `--break-length 2.6` is the bond length that counts as broken. At rest a bond has length 1.12.
+* `--dt .02` suits shakes up to a strength of about 6. If atoms would pass through each other, the
+  render stops with an error. Use a smaller step then.
+
+Pulled slowly without a shake, the chain breaks just past the stretch of 10.9 % at which the force of
+a Lennard-Jones bond peaks. In the default view 97 % of the chains break at the same bond as in an
+independent double-precision solver, and 99 % at `--dt .01`. The rest lie on cell edges and in the
+grain.
 
 ## Driven Duffing oscillator
 

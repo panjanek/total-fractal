@@ -1,0 +1,14 @@
+{
+  "system": "chain",
+  "plot": "snap",
+  "atoms": 10,
+  "parameters": { "mode": 2, "damping": 0.1, "breakLength": 2.6 },
+  "to": { "mode": 4 },
+  "motion": "loop",
+  "duration": 16,
+  "fps": 30,
+  "view": [-1.8, 0.9, 1.3],
+  "time": 160,
+  "ss": 3,
+  "colormap": "magma"
+}

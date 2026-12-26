@@ -101,6 +101,18 @@ class Recipes(CliTest):
         self.assertEqual((line["layout"], line["holes"]), ("line", 5))
         self.assertNotIn("secondary", line)
 
+    def test_chain_recipe(self):
+        self.cli("flow", "chain", "--plot", "stretch", "--atoms", "7", "--gain", "3", "--to-gain", "5",
+                 "--to-mode", "4", "--frames", "4", "--save-recipe", "chain.json")
+        data = json.loads((self.work / "chain.json").read_text())
+        self.assertEqual((data["atoms"], data["colormap"], data["parameters"]["gain"]), (7, "ice", 3))
+        self.assertNotIn("secondary", data)
+        # The snap plot has no gain, and its palette stands for the bonds.
+        self.cli("flow", "chain.json", "--plot", "snap", "--save-recipe", "snap.json")
+        snap = json.loads((self.work / "snap.json").read_text())
+        self.assertEqual((snap["atoms"], snap["colormap"], snap["to"]), (7, "cyclic", {"mode": 4}))
+        self.assertNotIn("gain", snap["parameters"])
+
     def test_invalid_recipe(self):
         for bad in [{"version": 2}, {"timee": 2}, {"parameters": {"mu": .4}}, {"view": [1, 2]},
                     {"to": {"period": -1}, "frames": 2}, {"axes": "x,y"}]:
@@ -125,6 +137,9 @@ class Recipes(CliTest):
             "black-holes --dt .5", "black-holes --distance 100", "black-holes --time 110",
             "black-holes --to-distance 150 --frames 3", "black-holes --plot lens --secondary ice",
             "gyre --layout ring", "gyre --holes 3",
+            "chain --atoms 2", "chain --atoms 25", "chain --dt .05", "chain --break-length 1.2",
+            "chain --damping -1", "chain --gain 3", "chain --secondary ice", "chain --time 700",
+            "chain --plot stretch --gain 0", "gyre --atoms 5",
             "gyre --width 31 --video clip.mp4", "gyre --frames 3 --start 2 --end 1",
         ]:
             with self.subTest(options=options):
@@ -228,6 +243,61 @@ class Gpu(CliTest):
         self.assertNotEqual(still, self.still(base + "--sky world"))
         self.cli("flow", *base.split(), "--to-yaw", "395", "--cycle", "--frames", "4", "--out", "orbit")
         self.assertEqual(self.image("orbit/frame_00002.png"), self.still(base + "--yaw 215"))
+
+    @staticmethod
+    def snap(speed, shake, atoms, mode=3, damping=.1, reach=2.6, h=.005):
+        """Follow atom positions with Runge-Kutta in double precision. Return the bond and the stretch."""
+        rest, bonds = 2**(1 / 6), atoms - 1
+        s = [i * rest for i in range(atoms)] + [shake * math.sin(mode * math.pi * i / bonds) for i in range(atoms)]
+        s[atoms], s[-1] = 0, speed
+
+        def rate(s):
+            push = []
+            for i in range(bonds):
+                d = s[i + 1] - s[i]
+                push.append(48 / d**13 - 24 / d**7)
+            pull = [push[i - 1] - push[i] - damping * s[atoms + i] for i in range(1, bonds)]
+            return s[atoms:] + [0, *pull, 0]
+
+        for n in range(1, 100000):
+            a = rate(s)
+            b = rate([x + h / 2 * k for x, k in zip(s, a)])
+            c = rate([x + h / 2 * k for x, k in zip(s, b)])
+            d = rate([x + h * k for x, k in zip(s, c)])
+            s = [x + h / 6 * (p + 2 * q + 2 * r + t) for x, p, q, r, t in zip(s, a, b, c, d)]
+            lengths = [s[i + 1] - s[i] for i in range(bonds)]
+            if max(lengths) > reach:
+                return lengths.index(max(lengths)), speed * n * h / (rest * bonds)
+
+    def test_chain(self):
+        # The monochrome red channel is the ramp input: (bond + .5) / bonds or 1 - exp(-(gain stretch)^2).
+        base = "chain --atoms 6 --colormap monochrome --width 81 --height 45 --ss 1 --view -.6,.8,1 "
+        snap, stretch = self.still(base), self.still(base + "--plot stretch")
+        seen = set()
+        for x, y in [(8, 40), (20, 30), (30, 12), (40, 35), (45, 20), (55, 8), (62, 25), (72, 5), (76, 38)]:
+            speed = 2**(-.6 + (2 * x + 1 - 81) / 45)
+            shake = .8 - (2 * y + 1 - 45) / 45
+            bond, amount = self.snap(speed, shake, 6)
+            seen.add(bond)
+            self.assertAlmostEqual(snap.getpixel((x, y))[0], 255 * (bond + .5) / 5, delta=1, msg=(x, y))
+            self.assertAlmostEqual(stretch.getpixel((x, y))[0], 255 * (1 - math.exp(-(4 * amount)**2)),
+                                   delta=1.5, msg=(x, y))
+        self.assertGreater(len(seen), 2)
+
+    def test_slow_chain(self):
+        # A slow pull stretches all bonds alike until their force peaks at (26/7)^(1/6).
+        im = self.still("chain --plot stretch --colormap monochrome --gain 5 --view -5,0,.01 "
+                        "--time 200 --width 16 --height 16 --ss 1")
+        stretch = math.sqrt(-math.log(1 - im.getpixel((8, 8))[0] / 255)) / 5
+        limit = (26 / 7)**(1 / 6) / 2**(1 / 6) - 1
+        self.assertGreater(stretch, limit)
+        self.assertLess(stretch, limit + .02)
+        # The horizon ends before anything breaks.
+        dark = self.still("chain --view -5,0,.01 --time 20 --width 16 --height 16 --ss 1")
+        self.assertEqual(dark.getcolors(), [(256, (2, 3, 7))])
+        # Atoms that would pass through each other are an error, not a picture.
+        self.assertIn("failed to integrate", self.cli("flow", "chain", "--view", "0,30,1", "--height", "32",
+                                                       "--dt", ".04", "--out", "bad.png", status=2))
 
     def test_duffing(self):
         base = "duffing --height 64 --orbits 4096 --hits 24 "

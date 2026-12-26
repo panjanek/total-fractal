@@ -40,8 +40,9 @@ internal sealed class FlowPlan
         if (!(dt > 0 && float.IsFinite(dt)) || !r.Parameters.Values.Concat(r.To.Values).All(float.IsFinite))
             throw new CliException("Flow parameters must be finite and dt must be positive.");
 
-        bool angleColours = r.Plot is "combined" or "deflection", holes = r.System == "black-holes";
-        int Ramp(string name) => (angleColours || holes) && string.Equals(name, "cyclic", StringComparison.OrdinalIgnoreCase)
+        bool angleColours = r.Plot is "combined" or "deflection", holes = r.System == "black-holes",
+             chain = r.System == "chain";
+        int Ramp(string name) => (angleColours || holes || chain) && string.Equals(name, "cyclic", StringComparison.OrdinalIgnoreCase)
             ? ScatteringFrame.CyclicPalette : Palette(name);
         _primary = Ramp(r.Colormap!);
         if (holes)
@@ -54,6 +55,8 @@ internal sealed class FlowPlan
         }
         else if (r.Layout != null || r.Holes != null || r.Sky != null)
             throw new CliException("Only black-holes takes layout, holes or sky.");
+        if (chain ? r.Atoms is < 3 or > ChainFrame.MaxAtoms : r.Atoms != null)
+            throw new CliException("Only chain takes atoms, from 3 to 24.");
         if (r.Plot == "contact")
         {
             _exitMap = Palette(r.ExitMap!);
@@ -89,7 +92,7 @@ internal sealed class FlowPlan
         {
             if (r.Orbits != null || r.Hits != null || r.Warmup != null || r.Exposure != null || r.Gamma != null || r.Knee != null)
                 throw new CliException("Only Duffing density plots take orbits, hits, warmup, exposure, gamma or knee.");
-            bool single = angleColours || r.Plot == "lens";
+            bool single = angleColours || chain || r.Plot == "lens";
             if (single && r.Secondary != null)
                 throw new CliException("This plot has one palette. The delay and capture plots take a secondary one.");
             if (!single) _secondary = Ramp(r.Secondary!);
@@ -129,6 +132,10 @@ internal sealed class FlowPlan
                     throw new CliException("Use an exitRadius greater than the camera distance and twice the group radius.");
                 if (h.Time <= h.ExitRadius + Math.Abs(h.Distance))
                     throw new CliException("Use a time (ray length) greater than exitRadius + distance, or no ray reaches the sky.");
+                break;
+            case ChainFrame c:
+                if (c.Damping is < 0 or > 10 || c.BreakLength is < 1.5f or > 10 || c.Gain <= 0 || dt is < .001f or > .04f)
+                    throw new CliException("Use damping 0..10, breakLength 1.5..10, a positive gain and dt .001..0.04.");
                 break;
             case DuffingStabilityFrame d when d.Damping <= 0 || d.Discard is < 0 or >= 1:
                 throw new CliException("Use positive damping and a discard fraction in [0,1).");
@@ -209,6 +216,8 @@ internal sealed class FlowPlan
                 }),
             "capture" or "lens" => new BlackHoleFrame(view, time, _layout, _r.Holes!.Value, P("mass"), P("radius"), P("spin"),
                 P("distance"), P("yaw"), P("pitch"), P("roll"), P("exitRadius"), _r.Sky == "world", _r.Plot == "capture"),
+            "snap" or "stretch" => new ChainFrame(view, time, _r.Atoms!.Value, P("mode"), P("mixing"), P("damping"),
+                P("breakLength"), _r.Plot == "stretch" ? P("gain") : 1, _r.Plot == "stretch"),
             "stability" => new DuffingStabilityFrame(view, time, P("damping"), P("x"), P("velocity"), P("discard")),
             "section" or "bifurcation" => new DuffingSectionFrame(view,
                 P(_r.Plot == "section" ? "amplitude" : "halfRange"), P("omega"), P("damping"), P("phase"), _r.Plot == "bifurcation"),
