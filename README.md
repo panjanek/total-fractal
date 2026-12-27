@@ -6,11 +6,11 @@ integrates fields of initial conditions and records crossings and extrema of gra
 
 [Quick start](#quick-start) · [Billiards](#billiards) · [Flows](#continuous-systems) · [Poincaré sections](#gravitational-poincaré-sections) · [Polynomial maps](#polynomial-maps) · [Take recipes](#recipes-one-file-per-camera-take) · [Reels](#reels-takes-cut-to-music) · [Shorts and thumbnails](#shorts-and-thumbnails)
 
-**Film projects** · [Order From Chaos](studies/SectionFilm/README.md) · [Billiards in Motion](studies/BilliardFilm/README.md) · [Three Flights](studies/BilliardShort/README.md)
+**Film projects** · [Order From Chaos](studies/SectionFilm/README.md) · [Billiards in Motion](studies/BilliardFilm/README.md) · [Three Flights](studies/BilliardShort/README.md) · [Orbiting Black Holes](examples/short/black-holes/README.md)
 
 ## Gallery
 
-The first two tables link directly to CLI recipes. The film frames below use a separate renderer.
+The first three tables and the folded ones link to CLI recipes. The film frames come from separate renderers.
 
 | Polynomial maps | Continuous flows | Gravitational sections |
 |:---:|:---:|:---:|
@@ -18,6 +18,11 @@ The first two tables link directly to CLI recipes. The film frames below use a s
 | ![Blue filaments traced by a quadratic map](examples/images/o01-walk-ice.jpg)<br>[Quadratic attractor](examples/takes-v2/o01-walk-ice.take.json) | ![Folded curves of position and velocity sampled once per drive cycle](examples/images/duffing.jpg)<br>[Duffing section](examples/flows/duffing.flow.json) | ![Nested loops of three consecutive return intervals](examples/images/glass-orrery.jpg)<br>[Glass Orrery](examples/sections/extended/42-glass-orrery.section.json) |
 | ![The two critical orbits of a cubic map in the complex B plane](examples/images/s03-cubic-split-ink.jpg)<br>[Cubic parameter plane](examples/takes-v2/s03-cubic-split-ink.take.json) | ![Curved bands of deflection and delay after a binary flyby](examples/images/scattering.jpg)<br>[Gravitational scattering](examples/flows/scattering.flow.json) | ![A flight between sheets of points at speed minima](examples/images/silk-curtain.jpg)<br>[Silk Curtain](studies/SectionFilm/recipes/11-silk-curtain.section.json) |
 | ![Three regions leading to different attractors](examples/images/b01-basins-three-way.jpg)<br>[Basins of attraction](examples/takes-v2/b01-basins-three-way.take.json) | ![Two absorbing discs and an exit basin in the initial position plane](examples/images/three-body.jpg)<br>[Restricted three-body problem](examples/flows/three-body.flow.json) | ![Four clusters of closest approaches to the barycentre](examples/images/rose-window.jpg)<br>[Rose Window](examples/sections/extended/40-rose-window.section.json) |
+
+| Black holes, one colour each | Black holes as shadows on the sky | Breaking chain of atoms |
+|:---:|:---:|:---:|
+| ![Five coloured shadows with repeated crescents on a stretched, spotted sky](examples/images/black-holes.jpg)<br>[Orbit around five holes](examples/flows/black-holes.flow.json) | ![Black shadows of four holes, one wrapped around the others, on a violet sky](examples/images/black-holes-tetrahedron.jpg)<br>[Tetrahedron](examples/flows/black-holes-tetrahedron.flow.json) | ![Rounded cells in purple, orange and cream that crowd together towards the slow side](examples/images/chain.jpg)<br>[Which bond breaks first](examples/flows/chain.flow.json) |
+| ![Six blue shadows in a ring around a bright patch of sky](examples/images/black-holes-dive.jpg)<br>[Dive into a ring of six](examples/flows/black-holes-dive.flow.json) | ![Two merging black shadows inside a ring of repeated sky](examples/images/black-holes-pair.jpg)<br>[Merging pair](examples/flows/black-holes-pair.flow.json) | ![Bright web of ridges on dark blue](examples/images/chain-stretch.jpg)<br>[How far the chain stretches](examples/flows/chain-stretch.flow.json) |
 
 | Billiard escape map | Billiard return surface | Billiard phase portrait |
 |:---:|:---:|:---:|
@@ -33,6 +38,19 @@ The first two tables link directly to CLI recipes. The film frames below use a s
 |:---:|:---:|:---:|
 | ![Orange and violet bands winding around a central diamond](examples/images/film-undertow.jpg)<br>Undertow | ![Nested turquoise islands around a rectangular core](examples/images/film-citadel-return.jpg)<br>Citadel | ![Cyan arcs wrapping a nearly spherical violet shell](examples/images/film-glass-marble-end.jpg)<br>Glass Marble |
 
+**Orbiting Black Holes** · [A 45-second vertical short](examples/short/black-holes/README.md) · Frames at 0:10, 0:22, 0:28, 0:34 and 0:38
+
+![Five upright frames, from three glowing black holes among stars to flat coloured shadows with finely repeated edges](examples/images/black-hole-short.jpg)
+
+<details>
+<summary>Three more flow plots</summary>
+
+| Launch velocities | Bifurcation diagram | Stability map |
+|:---:|:---:|:---:|
+| ![Orange and blue regions of launches that hit one of two bodies, on a violet field of escapes](examples/images/launch.jpg)<br>[Restricted three-body launch plane](examples/flows/launch.flow.json) | ![Blue bands of chaotic positions with gaps where a few bright lines split in two](examples/images/duffing-bifurcation.jpg)<br>[Duffing bifurcation](examples/flows/duffing-bifurcation.flow.json) | ![Orange chaotic wedges and pale stable edges on black](examples/images/duffing-stability.jpg)<br>[Duffing stability](examples/flows/duffing-stability.flow.json) |
+
+</details>
+
 <details>
 <summary>Four more polynomial views</summary>
 
@@ -43,8 +61,10 @@ The first two tables link directly to CLI recipes. The film frames below use a s
 
 </details>
 
-The polynomial stills come from the [Vortex reel](#reels-takes-cut-to-music). The four flow images use
-frame 0 at 1280 × 720. For the sections use `--frame 55` for Swallowtail, `348` for Glass Orrery,
+The polynomial stills come from the [Vortex reel](#reels-takes-cut-to-music). The flow images are
+1280 × 720 and use frame 0, except for the orbit (`--frame 47`), tetrahedron (`80`), dive (`90`), merging
+pair (`100`), breaking chain (`116`) and its stretch (`60`).
+For the sections use `--frame 55` for Swallowtail, `348` for Glass Orrery,
 `202` for Silk Curtain and `616` for Rose Window. Frame numbers start at zero. Silk Curtain uses the
 camera and launch-height sweep from [Order From Chaos](studies/SectionFilm/README.md).
 Four Corners, Lantern and Archipelago are posters from the recipes retimed with `--duration 8`.
@@ -120,7 +140,8 @@ recipes, orbit diagnostics and a comparison of three disk sizes.
 
 ### GPU flows
 
-`tfractal flow` uses fourth-order Runge–Kutta integration. A **field** assigns a trajectory to each
+`tfractal flow` uses fourth-order Runge–Kutta integration, or a symplectic method of the same order for
+the atom chain. A **field** assigns a trajectory to each
 subpixel. A **density plot** accumulates samples from many trajectories. Each output frame has its
 own simulation settings, so you can preview any point in a sweep with `--frame`.
 
@@ -187,14 +208,16 @@ native 4K60. The [reel command](#reels-takes-cut-to-music) works with polynomial
 | [`takes-v2/`](examples/takes-v2) | the 28-take showcase that the reel is cut from |
 | [`drops/`](examples/drops) | 15 five-second fast zooms for drops and culminations |
 | [`reels/`](examples/reels) | `vortex.reel.json` (the showcase cut to music), its profiles (`draft720`, `fhd30`, `4k60`) and a reel-only take variant ([Reels](#reels-takes-cut-to-music)) |
-| [`short/`](examples/short/README.md) | 9:16 shorts cut from a reel’s clips in Python |
+| [`short/`](examples/short/README.md) | 9:16 shorts cut from a reel’s clips in Python, and the [black-hole short](examples/short/black-holes/README.md) with its own shader |
 | [`thumbnail/`](examples/thumbnail/README.md) | Video thumbnails and covers rendered from a reel’s bakes in Python |
 | [`common/`](examples/common) | Shared title drawing for shorts and thumbnails |
-| [`images/`](examples/images) | Stills in the [gallery](#gallery) and the flow guide |
+| [`images/`](examples/images) | Stills in the [gallery](#gallery) and the guides |
 
 The [flow experiments](scratch/Flows/README.md) cover [systems outside the CLI](scratch/Flows/STUDIES.md),
 including Rössler, ABC flow and coupled oscillators. The [gravity prototype](scratch/Sections/README.md)
-exposes raw crossing records, orbit diagnostics and the original energy sweeps.
+exposes raw crossing records, orbit diagnostics and the original energy sweeps. The
+[inventions lab](scratch/Inventions/README.md) runs any picture-plane shader and lists which new systems, from atoms
+and games to zeta zeros, gave good pictures. Black holes and the breaking chain started there.
 
 Keep generated frames and caches under `runs/`, which Git ignores. The polynomial take and reel
 commands can also write beside their input files. Check the output path before rendering. The
@@ -1089,6 +1112,10 @@ from the clean 4K studies. Its [edit list](studies/BilliardShort/cuts.json) stor
 framing, bar counts and titles. The [portrait covers](studies/BilliardShort/covers.py) and
 [landscape thumbnails](studies/BilliardFilm/thumbnail.py) draw directly from the simulation.
 
+[Orbiting Black Holes](examples/short/black-holes/README.md) is a 45-second film cut to the bars of a song. Three
+holes circle among stars, then the same view turns into the `capture` picture of `flow black-holes`. One Python
+script computes the motion and renders it at up to 4K60 with a shader in the inventions lab. A second makes the cover.
+
 For polynomial maps, two Python tools work from a reel's work folder.
 - `examples/short/make_short.py` cuts 9:16 shorts (1080x1920, about 29 s) from the reel's clips: whole frames
   turned a quarter, cuts on the beat, a stretch of the song, an optional title over the opening, and a last
@@ -1098,5 +1125,6 @@ For polynomial maps, two Python tools work from a reel's work folder.
   (`tfractal take --frozen`) with a brighter look and thicker lines, and adds a title: a 16:9 video
   thumbnail, or a 9:16 cover turned upright. See [examples/thumbnail](examples/thumbnail/README.md).
 
-Both draw titles with `examples/common/titles.py`: Bahnschrift Bold Condensed, lines fitted to one width, over
+These tools and the black-hole short draw titles with `examples/common/titles.py`: Bahnschrift Bold
+Condensed, lines fitted to one width, over
 a dark halo with an optional outline and a faint glow.

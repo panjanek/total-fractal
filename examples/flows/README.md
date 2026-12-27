@@ -37,9 +37,13 @@ tfractal flow examples/flows/duffing.flow.json --video runs/section.mp4
 | [Duffing bifurcation](duffing-bifurcation.flow.json) | Repeated positions against drive amplitude | Drive amplitude across columns |
 | [Duffing stability](duffing-stability.flow.json) | Tangent growth in a parameter plane | Angular frequency across columns, amplitude up the image |
 
-To reproduce the four flow [gallery stills](../../README.md#gallery), use frame zero of `double-gyre`,
-`three-body`, `scattering` or `duffing` at 1280 × 720. For example, render the scattering map with
-`tfractal flow examples/flows/scattering.flow.json --width 1280 --height 720 --frame 0 --out runs/flyby.png`.
+The pictures here and in the [gallery](../../README.md#gallery) are frames of these recipes at 1280 × 720. Use
+`--frame 47` for `black-holes`, `80` for `black-holes-tetrahedron`, `90` for `black-holes-dive`, `100` for
+`black-holes-pair`, `116` for `chain`, `60` for `chain-stretch` and `0` for the others. For example:
+
+```powershell
+tfractal flow examples/flows/black-holes-tetrahedron.flow.json --frame 80 --width 1280 --height 720 --out runs/tetrahedron.png
+```
 
 ## Save and animate a setup
 
@@ -105,6 +109,10 @@ exponent. `--direction both` overlays forward stretching (`--colormap ice`) and 
 stretching (`--secondary ember`). Select `forward` or `backward` to isolate either field.
 
 ## Circular restricted three-body problem
+
+![Orange and blue regions of launches that hit one of two bodies, on a violet field of escapes](../images/launch.jpg)
+
+The [launch plane](launch.flow.json). Every pixel starts at the origin with its own velocity.
 
 ```powershell
 tfractal flow three-body --axes x,vy --y .08 --vx -.2 --out runs/mixed.png
@@ -190,11 +198,15 @@ the largest charge a black hole can have, so their electric repulsion cancels gr
 arrangement stays at rest (the Majumdar–Papapetrou solution). With U = 1 + Σ m/r, light moves as it
 would through flat space with refractive index U². Between the large shadows sit crescents, which are
 further images of the same holes. More copies follow at every scale near the edges.
+The [black-hole short](../short/black-holes/README.md) uses the same light paths with a starry sky, glowing discs
+and moving holes.
 
 | Plot | Colour |
 |---|---|
 | `capture` (default) | `--secondary spectral` tells which hole the ray falls into, darker for longer rays. Other rays show the sky in `--colormap cyclic`. |
 | `lens` | All holes are black. Only the sky palette applies. |
+
+![Black shadows of four holes, one wrapped around the others, on a violet sky](../images/black-holes-tetrahedron.jpg)
 
 * `--layout ring` (default) and `line` take `--holes 1` to `8` (default 5). `tetrahedron`,
   `octahedron` and `cube` have 4, 6 and 8 holes. One hole sits at the centre. The recipe fields are
@@ -289,6 +301,10 @@ tfractal flow duffing --plot stability --height 180 --ss 1 --out runs/stability.
   renormalises it periodically and averages log growth per unit time after discarding the
   initial fraction of steps. Negative growth uses `--colormap ice`, positive growth uses
   `--secondary ember`. This is a finite-time estimate along one tangent.
+
+| [Bifurcation](duffing-bifurcation.flow.json) | [Stability](duffing-stability.flow.json) |
+|:---:|:---:|
+| ![Blue bands of chaotic positions with gaps where a few bright lines split in two](../images/duffing-bifurcation.jpg) | ![Orange chaotic wedges and pale stable edges on black](../images/duffing-stability.jpg) |
 
 ## Checking results
 

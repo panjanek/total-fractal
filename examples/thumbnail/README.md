@@ -36,6 +36,8 @@ applied to every frame of a copied bake because the renderer smooths the camera)
 third for the title, which starts 13% from the top. That keeps it inside the middle 3:4 that
 Instagram's profile grid shows.
 
+The [black-hole short](../short/black-holes/README.md#cover) has its own cover script, since it isn't made from a reel.
+
 ## How the frame is made
 
 Nothing is taken from the video. The reel time `at` is mapped to the clip and frame `tfractal reel`

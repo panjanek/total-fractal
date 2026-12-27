@@ -1,6 +1,7 @@
 # Inventions: a lab for systems nobody asked for
 
-Prototype for finding new patterns: number sequences, games, atoms, zeta zeros, learning machines. Not part of the CLI.
+Prototype for finding new patterns: number sequences, games, atoms, zeta zeros, learning machines. Not part of the CLI,
+but the [black-hole short](../../examples/short/black-holes/README.md) renders with this lab.
 Output goes to `D:\tmp\total-fractal-files\inventions` (`tests`, `shots`, `clips`).
 
 ```
