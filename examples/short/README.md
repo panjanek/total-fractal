@@ -5,6 +5,8 @@ Set `work` and `music.file` in the reel recipe to your local paths, then [render
 and keep the intermediate clips. Run the scripts from the repository root with Python, NumPy, Pillow,
 FFmpeg and FFprobe installed. The title in v4 uses the Windows Bahnschrift font.
 
+The [black-hole short](black-holes/README.md) is a separate film with its own shader, song and cover script.
+
 For the default `fhd30` clips, [render the two portrait shots](#how-a-shot-becomes-vertical) before
 running v1 at full size. With [4K60 clips](#from-the-4k60-reel) the script can crop both from the originals.
 
