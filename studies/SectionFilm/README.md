@@ -120,6 +120,9 @@ For the same AAC packets as the approved preview, replace the `edit.py --music` 
 `python "$film/edit.py" --preview-audio runs/movie8/review/order-from-chaos-draft-08.mp4`.
 Keep the original MP3 for the rhythm and verification steps.
 
+The published film starts with 4.8 seconds of four shots. [opening.py](../SectionShort/opening.py) puts them before
+this master. The [Order in Chaos short](../SectionShort/README.md) is cut from the same takes.
+
 The master has **20,078 frames**. Each preview shot has N samples including both endpoints.
 The 60 fps recipe splits each of the N − 1 intervals in two, yielding 2N − 1 samples.
 Preview frame i and master frame 2i therefore use the same camera pose and parameter value.

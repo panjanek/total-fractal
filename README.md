@@ -6,7 +6,7 @@ integrates fields of initial conditions and records crossings and extrema of gra
 
 [Quick start](#quick-start) · [Billiards](#billiards) · [Flows](#continuous-systems) · [Poincaré sections](#gravitational-poincaré-sections) · [Polynomial maps](#polynomial-maps) · [Take recipes](#recipes-one-file-per-camera-take) · [Reels](#reels-takes-cut-to-music) · [Shorts and thumbnails](#shorts-and-thumbnails)
 
-**Film projects** · [Order From Chaos](studies/SectionFilm/README.md) · [Billiards in Motion](studies/BilliardFilm/README.md) · [Three Flights](studies/BilliardShort/README.md) · [Orbiting Black Holes](examples/short/black-holes/README.md)
+**Film projects** · [Order From Chaos](studies/SectionFilm/README.md) · [Billiards in Motion](studies/BilliardFilm/README.md) · [Three Flights](studies/BilliardShort/README.md) · [Order in Chaos](studies/SectionShort/README.md) · [Orbiting Black Holes](examples/short/black-holes/README.md)
 
 ## Gallery
 
@@ -1111,6 +1111,10 @@ For billiards, [Three Flights](studies/BilliardShort/README.md) builds a 1080 ×
 from the clean 4K studies. Its [edit list](studies/BilliardShort/cuts.json) stores source frames,
 framing, bar counts and titles. The [portrait covers](studies/BilliardShort/covers.py) and
 [landscape thumbnails](studies/BilliardFilm/thumbnail.py) draw directly from the simulation.
+
+For gravitational sections, [Order in Chaos](studies/SectionShort/README.md) cuts the same kind of Short from the 4K
+takes of Order From Chaos, to either of two songs. The folder also has the script for the 4.8-second opening of the
+published film.
 
 [Orbiting Black Holes](examples/short/black-holes/README.md) is a 45-second film cut to the bars of a song. Three
 holes circle among stars, then the same view turns into the `capture` picture of `flow black-holes`. One Python
