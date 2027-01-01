@@ -8,6 +8,16 @@ integrates fields of initial conditions and records crossings and extrema of gra
 
 **Film projects** · [Order From Chaos](studies/SectionFilm/README.md) · [Billiards in Motion](studies/BilliardFilm/README.md) · [Three Flights](studies/BilliardShort/README.md) · [Order in Chaos](studies/SectionShort/README.md) · [Orbiting Black Holes](examples/short/black-holes/README.md)
 
+## Videos
+
+Three films made with this code, on YouTube in 4K at 60 fps:
+
+| Video | Length | What it shows | Made from |
+|---|---|---|---|
+| [Journey Through Strange Attractors: Orbits, Cubic Maps and Lyapunov Maps](https://www.youtube.com/watch?v=ZHcidkyQwug) | 3:35 | Quadratic and cubic maps of the plane: attractors, Lyapunov maps, parameter planes and basins | [Vortex reel](examples/reels/vortex.reel.json) |
+| [Order in Chaos \| The Three-Body Problem](https://www.youtube.com/watch?v=Bsx2LLjKyFY) | 5:40 | 22 flights through Poincaré sections of a particle moving near two, three or four massive bodies | [Order From Chaos](studies/SectionFilm/README.md) |
+| [The Hidden Geometry of Chaos](https://www.youtube.com/watch?v=U-COw3u1a10) | 2:44 | Chaos in the Bunimovich stadium, then 12 studies of billiard tables with changing walls and obstacles | [Billiards in Motion](studies/BilliardFilm/README.md) |
+
 ## Gallery
 
 The first three tables and the folded ones link to CLI recipes. The film frames come from separate renderers.
